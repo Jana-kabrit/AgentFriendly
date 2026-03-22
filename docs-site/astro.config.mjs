@@ -1,9 +1,25 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
+import { visit } from "unist-util-visit";
+
+const BASE = "/AgentFriendly";
+
+function remarkPrefixLinks() {
+  return (tree) => {
+    visit(tree, "link", (node) => {
+      if (node.url.startsWith("/") && !node.url.startsWith(BASE)) {
+        node.url = BASE + node.url;
+      }
+    });
+  };
+}
 
 export default defineConfig({
   site: "https://jana-kabrit.github.io",
   base: "/AgentFriendly/",
+  markdown: {
+    remarkPlugins: [remarkPrefixLinks],
+  },
   integrations: [
     starlight({
       title: "AgentFriendly",
