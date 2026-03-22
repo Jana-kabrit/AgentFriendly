@@ -1,6 +1,6 @@
 {
   "name": "@agentfriendly/ua-database",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Versioned database of known AI agent user-agents, shared by TypeScript and Python SDKs",
   "type": "module",
   "main": "./dist/index.js",
