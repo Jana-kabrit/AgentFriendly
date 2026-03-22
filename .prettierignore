@@ -1,0 +1,6 @@
+# Generated files
+docs-site/.astro/
+**/dist/
+**/node_modules/
+**/.turbo/
+**/coverage/
