@@ -37,8 +37,6 @@ function makeAgentContext(scopes: string[] = []): AgentContext {
     path: "/",
     method: "GET",
     headers: {},
-    query: {},
-    ip: null,
     trace: [],
   };
 }
@@ -107,19 +105,19 @@ describe("E2E: PII Masking — text content", () => {
 describe("E2E: PII Masking — JSON field masking", () => {
   it("masks top-level sensitive fields", () => {
     const obj = { name: "Alice", email: "alice@example.com", role: "admin" };
-    const result = maskJsonFields(obj, ["email"], makeAgentContext());
-    expect(result.email).toBe("[REDACTED]");
-    expect(result.name).toBe("Alice");
-    expect(result.role).toBe("admin");
+    const result = maskJsonFields(obj, ["email"], makeAgentContext()) as typeof obj;
+    expect(result["email"]).toBe("[REDACTED]");
+    expect(result["name"]).toBe("Alice");
+    expect(result["role"]).toBe("admin");
   });
 
   it("masks nested fields with dot notation", () => {
     const obj = {
       user: { ssn: "123-45-6789", firstName: "Bob" },
     };
-    const result = maskJsonFields(obj, ["user.ssn"], makeAgentContext());
-    expect(result.user.ssn).toBe("[REDACTED]");
-    expect(result.user.firstName).toBe("Bob");
+    const result = maskJsonFields(obj, ["user.ssn"], makeAgentContext()) as typeof obj;
+    expect(result["user"]["ssn"]).toBe("[REDACTED]");
+    expect(result["user"]["firstName"]).toBe("Bob");
   });
 
   it("masks fields in arrays", () => {
@@ -129,24 +127,24 @@ describe("E2E: PII Masking — JSON field masking", () => {
         { email: "b@example.com", name: "Bob" },
       ],
     };
-    const result = maskJsonFields(obj, ["users.email"], makeAgentContext());
-    expect(result.users[0].email).toBe("[REDACTED]");
-    expect(result.users[1].email).toBe("[REDACTED]");
-    expect(result.users[0].name).toBe("Alice");
+    const result = maskJsonFields(obj, ["users.email"], makeAgentContext()) as typeof obj;
+    expect(result["users"][0]!["email"]).toBe("[REDACTED]");
+    expect(result["users"][1]!["email"]).toBe("[REDACTED]");
+    expect(result["users"][0]!["name"]).toBe("Alice");
   });
 
   it("reveals field when tenant has reveal: scope", () => {
     const obj = { email: "alice@example.com", name: "Alice" };
     const contextWithReveal = makeAgentContext(["reveal:email"]);
-    const result = maskJsonFields(obj, ["email"], contextWithReveal);
-    expect(result.email).toBe("alice@example.com");
+    const result = maskJsonFields(obj, ["email"], contextWithReveal) as typeof obj;
+    expect(result["email"]).toBe("alice@example.com");
   });
 
   it("masks field for different tenant without reveal: scope", () => {
     const obj = { email: "alice@example.com" };
     const contextWithoutReveal = makeAgentContext(["read:profile"]);
-    const result = maskJsonFields(obj, ["email"], contextWithoutReveal);
-    expect(result.email).toBe("[REDACTED]");
+    const result = maskJsonFields(obj, ["email"], contextWithoutReveal) as typeof obj;
+    expect(result["email"]).toBe("[REDACTED]");
   });
 
   it("does not mutate the original object", () => {

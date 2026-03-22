@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { AgentFriendlyMiddleware } from "../../src/middleware.js";
 
 import type { AgentRequest } from "../../src/types/agent-request.js";
+import type { HandledResponse } from "../../src/types/agent-response.js";
 
 function agentRequest(path: string, ua = "GPTBot/1.0"): AgentRequest {
   return {
@@ -31,13 +32,13 @@ describe("E2E: Access Control — route deny/allow", () => {
 
   it("denies /admin/users (403)", async () => {
     const result = await sdk.process(agentRequest("/admin/users"));
-    expect(result.earlyResponse!.status).toBe(403);
-    expect(result.earlyResponse!.body).toContain("Access Denied");
+    expect((result.earlyResponse as HandledResponse).status).toBe(403);
+    expect((result.earlyResponse as HandledResponse).body).toContain("Access Denied");
   });
 
   it("denies /private/data (403)", async () => {
     const result = await sdk.process(agentRequest("/private/data"));
-    expect(result.earlyResponse!.status).toBe(403);
+    expect((result.earlyResponse as HandledResponse).status).toBe(403);
   });
 
   it("allows /admin/public (allow overrides deny)", async () => {
@@ -83,7 +84,7 @@ describe("E2E: Access Control — per-category policy", () => {
 
   it("denies GPTBot (training-crawler) with deny-all policy", async () => {
     const result = await sdk.process(agentRequest("/products", "GPTBot/1.0"));
-    expect(result.earlyResponse!.status).toBe(403);
+    expect((result.earlyResponse as HandledResponse).status).toBe(403);
   });
 
   it("allows search bots (OAI-SearchBot) when only training-crawler is denied", async () => {
@@ -109,11 +110,11 @@ describe("E2E: Access Control — rate limiting", () => {
 
     for (let i = 0; i < 3; i++) {
       const result = await sdk.process(req);
-      expect(result.earlyResponse?.status).not.toBe(429);
+      expect((result.earlyResponse as HandledResponse | null)?.status).not.toBe(429);
     }
 
     const result = await sdk.process(req);
-    expect(result.earlyResponse!.status).toBe(429);
-    expect(result.earlyResponse!.headers["Retry-After"]).toBeDefined();
+    expect((result.earlyResponse as HandledResponse).status).toBe(429);
+    expect((result.earlyResponse as HandledResponse).headers["Retry-After"]).toBeDefined();
   });
 });

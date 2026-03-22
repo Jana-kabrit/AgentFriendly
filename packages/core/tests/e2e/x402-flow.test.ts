@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import { AgentFriendlyMiddleware } from "../../src/middleware.js";
 
 import type { AgentRequest } from "../../src/types/agent-request.js";
+import type { HandledResponse } from "../../src/types/agent-response.js";
 
 const WALLET = "0xAbCd1234567890abcdef1234567890abcdef1234";
 const PRICE = "0.001";
@@ -49,23 +50,25 @@ describe("E2E: x402 Monetization — payment challenge", () => {
 
   it("returns 402 for monetized route without X-Payment header", async () => {
     const result = await sdk.process(agentRequest("/api/premium"));
-    expect(result.earlyResponse!.status).toBe(402);
-    expect(result.earlyResponse!.headers["Accept-Payment"]).toBe("x402/v1");
-    expect(result.earlyResponse!.headers["X-Payment-Required"]).toBeTruthy();
-    const paymentTerms = JSON.parse(result.earlyResponse!.headers["X-Payment-Required"]);
+    expect((result.earlyResponse as HandledResponse).status).toBe(402);
+    expect((result.earlyResponse as HandledResponse).headers["Accept-Payment"]).toBe("x402/v1");
+    expect((result.earlyResponse as HandledResponse).headers["X-Payment-Required"]).toBeTruthy();
+    const paymentTerms = JSON.parse(
+      (result.earlyResponse as HandledResponse).headers["X-Payment-Required"],
+    );
     expect(paymentTerms.accepts[0].network).toBe("base-mainnet");
   });
 
   it("returns 402 body with payment instructions", async () => {
     const result = await sdk.process(agentRequest("/api/premium"));
-    expect(result.earlyResponse!.body).toContain("Payment Required");
-    expect(result.earlyResponse!.body).toContain("USDC");
-    expect(result.earlyResponse!.body).toContain("x402");
+    expect((result.earlyResponse as HandledResponse).body).toContain("Payment Required");
+    expect((result.earlyResponse as HandledResponse).body).toContain("USDC");
+    expect((result.earlyResponse as HandledResponse).body).toContain("x402");
   });
 
   it("allows exempt route without payment", async () => {
     const result = await sdk.process(agentRequest("/api/free"));
-    expect(result.earlyResponse?.status).not.toBe(402);
+    expect((result.earlyResponse as HandledResponse | null)?.status).not.toBe(402);
   });
 
   it("allows non-agent requests without payment check", async () => {
@@ -92,7 +95,7 @@ describe("E2E: x402 Monetization — payment challenge", () => {
     const result = await sdk.process(humanRequest);
     // Human requests are never subject to x402 monetization
     expect(result.context.tier).toBe("human");
-    expect(result.earlyResponse?.status).not.toBe(402);
+    expect((result.earlyResponse as HandledResponse | null)?.status).not.toBe(402);
   });
 });
 
@@ -113,7 +116,7 @@ describe("E2E: x402 Monetization — payment verification", () => {
       network: "base-mainnet",
     });
     const result = await sdk.process(agentRequest("/api/data", badToken));
-    expect(result.earlyResponse!.status).toBe(402);
+    expect((result.earlyResponse as HandledResponse).status).toBe(402);
   });
 
   it("returns 402 for invalid payment token (wrong address)", async () => {
@@ -123,7 +126,7 @@ describe("E2E: x402 Monetization — payment verification", () => {
       network: "base-mainnet",
     });
     const result = await sdk.process(agentRequest("/api/data", badToken));
-    expect(result.earlyResponse!.status).toBe(402);
+    expect((result.earlyResponse as HandledResponse).status).toBe(402);
   });
 
   it("allows request with valid payment proof", async () => {

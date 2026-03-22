@@ -14,7 +14,7 @@ function makeSearchTool(version = "1.0.0"): ToolDefinition {
     tool: "search-products",
     version,
     description: "Search the product catalog",
-    inputSchema: {
+    schema: {
       type: "object",
       properties: {
         query: { type: "string", description: "The search query" },
@@ -22,8 +22,7 @@ function makeSearchTool(version = "1.0.0"): ToolDefinition {
       },
       required: ["query"],
     },
-    requiredTier: "known-agent",
-    rateLimit: { maxRequests: 10, windowSeconds: 60 },
+    minTier: "known-agent",
   };
 }
 
@@ -48,8 +47,8 @@ describe("E2E: Tool Registry — basic registration", () => {
         tool: "get-product",
         version: "1.0.0",
         description: "Get a single product",
-        inputSchema: { type: "object", properties: {}, required: [] },
-        requiredTier: "known-agent",
+        schema: { type: "object", properties: {}, required: [] },
+        minTier: "known-agent",
       },
       async () => ({}),
     );
@@ -66,7 +65,10 @@ describe("E2E: Tool Registry — invocation", () => {
     });
 
     const tool = registry.getTool("search-products")!;
-    const result = await tool.handler({ query: "laptop" });
+    const result = await tool.handler(
+      { query: "laptop" },
+      {} as import("../../src/types/agent-context.js").AgentContext,
+    );
     expect(result).toEqual({ results: ['Product matching "laptop"'], total: 1 });
   });
 });
@@ -104,6 +106,6 @@ describe("E2E: Tool Registry — task operations (async tools)", () => {
     });
     const tasks = registry.getAllTasks();
     expect(tasks.length).toBe(1);
-    expect(tasks[0].name).toBe("analyze-dataset");
+    expect(tasks[0]!.name).toBe("analyze-dataset");
   });
 });

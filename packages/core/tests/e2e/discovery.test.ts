@@ -9,6 +9,7 @@ import { describe, it, expect } from "vitest";
 import { AgentFriendlyMiddleware } from "../../src/middleware.js";
 
 import type { AgentRequest } from "../../src/types/agent-request.js";
+import type { HandledResponse } from "../../src/types/agent-response.js";
 
 function makeRequest(path: string, extraHeaders: Record<string, string> = {}): AgentRequest {
   return {
@@ -31,28 +32,28 @@ describe("E2E: Discovery — /llms.txt", () => {
     const result = await sdk.process(makeRequest("/llms.txt"));
     expect(result.earlyResponse).toBeTruthy();
     expect(result.earlyResponse!.handled).toBe(true);
-    expect(result.earlyResponse!.status).toBe(200);
-    expect(result.earlyResponse!.contentType).toContain("text/markdown");
-    expect(result.earlyResponse!.body).toContain("# ");
+    expect((result.earlyResponse as HandledResponse).status).toBe(200);
+    expect((result.earlyResponse as HandledResponse).contentType).toContain("text/markdown");
+    expect((result.earlyResponse as HandledResponse).body).toContain("# ");
   });
 
   it("includes Cache-Control header", async () => {
     const result = await sdk.process(makeRequest("/llms.txt"));
-    expect(result.earlyResponse!.headers["Cache-Control"]).toContain("max-age");
+    expect((result.earlyResponse as HandledResponse).headers["Cache-Control"]).toContain("max-age");
   });
 
   it("includes X-Robots-Tag: noindex", async () => {
     const result = await sdk.process(makeRequest("/llms.txt"));
-    expect(result.earlyResponse!.headers["X-Robots-Tag"]).toBe("noindex");
+    expect((result.earlyResponse as HandledResponse).headers["X-Robots-Tag"]).toBe("noindex");
   });
 });
 
 describe("E2E: Discovery — /.well-known/agent.json", () => {
   it("serves agent.json as valid JSON", async () => {
     const result = await sdk.process(makeRequest("/.well-known/agent.json"));
-    expect(result.earlyResponse!.status).toBe(200);
-    expect(result.earlyResponse!.contentType).toContain("application/json");
-    const parsed = JSON.parse(result.earlyResponse!.body ?? "");
+    expect((result.earlyResponse as HandledResponse).status).toBe(200);
+    expect((result.earlyResponse as HandledResponse).contentType).toContain("application/json");
+    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
     expect(parsed).toHaveProperty("ahp");
     expect(parsed).toHaveProperty("modes");
     expect(parsed).toHaveProperty("name");
@@ -61,23 +62,25 @@ describe("E2E: Discovery — /.well-known/agent.json", () => {
 
   it("includes CORS header", async () => {
     const result = await sdk.process(makeRequest("/.well-known/agent.json"));
-    expect(result.earlyResponse!.headers["Access-Control-Allow-Origin"]).toBe("*");
+    expect((result.earlyResponse as HandledResponse).headers["Access-Control-Allow-Origin"]).toBe(
+      "*",
+    );
   });
 });
 
 describe("E2E: Discovery — /webagents.md", () => {
   it("serves webagents.md with text/markdown Content-Type", async () => {
     const result = await sdk.process(makeRequest("/webagents.md"));
-    expect(result.earlyResponse!.status).toBe(200);
-    expect(result.earlyResponse!.contentType).toContain("text/markdown");
+    expect((result.earlyResponse as HandledResponse).status).toBe(200);
+    expect((result.earlyResponse as HandledResponse).contentType).toContain("text/markdown");
   });
 });
 
 describe("E2E: Discovery — /.well-known/agent-tools.json", () => {
   it("serves agent-tools.json as valid JSON", async () => {
     const result = await sdk.process(makeRequest("/.well-known/agent-tools.json"));
-    expect(result.earlyResponse!.status).toBe(200);
-    const parsed = JSON.parse(result.earlyResponse!.body ?? "");
+    expect((result.earlyResponse as HandledResponse).status).toBe(200);
+    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
     expect(parsed).toHaveProperty("$schema");
     expect(parsed).toHaveProperty("version");
     expect(parsed).toHaveProperty("tools");
@@ -88,14 +91,14 @@ describe("E2E: Discovery — debug endpoint /agent-debug", () => {
   it("returns 404 when debug mode is disabled", async () => {
     const debugOffSdk = new AgentFriendlyMiddleware({ debug: false });
     const result = await debugOffSdk.process(makeRequest("/agent-debug"));
-    expect(result.earlyResponse!.status).toBe(404);
+    expect((result.earlyResponse as HandledResponse).status).toBe(404);
   });
 
   it("returns pipeline trace JSON when debug mode is enabled", async () => {
     const debugSdk = new AgentFriendlyMiddleware({ debug: true });
     const result = await debugSdk.process(makeRequest("/agent-debug"));
-    expect(result.earlyResponse!.status).toBe(200);
-    const parsed = JSON.parse(result.earlyResponse!.body ?? "");
+    expect((result.earlyResponse as HandledResponse).status).toBe(200);
+    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
     expect(parsed).toHaveProperty("tier");
     expect(parsed).toHaveProperty("isAgent");
     expect(parsed).toHaveProperty("signals");
