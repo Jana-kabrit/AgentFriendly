@@ -1,5 +1,16 @@
 # @agent-friendly/nuxt
 
+## 0.3.0
+
+### Minor Changes
+
+- ced278b: Bug Fixes
+
+### Patch Changes
+
+- Updated dependencies [ced278b]
+  - @agent-friendly/core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
