@@ -55,8 +55,10 @@ jobs:
       - name: Build and publish to PyPI
         working-directory: python_sdk
         run: |
-          pip install hatch
+          pip install hatch twine
           hatch build
-          hatch publish --user __token__ --auth "$PYPI_TOKEN" --no-prompt
+          twine upload dist/*
         env:
-          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+          TWINE_NON_INTERACTIVE: "true"
