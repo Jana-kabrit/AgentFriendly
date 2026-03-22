@@ -9,6 +9,7 @@
   </p>
 
   <p>
+    <a href="https://jana-kabrit.github.io/AgentFriendly/"><img src="https://img.shields.io/badge/docs-agentfriendly-6366f1" alt="Documentation" /></a>
     <a href="https://www.npmjs.com/package/@agent-friendly/core"><img src="https://img.shields.io/npm/v/@agent-friendly/core?label=%40agent-friendly%2Fcore&color=0ea5e9" alt="npm version" /></a>
     <a href="https://pypi.org/project/agentfriendly/"><img src="https://img.shields.io/pypi/v/agentfriendly?color=22c55e" alt="PyPI version" /></a>
     <img src="https://img.shields.io/badge/TypeScript-5.5-3178c6" alt="TypeScript" />
