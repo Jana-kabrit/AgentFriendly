@@ -1,6 +1,6 @@
 {
   "name": "@agentfriendly/hono",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Hono adapter for @agentfriendly — Cloudflare Workers and edge-native",
   "type": "module",
   "main": "./dist/index.js",

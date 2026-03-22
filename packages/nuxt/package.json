@@ -1,6 +1,6 @@
 {
   "name": "@agentfriendly/nuxt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Nuxt 3 module for @agentfriendly — server middleware and composables",
   "type": "module",
   "main": "./dist/module.cjs",
