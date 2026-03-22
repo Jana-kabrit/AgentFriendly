@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-agnostic core for the @agentfriendly SDK — all 8 layers of agent-friendly web infrastructure",
   "type": "module",
   "main": "./dist/index.js",
