@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 
 import { ToolRegistry } from "../../src/tools/registry.js";
 
+import type { AgentContext } from "../../src/types/agent-context.js";
 import type { ToolDefinition } from "../../src/types/tool-definition.js";
 
 function makeSearchTool(version = "1.0.0"): ToolDefinition {
@@ -65,10 +66,7 @@ describe("E2E: Tool Registry — invocation", () => {
     });
 
     const tool = registry.getTool("search-products")!;
-    const result = await tool.handler(
-      { query: "laptop" },
-      {} as import("../../src/types/agent-context.js").AgentContext,
-    );
+    const result = await tool.handler({ query: "laptop" }, {} as AgentContext);
     expect(result).toEqual({ results: ['Product matching "laptop"'], total: 1 });
   });
 });
