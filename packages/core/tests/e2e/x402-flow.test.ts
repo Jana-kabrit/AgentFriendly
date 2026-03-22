@@ -52,9 +52,9 @@ describe("E2E: x402 Monetization — payment challenge", () => {
     const result = await sdk.process(agentRequest("/api/premium"));
     expect((result.earlyResponse as HandledResponse).status).toBe(402);
     expect((result.earlyResponse as HandledResponse).headers["Accept-Payment"]).toBe("x402/v1");
-    expect((result.earlyResponse as HandledResponse).headers["X-Payment-Required"]).toBeTruthy();
+    expect((result.earlyResponse as HandledResponse).headers["X-Payment-Required"]!).toBeTruthy();
     const paymentTerms = JSON.parse(
-      (result.earlyResponse as HandledResponse).headers["X-Payment-Required"],
+      (result.earlyResponse as HandledResponse).headers["X-Payment-Required"]!,
     );
     expect(paymentTerms.accepts[0].network).toBe("base-mainnet");
   });

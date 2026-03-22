@@ -53,7 +53,7 @@ describe("E2E: Discovery — /.well-known/agent.json", () => {
     const result = await sdk.process(makeRequest("/.well-known/agent.json"));
     expect((result.earlyResponse as HandledResponse).status).toBe(200);
     expect((result.earlyResponse as HandledResponse).contentType).toContain("application/json");
-    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
+    const parsed = JSON.parse(String((result.earlyResponse as HandledResponse).body ?? ""));
     expect(parsed).toHaveProperty("ahp");
     expect(parsed).toHaveProperty("modes");
     expect(parsed).toHaveProperty("name");
@@ -80,7 +80,7 @@ describe("E2E: Discovery — /.well-known/agent-tools.json", () => {
   it("serves agent-tools.json as valid JSON", async () => {
     const result = await sdk.process(makeRequest("/.well-known/agent-tools.json"));
     expect((result.earlyResponse as HandledResponse).status).toBe(200);
-    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
+    const parsed = JSON.parse(String((result.earlyResponse as HandledResponse).body ?? ""));
     expect(parsed).toHaveProperty("$schema");
     expect(parsed).toHaveProperty("version");
     expect(parsed).toHaveProperty("tools");
@@ -98,7 +98,7 @@ describe("E2E: Discovery — debug endpoint /agent-debug", () => {
     const debugSdk = new AgentFriendlyMiddleware({ debug: true });
     const result = await debugSdk.process(makeRequest("/agent-debug"));
     expect((result.earlyResponse as HandledResponse).status).toBe(200);
-    const parsed = JSON.parse((result.earlyResponse as HandledResponse).body ?? "");
+    const parsed = JSON.parse(String((result.earlyResponse as HandledResponse).body ?? ""));
     expect(parsed).toHaveProperty("tier");
     expect(parsed).toHaveProperty("isAgent");
     expect(parsed).toHaveProperty("signals");
