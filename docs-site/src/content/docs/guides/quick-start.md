@@ -73,12 +73,13 @@ import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
 
 const app = express();
 
-app.use(createAgentFriendlyMiddleware({
-detection: { proactiveMarkdown: "known" },
-content: { markdown: true },
-}));
-
-````
+app.use(
+  createAgentFriendlyMiddleware({
+    detection: { proactiveMarkdown: "known" },
+    content: { markdown: true },
+  }),
+);
+```
 </TabItem>
 <TabItem label="Hono">
 ```typescript
@@ -87,11 +88,14 @@ import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
 
 const app = new Hono();
 
-app.use("*", createAgentFriendlyMiddleware({
-  detection: { proactiveMarkdown: "known" },
-  content: { markdown: true },
-}));
-````
+app.use(
+  "*",
+  createAgentFriendlyMiddleware({
+    detection: { proactiveMarkdown: "known" },
+    content: { markdown: true },
+  }),
+);
+```
 
 </TabItem>
 <TabItem label="Nuxt 3">
@@ -114,13 +118,12 @@ from agentfriendly import AgentFriendlyConfig, DetectionConfig
 
 app = FastAPI()
 app.add_middleware(
-AgentFriendlyMiddleware,
-config=AgentFriendlyConfig(
-detection=DetectionConfig(proactive_markdown="known"),
-),
+    AgentFriendlyMiddleware,
+    config=AgentFriendlyConfig(
+        detection=DetectionConfig(proactive_markdown="known"),
+    ),
 )
-
-````
+```
 </TabItem>
 </Tabs>
 
@@ -135,7 +138,7 @@ agentfriendly validate --url http://localhost:3000
 
 # Simulate detection for a specific User-Agent
 agentfriendly test-detection --ua "GPTBot/1.0"
-````
+```
 
 ## 4. What Happens Next?
 
