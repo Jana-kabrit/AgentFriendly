@@ -1,5 +1,5 @@
 /**
- * Express.js example server demonstrating @agentfriendly/express.
+ * Express.js example server demonstrating @agent-friendly/express.
  *
  * Run with: npx tsx watch src/server.ts
  *
@@ -12,8 +12,8 @@
  */
 import express from "express";
 
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
-import { getAgentContext } from "@agentfriendly/core";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
+import { getAgentContext } from "@agent-friendly/core";
 
 const app = express();
 
@@ -73,7 +73,7 @@ app.get("/docs", (_req, res) => {
         <p>This is the documentation page. For agents, this is served as clean markdown.</p>
         <h2>Getting Started</h2>
         <ol>
-          <li>Install the SDK: <code>npm install @agentfriendly/express</code></li>
+          <li>Install the SDK: <code>npm install @agent-friendly/express</code></li>
           <li>Apply the middleware to your Express app</li>
           <li>That's it! Your site is now agent-friendly.</li>
         </ol>

@@ -9,7 +9,7 @@
   </p>
 
   <p>
-    <a href="https://www.npmjs.com/package/@agentfriendly/core"><img src="https://img.shields.io/npm/v/@agentfriendly/core?label=%40agentfriendly%2Fcore&color=0ea5e9" alt="npm version" /></a>
+    <a href="https://www.npmjs.com/package/@agent-friendly/core"><img src="https://img.shields.io/npm/v/@agent-friendly/core?label=%40agent-friendly%2Fcore&color=0ea5e9" alt="npm version" /></a>
     <a href="https://pypi.org/project/agentfriendly/"><img src="https://img.shields.io/pypi/v/agentfriendly?color=22c55e" alt="PyPI version" /></a>
     <img src="https://img.shields.io/badge/TypeScript-5.5-3178c6" alt="TypeScript" />
     <img src="https://img.shields.io/badge/Python-3.11%2B-f7d447" alt="Python" />
@@ -65,12 +65,12 @@ Agent request   → 8-layer pipeline activates
 ### TypeScript — Next.js
 
 ```bash
-npm install @agentfriendly/next
+npm install @agent-friendly/next
 ```
 
 ```typescript
 // middleware.ts (project root)
-import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 export const middleware = createAgentFriendlyMiddleware({
   discovery: {
@@ -95,12 +95,12 @@ That's it. Agents now receive markdown. `/llms.txt` and `/.well-known/agent.json
 ### TypeScript — Express
 
 ```bash
-npm install @agentfriendly/express
+npm install @agent-friendly/express
 ```
 
 ```typescript
 import express from "express";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 const app = express();
 
@@ -119,12 +119,12 @@ app.get("/docs", (req, res) => {
 ### TypeScript — Hono (Cloudflare Workers)
 
 ```bash
-npm install @agentfriendly/hono
+npm install @agent-friendly/hono
 ```
 
 ```typescript
 import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 const app = new Hono();
 
@@ -180,7 +180,7 @@ AGENTFRIENDLY_CONFIG = {
 ### Agent Detection — 4 Signals
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 // Anywhere in your async call stack, after the middleware runs:
 const ctx = getAgentContext();
@@ -194,7 +194,7 @@ ctx.isAgent; // boolean shorthand
 ### Registering Tools
 
 ```typescript
-import { registerTool } from "@agentfriendly/core";
+import { registerTool } from "@agent-friendly/core";
 
 registerTool({
   name: "searchProducts",
@@ -256,7 +256,7 @@ Agents pay autonomously. Humans never see a payment prompt.
 ### Multi-Tenant Agent Sessions
 
 ```typescript
-import { issueDelegationToken } from "@agentfriendly/core";
+import { issueDelegationToken } from "@agent-friendly/core";
 
 // In your "Connect Agent" endpoint:
 const token = await issueDelegationToken(
@@ -276,16 +276,16 @@ const token = await issueDelegationToken(
 
 ### TypeScript
 
-| Package                                                | Description                                          |
-| ------------------------------------------------------ | ---------------------------------------------------- |
-| [`@agentfriendly/core`](./packages/core)               | Framework-agnostic core — all 8 layers               |
-| [`@agentfriendly/next`](./packages/next)               | Next.js / Edge Runtime adapter                       |
-| [`@agentfriendly/express`](./packages/express)         | Express 4/5 adapter                                  |
-| [`@agentfriendly/hono`](./packages/hono)               | Hono / Cloudflare Workers adapter                    |
-| [`@agentfriendly/nuxt`](./packages/nuxt)               | Nuxt 3 module                                        |
-| [`@agentfriendly/astro`](./packages/astro)             | Astro SSR integration                                |
-| [`@agentfriendly/cli`](./packages/cli)                 | CLI: `init`, `validate`, `test-detection`, `preview` |
-| [`@agentfriendly/ua-database`](./packages/ua-database) | Shared UA database (JSON)                            |
+| Package                                                 | Description                                          |
+| ------------------------------------------------------- | ---------------------------------------------------- |
+| [`@agent-friendly/core`](./packages/core)               | Framework-agnostic core — all 8 layers               |
+| [`@agent-friendly/next`](./packages/next)               | Next.js / Edge Runtime adapter                       |
+| [`@agent-friendly/express`](./packages/express)         | Express 4/5 adapter                                  |
+| [`@agent-friendly/hono`](./packages/hono)               | Hono / Cloudflare Workers adapter                    |
+| [`@agent-friendly/nuxt`](./packages/nuxt)               | Nuxt 3 module                                        |
+| [`@agent-friendly/astro`](./packages/astro)             | Astro SSR integration                                |
+| [`@agent-friendly/cli`](./packages/cli)                 | CLI: `init`, `validate`, `test-detection`, `preview` |
+| [`@agent-friendly/ua-database`](./packages/ua-database) | Shared UA database (JSON)                            |
 
 ### Python
 
@@ -301,10 +301,10 @@ const token = await issueDelegationToken(
 ## CLI
 
 ```bash
-npx @agentfriendly/cli init              # interactive setup wizard
-npx @agentfriendly/cli validate          # check discovery files are live and correct
-npx @agentfriendly/cli test-detection    # simulate the detection pipeline for any UA/headers
-npx @agentfriendly/cli preview <url>     # fetch a URL as an agent and display the markdown
+npx @agent-friendly/cli init              # interactive setup wizard
+npx @agent-friendly/cli validate          # check discovery files are live and correct
+npx @agent-friendly/cli test-detection    # simulate the detection pipeline for any UA/headers
+npx @agent-friendly/cli preview <url>     # fetch a URL as an agent and display the markdown
 ```
 
 ---
@@ -324,7 +324,7 @@ pnpm build
 pnpm test
 
 # Run tests for a specific package
-pnpm --filter @agentfriendly/core test
+pnpm --filter @agent-friendly/core test
 
 # Type-check all packages
 pnpm typecheck
@@ -338,14 +338,14 @@ cd docs-site && ASTRO_TELEMETRY_DISABLED=1 npm run dev
 
 ```
 ├── packages/
-│   ├── core/           @agentfriendly/core
-│   ├── ua-database/    @agentfriendly/ua-database
-│   ├── next/           @agentfriendly/next
-│   ├── express/        @agentfriendly/express
-│   ├── hono/           @agentfriendly/hono
-│   ├── nuxt/           @agentfriendly/nuxt
-│   ├── astro/          @agentfriendly/astro
-│   └── cli/            @agentfriendly/cli
+│   ├── core/           @agent-friendly/core
+│   ├── ua-database/    @agent-friendly/ua-database
+│   ├── next/           @agent-friendly/next
+│   ├── express/        @agent-friendly/express
+│   ├── hono/           @agent-friendly/hono
+│   ├── nuxt/           @agent-friendly/nuxt
+│   ├── astro/          @agent-friendly/astro
+│   └── cli/            @agent-friendly/cli
 ├── python_sdk/         agentfriendly (PyPI)
 ├── examples/           Next.js and Express example apps
 ├── docs-site/          Documentation (Astro Starlight)

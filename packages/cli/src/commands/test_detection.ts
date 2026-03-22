@@ -6,7 +6,7 @@
  * with all contributing signals.
  */
 
-import { runDetectionPipeline } from "@agentfriendly/core";
+import { runDetectionPipeline } from "@agent-friendly/core";
 
 import { header, success, warn, info, label, divider, badge } from "../utils/output.js";
 

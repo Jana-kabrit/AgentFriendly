@@ -10,7 +10,7 @@ The root configuration object passed to all AgentFriendly middleware factory fun
 ## TypeScript
 
 ```typescript
-import type { AgentFriendlyConfig } from "@agentfriendly/core";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
 
 const config: AgentFriendlyConfig = {
   detection: {

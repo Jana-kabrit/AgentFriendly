@@ -26,7 +26,7 @@ export default function HomePage() {
 
       <h2>Getting Started</h2>
       <p>
-        Install with: <code>pnpm add @agentfriendly/next</code>
+        Install with: <code>pnpm add @agent-friendly/next</code>
       </p>
     </main>
   );

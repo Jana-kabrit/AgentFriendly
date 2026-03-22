@@ -5,12 +5,12 @@ description: Add AgentFriendly to a Next.js app using Edge Middleware.
 
 # Next.js
 
-`@agentfriendly/next` integrates with Next.js 14+ using the Edge Middleware API.
+`@agent-friendly/next` integrates with Next.js 14+ using the Edge Middleware API.
 
 ## Installation
 
 ```bash
-pnpm add @agentfriendly/next
+pnpm add @agent-friendly/next
 ```
 
 ## Middleware Setup
@@ -19,7 +19,7 @@ Create or update `middleware.ts` in your project root (next to `package.json`):
 
 ```typescript
 // middleware.ts
-import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 export default createAgentFriendlyMiddleware({
   detection: {
@@ -47,8 +47,8 @@ Use `withAgentFriendly` HOC to access agent context in route handlers:
 
 ```typescript
 // app/api/products/route.ts
-import { withAgentFriendly } from "@agentfriendly/next";
-import { getAgentContext } from "@agentfriendly/core";
+import { withAgentFriendly } from "@agent-friendly/next";
+import { getAgentContext } from "@agent-friendly/core";
 
 export const GET = withAgentFriendly(async (request: Request) => {
   const ctx = getAgentContext();
@@ -67,7 +67,7 @@ export const GET = withAgentFriendly(async (request: Request) => {
 
 ```typescript
 // app/blog/[slug]/page.tsx
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 export default function BlogPost({ params }: { params: { slug: string } }) {
   // Note: getAgentContext() is only available in route handlers,
@@ -85,7 +85,7 @@ export default function BlogPost({ params }: { params: { slug: string } }) {
 
 ## Edge Runtime Compatibility
 
-`@agentfriendly/next` is fully compatible with the Edge Runtime. The HTML→Markdown conversion uses a lightweight fallback when `jsdom` is not available (it's not supported in Edge Runtime).
+`@agent-friendly/next` is fully compatible with the Edge Runtime. The HTML→Markdown conversion uses a lightweight fallback when `jsdom` is not available (it's not supported in Edge Runtime).
 
 For full conversion quality, ensure your route handlers are running in Node.js runtime:
 

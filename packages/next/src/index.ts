@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/next
+ * @agent-friendly/next
  *
  * Next.js adapter for the @agentfriendly SDK.
  * Works with Next.js 14+ App Router and Pages Router.
@@ -8,7 +8,7 @@
  * @example
  * ```typescript
  * // middleware.ts
- * import { createAgentFriendlyMiddleware } from "@agentfriendly/next"
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/next"
  *
  * export const middleware = createAgentFriendlyMiddleware({
  *   detection: { proactiveMarkdown: "known" },
@@ -23,10 +23,10 @@
 export { createAgentFriendlyMiddleware, withAgentFriendly } from "./adapter.js";
 
 // Re-export core types and utilities for convenience
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agentfriendly/core";
+export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
   TrustTier,
   ToolDefinition,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";

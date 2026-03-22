@@ -61,7 +61,7 @@ importers:
 
   examples/express:
     dependencies:
-      "@agentfriendly/express":
+      "@agent-friendly/express":
         specifier: workspace:*
         version: link:../../packages/express
       express:
@@ -83,7 +83,7 @@ importers:
 
   examples/next:
     dependencies:
-      "@agentfriendly/next":
+      "@agent-friendly/next":
         specifier: workspace:*
         version: link:../../packages/next
       next:
@@ -111,7 +111,7 @@ importers:
 
   packages/astro:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -133,10 +133,10 @@ importers:
 
   packages/cli:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
-      "@agentfriendly/ua-database":
+      "@agent-friendly/ua-database":
         specifier: workspace:*
         version: link:../ua-database
       "@inquirer/prompts":
@@ -161,7 +161,7 @@ importers:
 
   packages/core:
     dependencies:
-      "@agentfriendly/ua-database":
+      "@agent-friendly/ua-database":
         specifier: workspace:*
         version: link:../ua-database
       "@noble/ed25519":
@@ -210,7 +210,7 @@ importers:
 
   packages/express:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -241,7 +241,7 @@ importers:
 
   packages/hono:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -263,7 +263,7 @@ importers:
 
   packages/next:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -285,7 +285,7 @@ importers:
 
   packages/nuxt:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -316,7 +316,7 @@ importers:
 
   packages/test-fixtures:
     dependencies:
-      "@agentfriendly/core":
+      "@agent-friendly/core":
         specifier: workspace:*
         version: link:../core
     devDependencies:

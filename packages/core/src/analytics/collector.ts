@@ -133,7 +133,7 @@ export class AnalyticsCollector {
     } catch (error) {
       // Log but do not rethrow — analytics loss is acceptable; breaking production is not
       console.warn(
-        `[@agentfriendly/analytics] Flush failed (${toWrite.length} events lost): ${error instanceof Error ? error.message : String(error)}`,
+        `[@agent-friendly/analytics] Flush failed (${toWrite.length} events lost): ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

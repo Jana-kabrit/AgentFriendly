@@ -1,12 +1,12 @@
 /**
- * @agentfriendly/ua-database
+ * @agent-friendly/ua-database
  *
  * Versioned database of known AI agent user-agents.
  * Shared between the TypeScript and Python @agentfriendly SDKs.
  *
  * @example
  * ```typescript
- * import { matchUserAgent, getAllAgents, getDatabaseVersion } from "@agentfriendly/ua-database"
+ * import { matchUserAgent, getAllAgents, getDatabaseVersion } from "@agent-friendly/ua-database"
  *
  * const match = matchUserAgent("GPTBot/1.0")
  * if (match) {

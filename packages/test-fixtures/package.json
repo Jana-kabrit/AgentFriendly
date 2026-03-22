@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/test-fixtures",
+  "name": "@agent-friendly/test-fixtures",
   "version": "0.1.0",
   "description": "Shared test fixtures for all @agentfriendly packages",
   "private": true,
@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

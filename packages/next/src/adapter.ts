@@ -2,21 +2,21 @@ import {
   AgentFriendlyMiddleware,
   agentContextStorage,
   convertResponseToMarkdown,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";
 import { NextResponse } from "next/server";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agentfriendly/core";
+import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
 import type { NextRequest, NextMiddleware } from "next/server";
 
 /**
- * @agentfriendly/next — Next.js Middleware Adapter
+ * @agent-friendly/next — Next.js Middleware Adapter
  *
  * Creates a Next.js middleware function from the AgentFriendly config.
  * Designed to run in the Edge Runtime (no Node.js-only APIs in the middleware itself).
  *
  * Usage (middleware.ts at the project root):
  * ```typescript
- * import { createAgentFriendlyMiddleware } from "@agentfriendly/next"
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/next"
  *
  * export const middleware = createAgentFriendlyMiddleware({
  *   detection: { proactiveMarkdown: "known" },
@@ -47,7 +47,7 @@ import type { NextRequest, NextMiddleware } from "next/server";
  * For the easiest integration, use `withAgentFriendly` on Route Handlers:
  * ```typescript
  * // app/docs/[slug]/route.ts
- * import { withAgentFriendly } from "@agentfriendly/next"
+ * import { withAgentFriendly } from "@agent-friendly/next"
  *
  * export const GET = withAgentFriendly(async (request) => {
  *   const html = await renderPage(request)

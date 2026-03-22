@@ -23,7 +23,7 @@ export type TrustTier =
    */
   | "suspected-agent"
   /**
-   * The User-Agent matched an entry in the @agentfriendly/ua-database with high or
+   * The User-Agent matched an entry in the @agent-friendly/ua-database with high or
    * medium confidence. The agent identity is known but not cryptographically verified.
    * Most agents fall into this tier. Markdown is served by default (config: "known").
    */
@@ -43,7 +43,7 @@ export type TrustTier =
 export type DetectionSignal =
   /** `Accept: text/markdown` or `Accept: application/agent+json` was present */
   | "accept-header"
-  /** User-Agent matched an entry in the @agentfriendly/ua-database */
+  /** User-Agent matched an entry in the @agent-friendly/ua-database */
   | "ua-database"
   /** HTTP header heuristics: missing Accept-Language, no Cookie, unusual Accept patterns */
   | "header-heuristics"

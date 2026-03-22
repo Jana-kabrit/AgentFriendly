@@ -12,7 +12,7 @@
 
 import { createH3Middleware } from "../server-middleware.js";
 
-import type { AgentFriendlyConfig } from "@agentfriendly/core";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
 
 // `useRuntimeConfig` is globally available in the Nitro runtime
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

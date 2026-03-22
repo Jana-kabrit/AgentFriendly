@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/ua-database",
+  "name": "@agent-friendly/ua-database",
   "version": "0.2.0",
   "description": "Versioned database of known AI agent user-agents, shared by TypeScript and Python SDKs",
   "type": "module",

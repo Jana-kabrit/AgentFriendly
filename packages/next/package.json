@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/next",
+  "name": "@agent-friendly/next",
   "version": "0.2.0",
   "description": "Next.js adapter for @agentfriendly — Edge Runtime compatible middleware",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.19.15",

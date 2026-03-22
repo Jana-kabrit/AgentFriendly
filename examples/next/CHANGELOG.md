@@ -5,4 +5,4 @@
 ### Patch Changes
 
 - Updated dependencies [6197b52]
-  - @agentfriendly/next@0.2.0
+  - @agent-friendly/next@0.2.0

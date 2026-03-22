@@ -1,8 +1,8 @@
-import type { AgentFriendlyConfig } from "@agentfriendly/core";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
 import type { AstroIntegration } from "astro";
 
 /**
- * @agentfriendly/astro — Astro Integration
+ * @agent-friendly/astro — Astro Integration
  *
  * An optional Astro integration that registers the middleware automatically
  * via `astro.config.mjs`, rather than requiring manual export from `src/middleware.ts`.
@@ -11,7 +11,7 @@ import type { AstroIntegration } from "astro";
  * ```typescript
  * // astro.config.mjs
  * import { defineConfig } from "astro/config"
- * import agentFriendly from "@agentfriendly/astro"
+ * import agentFriendly from "@agent-friendly/astro"
  *
  * export default defineConfig({
  *   output: "server", // or "hybrid"
@@ -32,17 +32,17 @@ import type { AstroIntegration } from "astro";
  */
 export function agentFriendlyIntegration(config: AgentFriendlyConfig = {}): AstroIntegration {
   return {
-    name: "@agentfriendly/astro",
+    name: "@agent-friendly/astro",
     hooks: {
       "astro:config:setup": ({ addMiddleware, logger }) => {
         // Inject the middleware at the "pre" order (before user middleware)
         addMiddleware({
-          entrypoint: "@agentfriendly/astro/middleware",
+          entrypoint: "@agent-friendly/astro/middleware",
           order: "pre",
         });
 
         logger.info(
-          `@agentfriendly/astro: middleware registered (proactiveMarkdown: ${
+          `@agent-friendly/astro: middleware registered (proactiveMarkdown: ${
             config.detection?.proactiveMarkdown ?? "known"
           })`,
         );

@@ -71,7 +71,7 @@ Every entry must include:
 After editing `data/agents.json`, run:
 
 ```bash
-pnpm --filter @agentfriendly/ua-database validate
+pnpm --filter @agent-friendly/ua-database validate
 ```
 
 This will catch any schema violations before you submit a PR.

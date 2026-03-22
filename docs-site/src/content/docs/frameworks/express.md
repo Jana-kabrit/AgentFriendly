@@ -5,19 +5,19 @@ description: Add AgentFriendly to an Express.js app.
 
 # Express.js
 
-`@agentfriendly/express` integrates as a standard Express middleware.
+`@agent-friendly/express` integrates as a standard Express middleware.
 
 ## Installation
 
 ```bash
-pnpm add @agentfriendly/express
+pnpm add @agent-friendly/express
 ```
 
 ## Setup
 
 ```typescript
 import express from "express";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 const app = express();
 
@@ -46,7 +46,7 @@ app.listen(3000);
 ## Accessing Context in Routes
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 app.get("/products", (req, res) => {
   const ctx = getAgentContext();

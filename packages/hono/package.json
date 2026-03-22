@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/hono",
+  "name": "@agent-friendly/hono",
   "version": "0.2.0",
   "description": "Hono adapter for @agentfriendly — Cloudflare Workers and edge-native",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.19.15",

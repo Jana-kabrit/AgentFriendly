@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/cli — Public API
+ * @agent-friendly/cli — Public API
  *
  * Exports CLI command functions for programmatic use.
  */

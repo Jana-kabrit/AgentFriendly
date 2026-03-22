@@ -1,8 +1,8 @@
 /**
- * Central type exports for @agentfriendly/core.
+ * Central type exports for @agent-friendly/core.
  * All types that form the public API surface are defined or re-exported here.
  */
-export type { AgentEntry, AgentCategory, UaMatch } from "@agentfriendly/ua-database";
+export type { AgentEntry, AgentCategory, UaMatch } from "@agent-friendly/ua-database";
 
 export type { TrustTier, DetectionSignal, TierResolution } from "./trust-tier.js";
 

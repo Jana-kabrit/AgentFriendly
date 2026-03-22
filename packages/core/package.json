@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/core",
+  "name": "@agent-friendly/core",
   "version": "0.2.0",
   "description": "Framework-agnostic core for the @agentfriendly SDK — all 8 layers of agent-friendly web infrastructure",
   "type": "module",
@@ -63,7 +63,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/ua-database": "workspace:*",
+    "@agent-friendly/ua-database": "workspace:*",
     "@noble/ed25519": "^2.1.0",
     "jose": "^5.9.0",
     "micromatch": "^4.0.8"

@@ -14,27 +14,27 @@ Get AgentFriendly up and running in 5 minutes.
 <Tabs>
 <TabItem label="Next.js">
 ```bash
-pnpm add @agentfriendly/next
+pnpm add @agent-friendly/next
 ```
 </TabItem>
 <TabItem label="Express">
 ```bash
-pnpm add @agentfriendly/express
+pnpm add @agent-friendly/express
 ```
 </TabItem>
 <TabItem label="Hono">
 ```bash
-pnpm add @agentfriendly/hono
+pnpm add @agent-friendly/hono
 ```
 </TabItem>
 <TabItem label="Nuxt 3">
 ```bash
-pnpm add @agentfriendly/nuxt
+pnpm add @agent-friendly/nuxt
 ```
 </TabItem>
 <TabItem label="Astro">
 ```bash
-pnpm add @agentfriendly/astro
+pnpm add @agent-friendly/astro
 ```
 </TabItem>
 <TabItem label="Python">
@@ -53,7 +53,7 @@ Create or update `middleware.ts` in your project root:
 
 ```typescript
 // middleware.ts
-import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 export default createAgentFriendlyMiddleware({
   detection: { proactiveMarkdown: "known" },
@@ -69,7 +69,7 @@ export const config = {
 <TabItem label="Express">
 ```typescript
 import express from "express";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 const app = express();
 
@@ -85,7 +85,7 @@ content: { markdown: true },
 <TabItem label="Hono">
 ```typescript
 import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 const app = new Hono();
 
@@ -103,7 +103,7 @@ app.use(
 ```typescript
 // nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ["@agentfriendly/nuxt"],
+  modules: ["@agent-friendly/nuxt"],
   agentFriendly: {
     detection: { proactiveMarkdown: "known" },
     content: { markdown: true },

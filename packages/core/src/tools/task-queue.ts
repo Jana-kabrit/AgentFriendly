@@ -133,7 +133,7 @@ export class InMemoryTaskQueue {
       });
     } catch (error) {
       console.warn(
-        `[@agentfriendly/tools] Webhook ${task.webhookUrl} failed for task ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
+        `[@agent-friendly/tools] Webhook ${task.webhookUrl} failed for task ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

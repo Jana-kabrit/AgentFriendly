@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/test-fixtures
+ * @agent-friendly/test-fixtures
  * Shared test utilities for the @agentfriendly monorepo.
  */
 export { UA } from "./ua-strings.js";

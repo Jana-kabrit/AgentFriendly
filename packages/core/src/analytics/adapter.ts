@@ -90,12 +90,12 @@ export class WebhookAnalyticsAdapter implements AnalyticsAdapter {
 
       if (!response.ok) {
         console.warn(
-          `[@agentfriendly/analytics] Webhook ${this.url} returned ${response.status} — events may be lost`,
+          `[@agent-friendly/analytics] Webhook ${this.url} returned ${response.status} — events may be lost`,
         );
       }
     } catch (error) {
       console.warn(
-        `[@agentfriendly/analytics] Webhook ${this.url} failed: ${error instanceof Error ? error.message : String(error)}`,
+        `[@agent-friendly/analytics] Webhook ${this.url} failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

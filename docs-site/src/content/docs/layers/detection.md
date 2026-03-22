@@ -118,7 +118,7 @@ createAgentFriendlyMiddleware({
 In route handlers:
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 export async function GET(request: Request) {
   const ctx = getAgentContext();

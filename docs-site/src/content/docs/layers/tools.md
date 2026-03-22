@@ -22,7 +22,7 @@ This is the equivalent of building an MCP server, but directly integrated into y
 ## Registering a Tool
 
 ```typescript
-import { AgentFriendlyMiddleware } from "@agentfriendly/core";
+import { AgentFriendlyMiddleware } from "@agent-friendly/core";
 
 const sdk = new AgentFriendlyMiddleware({
   tools: {

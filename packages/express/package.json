@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/express",
+  "name": "@agent-friendly/express",
   "version": "0.2.0",
   "description": "Express.js adapter for @agentfriendly",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",

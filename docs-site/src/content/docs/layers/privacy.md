@@ -47,7 +47,7 @@ createAgentFriendlyMiddleware({
 For markdown/text responses, masking is applied to the full body:
 
 ```typescript
-import { maskTextContent } from "@agentfriendly/core";
+import { maskTextContent } from "@agent-friendly/core";
 
 const response = `
 Contact support at helpdesk@example.com or call 555-123-4567.
@@ -64,7 +64,7 @@ const masked = maskTextContent(response, config.privacy);
 For API routes, mask specific fields before returning to agents:
 
 ```typescript
-import { maskJsonFields, getAgentContext } from "@agentfriendly/core";
+import { maskJsonFields, getAgentContext } from "@agent-friendly/core";
 
 export async function GET() {
   const ctx = getAgentContext();

@@ -67,7 +67,7 @@ export async function issueDelegationToken(
 ): Promise<{ token: string; sessionId: string; expiresAt: string }> {
   if (!config.tokenSecret) {
     throw new Error(
-      "[@agentfriendly/multitenancy] config.multiTenancy.tokenSecret is required to issue delegation tokens",
+      "[@agent-friendly/multitenancy] config.multiTenancy.tokenSecret is required to issue delegation tokens",
     );
   }
 

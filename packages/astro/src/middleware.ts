@@ -2,13 +2,13 @@ import {
   AgentFriendlyMiddleware,
   agentContextStorage,
   convertResponseToMarkdown,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agentfriendly/core";
+import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
 import type { MiddlewareNext, APIContext } from "astro";
 
 /**
- * @agentfriendly/astro — Astro Middleware
+ * @agent-friendly/astro — Astro Middleware
  *
  * Astro middleware is defined using the `defineMiddleware` pattern.
  * The adapter creates an Astro-compatible `onRequest` handler from the
@@ -16,7 +16,7 @@ import type { MiddlewareNext, APIContext } from "astro";
  *
  * Usage (src/middleware.ts in your Astro project):
  * ```typescript
- * import { createAgentFriendlyMiddleware } from "@agentfriendly/astro"
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/astro"
  *
  * export const onRequest = createAgentFriendlyMiddleware({
  *   detection: { proactiveMarkdown: "known" },

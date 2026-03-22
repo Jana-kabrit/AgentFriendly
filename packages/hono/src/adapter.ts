@@ -1,10 +1,10 @@
-import { AgentFriendlyMiddleware, convertResponseToMarkdown } from "@agentfriendly/core";
+import { AgentFriendlyMiddleware, convertResponseToMarkdown } from "@agent-friendly/core";
 
-import type { AgentFriendlyConfig, AgentRequest, AgentContext } from "@agentfriendly/core";
+import type { AgentFriendlyConfig, AgentRequest, AgentContext } from "@agent-friendly/core";
 import type { Context, MiddlewareHandler } from "hono";
 
 /**
- * @agentfriendly/hono — Hono Middleware Adapter
+ * @agent-friendly/hono — Hono Middleware Adapter
  *
  * Optimized for Cloudflare Workers and edge environments.
  * Uses the Hono context variable system for thread-local storage
@@ -13,7 +13,7 @@ import type { Context, MiddlewareHandler } from "hono";
  * Usage:
  * ```typescript
  * import { Hono } from "hono"
- * import { createAgentFriendlyMiddleware, getAgentContext } from "@agentfriendly/hono"
+ * import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/hono"
  *
  * const app = new Hono()
  *

@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/nuxt
+ * @agent-friendly/nuxt
  *
  * Nuxt 3 module for the @agentfriendly SDK.
  *
@@ -7,7 +7,7 @@
  * ```typescript
  * // nuxt.config.ts
  * export default defineNuxtConfig({
- *   modules: ["@agentfriendly/nuxt"],
+ *   modules: ["@agent-friendly/nuxt"],
  *   agentFriendly: {
  *     detection: { proactiveMarkdown: "known" },
  *     content: { markdown: true },
@@ -20,10 +20,10 @@ export type { ModuleOptions } from "./module.js";
 
 export { createH3Middleware, defineAgentFriendlyHandler } from "./server-middleware.js";
 
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agentfriendly/core";
+export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
   TrustTier,
   ToolDefinition,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";

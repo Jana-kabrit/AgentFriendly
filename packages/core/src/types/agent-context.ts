@@ -1,5 +1,5 @@
 import type { TrustTier, TierResolution, DetectionSignal } from "./trust-tier.js";
-import type { AgentEntry, AgentCategory } from "@agentfriendly/ua-database";
+import type { AgentEntry, AgentCategory } from "@agent-friendly/ua-database";
 
 /**
  * Verified identity of an agent, available only when the trust tier is "verified-agent".
@@ -61,7 +61,7 @@ export interface TenantContext {
  * can read it without prop-drilling:
  *
  * ```typescript
- * import { getAgentContext } from "@agentfriendly/core"
+ * import { getAgentContext } from "@agent-friendly/core"
  * const ctx = getAgentContext() // returns AgentContext | null
  * ```
  */

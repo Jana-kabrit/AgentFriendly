@@ -509,7 +509,7 @@ export interface MultiTenancyConfig {
  * @example
  * ```typescript
  * // agentfriendly.config.ts
- * import type { AgentFriendlyConfig } from "@agentfriendly/core"
+ * import type { AgentFriendlyConfig } from "@agent-friendly/core"
  *
  * export default {
  *   detection: { proactiveMarkdown: "known" },

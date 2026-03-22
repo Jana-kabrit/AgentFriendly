@@ -3,13 +3,13 @@
   "version": "0.0.2",
   "private": true,
   "type": "module",
-  "description": "Example Express.js app using @agentfriendly/express",
+  "description": "Example Express.js app using @agent-friendly/express",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js"
   },
   "dependencies": {
-    "@agentfriendly/express": "workspace:*",
+    "@agent-friendly/express": "workspace:*",
     "express": "^4.19.0"
   },
   "devDependencies": {

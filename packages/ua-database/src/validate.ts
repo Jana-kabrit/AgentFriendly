@@ -43,7 +43,9 @@ export function validateDatabase(): void {
   const errors: ValidationError[] = [];
   let warnings = 0;
 
-  console.log(`\n[@agentfriendly/ua-database] Validating agents.json v${String(raw["version"])}\n`);
+  console.log(
+    `\n[@agent-friendly/ua-database] Validating agents.json v${String(raw["version"])}\n`,
+  );
 
   if (!raw["version"] || typeof raw["version"] !== "string") {
     console.error("FAIL: Missing or invalid top-level 'version' field");

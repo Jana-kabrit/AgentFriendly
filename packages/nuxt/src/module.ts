@@ -1,9 +1,9 @@
 import { defineNuxtModule, addServerHandler, createResolver } from "@nuxt/kit";
 
-import type { AgentFriendlyConfig } from "@agentfriendly/core";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
 
 /**
- * @agentfriendly/nuxt — Nuxt 3 Module
+ * @agent-friendly/nuxt — Nuxt 3 Module
  *
  * Registers the AgentFriendly server middleware and exposes configuration
  * via the `agentFriendly` key in nuxt.config.ts.
@@ -12,7 +12,7 @@ import type { AgentFriendlyConfig } from "@agentfriendly/core";
  * ```typescript
  * // nuxt.config.ts
  * export default defineNuxtConfig({
- *   modules: ["@agentfriendly/nuxt"],
+ *   modules: ["@agent-friendly/nuxt"],
  *   agentFriendly: {
  *     detection: { proactiveMarkdown: "known" },
  *     content: { markdown: true, signals: { "ai-train": false } },
@@ -25,7 +25,7 @@ export type ModuleOptions = AgentFriendlyConfig;
 
 export default defineNuxtModule<ModuleOptions>({
   meta: {
-    name: "@agentfriendly/nuxt",
+    name: "@agent-friendly/nuxt",
     configKey: "agentFriendly",
     compatibility: {
       nuxt: "^3.0.0",

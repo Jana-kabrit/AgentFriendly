@@ -12,7 +12,7 @@ interface PreviewOptions {
   ua?: string | undefined;
 }
 
-const DEFAULT_AGENT_UA = "GPTBot/1.0 (compatible; @agentfriendly/cli)";
+const DEFAULT_AGENT_UA = "GPTBot/1.0 (compatible; @agent-friendly/cli)";
 
 export async function runPreview(options: PreviewOptions): Promise<void> {
   const url = options.url ?? "http://localhost:3000/";

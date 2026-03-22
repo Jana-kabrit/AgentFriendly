@@ -41,7 +41,7 @@ createAgentFriendlyMiddleware({
 When a user authorizes an agent, issue a delegation token:
 
 ```typescript
-import { issueDelegationToken } from "@agentfriendly/core";
+import { issueDelegationToken } from "@agent-friendly/core";
 
 // In your OAuth callback or authorization endpoint
 const { token, sessionId, expiresAt } = await issueDelegationToken(
@@ -60,7 +60,7 @@ return Response.json({ token, expiresAt });
 In route handlers, read the injected tenant context:
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 export async function GET(request: Request) {
   const ctx = getAgentContext();
@@ -98,8 +98,8 @@ await issueDelegationToken(
 ```
 
 ```typescript
-import { maskJsonFields } from "@agentfriendly/core";
-import { getAgentContext } from "@agentfriendly/core";
+import { maskJsonFields } from "@agent-friendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 export async function GET() {
   const ctx = getAgentContext();
@@ -117,7 +117,7 @@ export async function GET() {
 Revoke an agent session immediately:
 
 ```typescript
-import { revokeSession } from "@agentfriendly/core";
+import { revokeSession } from "@agent-friendly/core";
 
 // On user logout, agent misbehavior, or token compromise
 await revokeSession(sessionId);

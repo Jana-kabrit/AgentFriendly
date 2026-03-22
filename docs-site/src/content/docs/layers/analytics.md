@@ -45,7 +45,7 @@ createAgentFriendlyMiddleware({
 Implement the `AnalyticsAdapter` interface for custom storage:
 
 ```typescript
-import type { AnalyticsAdapter, AnalyticsEvent } from "@agentfriendly/core";
+import type { AnalyticsAdapter, AnalyticsEvent } from "@agent-friendly/core";
 
 class MyAdapter implements AnalyticsAdapter {
   async flush(events: AnalyticsEvent[]): Promise<void> {

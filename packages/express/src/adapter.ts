@@ -2,20 +2,20 @@ import {
   AgentFriendlyMiddleware,
   agentContextStorage,
   convertResponseToMarkdown,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agentfriendly/core";
+import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 
 /**
- * @agentfriendly/express — Express Middleware Adapter
+ * @agent-friendly/express — Express Middleware Adapter
  *
  * Creates an Express RequestHandler from an AgentFriendly configuration.
  *
  * Usage (app.ts or server.ts):
  * ```typescript
  * import express from "express"
- * import { createAgentFriendlyMiddleware } from "@agentfriendly/express"
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/express"
  *
  * const app = express()
  *

@@ -5,7 +5,7 @@
  * access control, and monetization here. HTML→markdown conversion
  * happens in the route handler via `withAgentFriendly`.
  */
-import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 export const middleware = createAgentFriendlyMiddleware({
   detection: {

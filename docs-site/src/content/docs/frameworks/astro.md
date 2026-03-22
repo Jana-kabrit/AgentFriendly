@@ -5,12 +5,12 @@ description: Add AgentFriendly to an Astro SSR app.
 
 # Astro
 
-`@agentfriendly/astro` integrates as Astro middleware or an Astro integration.
+`@agent-friendly/astro` integrates as Astro middleware or an Astro integration.
 
 ## Installation
 
 ```bash
-pnpm add @agentfriendly/astro
+pnpm add @agent-friendly/astro
 ```
 
 ## Method 1: Middleware (Recommended)
@@ -19,7 +19,7 @@ Create `src/middleware.ts`:
 
 ```typescript
 // src/middleware.ts
-import { createAgentFriendlyMiddleware } from "@agentfriendly/astro";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/astro";
 
 export const onRequest = createAgentFriendlyMiddleware({
   detection: { proactiveMarkdown: "known" },
@@ -35,7 +35,7 @@ export const onRequest = createAgentFriendlyMiddleware({
 ```javascript
 // astro.config.mjs
 import { defineConfig } from "astro/config";
-import agentFriendly from "@agentfriendly/astro";
+import agentFriendly from "@agent-friendly/astro";
 
 export default defineConfig({
   output: "server", // Required for SSR middleware
@@ -69,7 +69,7 @@ const post = await fetchPost(Astro.params.slug);
 ```typescript
 // src/pages/api/products.json.ts
 import type { APIRoute } from "astro";
-import { getAgentContext } from "@agentfriendly/astro";
+import { getAgentContext } from "@agent-friendly/astro";
 
 export const GET: APIRoute = async ({ request }) => {
   const ctx = getAgentContext();

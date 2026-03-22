@@ -2,7 +2,7 @@ import {
   AgentFriendlyMiddleware,
   agentContextStorage,
   convertResponseToMarkdown,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";
 import {
   defineEventHandler,
   getRequestHeader,
@@ -12,11 +12,11 @@ import {
   setResponseStatus,
 } from "h3";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agentfriendly/core";
+import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
 import type { EventHandler, H3Event } from "h3";
 
 /**
- * @agentfriendly/nuxt — Nuxt 3 Server Middleware
+ * @agent-friendly/nuxt — Nuxt 3 Server Middleware
  *
  * Nuxt 3 uses h3 as its underlying HTTP framework. This adapter wraps the
  * AgentFriendly middleware for h3 event handlers.
@@ -27,7 +27,7 @@ import type { EventHandler, H3Event } from "h3";
  * ```typescript
  * // nuxt.config.ts
  * export default defineNuxtConfig({
- *   modules: ["@agentfriendly/nuxt"],
+ *   modules: ["@agent-friendly/nuxt"],
  *   agentFriendly: {
  *     detection: { proactiveMarkdown: "known" },
  *     content: { markdown: true },

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * @agentfriendly/cli — Main CLI entry point
+ * @agent-friendly/cli — Main CLI entry point
  *
  * Commands:
  *   init             Interactive setup wizard
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
   });
 
   if (values["version"]) {
-    console.log(`@agentfriendly/cli v${VERSION}`);
+    console.log(`@agent-friendly/cli v${VERSION}`);
     return;
   }
 

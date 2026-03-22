@@ -5,19 +5,19 @@ description: Add AgentFriendly to a Hono app running on Cloudflare Workers.
 
 # Hono / Cloudflare Workers
 
-`@agentfriendly/hono` integrates with [Hono](https://hono.dev) and is optimized for Cloudflare Workers.
+`@agent-friendly/hono` integrates with [Hono](https://hono.dev) and is optimized for Cloudflare Workers.
 
 ## Installation
 
 ```bash
-pnpm add @agentfriendly/hono
+pnpm add @agent-friendly/hono
 ```
 
 ## Setup
 
 ```typescript
 import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 const app = new Hono();
 
@@ -41,7 +41,7 @@ export default app;
 The agent context is available on `c.get("agentFriendly")`:
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 app.get("/products", (c) => {
   const ctx = c.get("agentFriendly"); // typed as AgentContext | undefined
@@ -61,7 +61,7 @@ Hono context variables need to be typed:
 
 ```typescript
 // env.d.ts
-import type { AgentContext } from "@agentfriendly/core";
+import type { AgentContext } from "@agent-friendly/core";
 
 type Variables = {
   agentFriendly: AgentContext | undefined;
@@ -75,7 +75,7 @@ const app = new Hono<{ Variables: Variables }>();
 ```typescript
 // src/index.ts
 import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 const app = new Hono();
 app.use("*", createAgentFriendlyMiddleware({ detection: { proactiveMarkdown: "known" } }));

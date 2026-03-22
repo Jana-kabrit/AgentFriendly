@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/core
+ * @agent-friendly/core
  *
  * Framework-agnostic core for the @agentfriendly SDK.
  * Contains all 8 layers of agent-friendly web infrastructure.
@@ -10,7 +10,7 @@
  * @example
  * ```typescript
  * // Direct usage (framework-agnostic)
- * import { AgentFriendlyMiddleware, getAgentContext } from "@agentfriendly/core"
+ * import { AgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/core"
  *
  * const middleware = new AgentFriendlyMiddleware({
  *   detection: { proactiveMarkdown: "known" },

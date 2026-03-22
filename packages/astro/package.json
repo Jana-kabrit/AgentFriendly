@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/astro",
+  "name": "@agent-friendly/astro",
   "version": "0.2.0",
   "description": "Astro integration for @agentfriendly — middleware + SSR support",
   "type": "module",
@@ -23,7 +23,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

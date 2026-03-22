@@ -1,5 +1,5 @@
 /**
- * @agentfriendly/hono
+ * @agent-friendly/hono
  *
  * Hono adapter for the @agentfriendly SDK.
  * Optimized for Cloudflare Workers and edge environments.
@@ -7,7 +7,7 @@
  * @example
  * ```typescript
  * import { Hono } from "hono"
- * import { createAgentFriendlyMiddleware, getAgentContext } from "@agentfriendly/hono"
+ * import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/hono"
  *
  * const app = new Hono()
  *
@@ -20,10 +20,10 @@
  */
 export { createAgentFriendlyMiddleware, getAgentContext } from "./adapter.js";
 
-export { issueDelegationToken, revokeSession } from "@agentfriendly/core";
+export { issueDelegationToken, revokeSession } from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
   TrustTier,
   ToolDefinition,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";

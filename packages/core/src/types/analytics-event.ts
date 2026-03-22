@@ -1,5 +1,5 @@
 import type { TrustTier, DetectionSignal } from "./trust-tier.js";
-import type { AgentCategory } from "@agentfriendly/ua-database";
+import type { AgentCategory } from "@agent-friendly/ua-database";
 
 /**
  * The type of analytics event. Each event type maps to a distinct row in the

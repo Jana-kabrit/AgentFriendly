@@ -10,7 +10,7 @@ description: The central request context object threaded through every layer.
 ## Accessing AgentContext
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 // In any async route handler:
 const ctx = getAgentContext(); // AgentContext | null

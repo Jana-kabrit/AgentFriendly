@@ -42,7 +42,7 @@ agentfriendly preview --url https://example.com --ua "ClaudeBot/1.0"
   🤖 Agent Preview: http://localhost:3000/blog/my-post
   ──────────────────────────────────────────────
 
-    User-Agent              GPTBot/1.0 (compatible; @agentfriendly/cli)
+    User-Agent              GPTBot/1.0 (compatible; @agent-friendly/cli)
     Accept                  text/markdown, text/html;q=0.5
 
     HTTP status             200

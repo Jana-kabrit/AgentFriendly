@@ -99,7 +99,7 @@ The built-in rate limiter is in-memory and resets on process restart. For produc
 AgentFriendly can generate the AI agent section of your `robots.txt`:
 
 ```typescript
-import { generateRobotsTxtAiSection } from "@agentfriendly/core";
+import { generateRobotsTxtAiSection } from "@agent-friendly/core";
 
 const aiSection = generateRobotsTxtAiSection({
   agentTypes: {

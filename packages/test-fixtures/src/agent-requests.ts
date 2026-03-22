@@ -3,7 +3,7 @@
  */
 import { HEADERS } from "./http-headers.js";
 
-import type { AgentRequest } from "@agentfriendly/core";
+import type { AgentRequest } from "@agent-friendly/core";
 
 export const REQUESTS = {
   humanBrowser: {

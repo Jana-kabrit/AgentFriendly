@@ -64,7 +64,7 @@ Cryptographic identity verified via RFC 9421 HTTP Message Signatures or Clawdent
 ## Using TrustTier in Route Handlers
 
 ```typescript
-import { getAgentContext, TIER_ORDER } from "@agentfriendly/core";
+import { getAgentContext, TIER_ORDER } from "@agent-friendly/core";
 
 export async function GET() {
   const ctx = getAgentContext();

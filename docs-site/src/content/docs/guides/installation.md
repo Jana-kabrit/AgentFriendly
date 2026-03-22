@@ -9,25 +9,25 @@ description: Install the AgentFriendly SDK for your runtime and framework.
 
 ```bash
 # Next.js
-pnpm add @agentfriendly/next
+pnpm add @agent-friendly/next
 
 # Express.js
-pnpm add @agentfriendly/express
+pnpm add @agent-friendly/express
 
 # Hono (Cloudflare Workers)
-pnpm add @agentfriendly/hono
+pnpm add @agent-friendly/hono
 
 # Nuxt 3
-pnpm add @agentfriendly/nuxt
+pnpm add @agent-friendly/nuxt
 
 # Astro
-pnpm add @agentfriendly/astro
+pnpm add @agent-friendly/astro
 
 # Core (framework-agnostic)
-pnpm add @agentfriendly/core
+pnpm add @agent-friendly/core
 
 # CLI (install globally)
-pnpm add -g @agentfriendly/cli
+pnpm add -g @agent-friendly/cli
 ```
 
 ## Python Package
@@ -71,7 +71,7 @@ No additional dependencies required — x402 payment verification is built into 
 
 ### Cryptographic Identity Verification
 
-For RFC 9421 signature verification, the `jose` package is required (already included in `@agentfriendly/core` dependencies):
+For RFC 9421 signature verification, the `jose` package is required (already included in `@agent-friendly/core` dependencies):
 
 ```bash
 pnpm add jose
@@ -79,11 +79,11 @@ pnpm add jose
 
 ## Peer Requirements
 
-| Package                  | Required Peer    |
-| ------------------------ | ---------------- |
-| `@agentfriendly/next`    | `next >= 14.0`   |
-| `@agentfriendly/express` | `express >= 4.0` |
-| `@agentfriendly/hono`    | `hono >= 3.0`    |
-| `@agentfriendly/nuxt`    | `nuxt >= 3.0`    |
-| `@agentfriendly/astro`   | `astro >= 4.0`   |
-| Python                   | `python >= 3.11` |
+| Package                   | Required Peer    |
+| ------------------------- | ---------------- |
+| `@agent-friendly/next`    | `next >= 14.0`   |
+| `@agent-friendly/express` | `express >= 4.0` |
+| `@agent-friendly/hono`    | `hono >= 3.0`    |
+| `@agent-friendly/nuxt`    | `nuxt >= 3.0`    |
+| `@agent-friendly/astro`   | `astro >= 4.0`   |
+| Python                    | `python >= 3.11` |

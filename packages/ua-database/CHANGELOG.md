@@ -1,4 +1,4 @@
-# @agentfriendly/ua-database
+# @agent-friendly/ua-database
 
 ## 0.2.0
 

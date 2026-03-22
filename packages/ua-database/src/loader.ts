@@ -39,7 +39,7 @@ function loadDatabase(): AgentDatabase {
     !Array.isArray((raw as Record<string, unknown>)["agents"])
   ) {
     throw new Error(
-      `[@agentfriendly/ua-database] Invalid agents.json: missing required "agents" array`,
+      `[@agent-friendly/ua-database] Invalid agents.json: missing required "agents" array`,
     );
   }
 
@@ -71,7 +71,7 @@ function buildIndex(db: AgentDatabase): DatabaseIndex {
           regexEntries.push({ regex: new RegExp(entry.pattern), entry });
         } catch {
           console.warn(
-            `[@agentfriendly/ua-database] Invalid regex pattern "${entry.pattern}" for agent "${entry.agentName}" — skipping`,
+            `[@agent-friendly/ua-database] Invalid regex pattern "${entry.pattern}" for agent "${entry.agentName}" — skipping`,
           );
         }
         break;

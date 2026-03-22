@@ -36,7 +36,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build docs site
-        run: pnpm --filter @agentfriendly/docs build
+        run: pnpm --filter @agent-friendly/docs build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -72,7 +72,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Validate UA database schema
-        run: pnpm --filter @agentfriendly/ua-database validate
+        run: pnpm --filter @agent-friendly/ua-database validate
 
   python-tests:
     name: Python Tests

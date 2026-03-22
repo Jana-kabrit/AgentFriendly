@@ -42,7 +42,7 @@ async function detectFramework(cwd: string): Promise<Framework | null> {
 }
 
 const CONFIG_TEMPLATES: Record<Framework, string> = {
-  next: `import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+  next: `import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 const agentFriendly = createAgentFriendlyMiddleware({
   detection: { proactiveMarkdown: "known" },
@@ -64,7 +64,7 @@ export const config = {
 };
 `,
   express: `import express from "express";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 const app = express();
 
@@ -79,7 +79,7 @@ app.use(
 );
 `,
   hono: `import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 const app = new Hono();
 
@@ -93,7 +93,7 @@ app.use(
 `,
   nuxt: `// nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ["@agentfriendly/nuxt"],
+  modules: ["@agent-friendly/nuxt"],
   agentFriendly: {
     detection: { proactiveMarkdown: "known" },
     content: {
@@ -107,7 +107,7 @@ export default defineNuxtConfig({
 });
 `,
   astro: `// src/middleware.ts
-import { createAgentFriendlyMiddleware } from "@agentfriendly/astro";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/astro";
 
 export const onRequest = createAgentFriendlyMiddleware({
   detection: { proactiveMarkdown: "known" },
@@ -255,7 +255,7 @@ export async function runInit(options: InitOptions, cwd: string): Promise<void> 
   success(`Configuration written to ${outputFile}`);
 
   // Package install hint
-  const pkgName = `@agentfriendly/${framework}`;
+  const pkgName = `@agent-friendly/${framework}`;
   info(`Run: pnpm add ${pkgName}    (or npm install / yarn add)`);
 
   divider();

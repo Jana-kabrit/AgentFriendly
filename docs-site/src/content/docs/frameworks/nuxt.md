@@ -5,12 +5,12 @@ description: Add AgentFriendly to a Nuxt 3 app via the official module.
 
 # Nuxt 3
 
-`@agentfriendly/nuxt` integrates as a Nuxt 3 module using server middleware.
+`@agent-friendly/nuxt` integrates as a Nuxt 3 module using server middleware.
 
 ## Installation
 
 ```bash
-pnpm add @agentfriendly/nuxt
+pnpm add @agent-friendly/nuxt
 ```
 
 ## Setup
@@ -18,7 +18,7 @@ pnpm add @agentfriendly/nuxt
 ```typescript
 // nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ["@agentfriendly/nuxt"],
+  modules: ["@agent-friendly/nuxt"],
   agentFriendly: {
     detection: { proactiveMarkdown: "known" },
     content: {
@@ -50,7 +50,7 @@ export default defineEventHandler((event) => {
 Or use the `getAgentContext()` composable:
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/nuxt";
+import { getAgentContext } from "@agent-friendly/nuxt";
 
 export default defineEventHandler((event) => {
   const ctx = getAgentContext(); // reads from AsyncLocalStorage
@@ -64,7 +64,7 @@ Wrap server routes that return HTML with `defineAgentFriendlyHandler` to enable 
 
 ```typescript
 // server/api/blog/[slug].get.ts
-import { defineAgentFriendlyHandler } from "@agentfriendly/nuxt";
+import { defineAgentFriendlyHandler } from "@agent-friendly/nuxt";
 
 export default defineAgentFriendlyHandler(async (event) => {
   const post = await db.posts.find(getRouterParam(event, "slug")!);

@@ -2,14 +2,14 @@
   "name": "agentfriendly-next-example",
   "version": "0.0.2",
   "private": true,
-  "description": "Example Next.js app using @agentfriendly/next",
+  "description": "Example Next.js app using @agent-friendly/next",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
   },
   "dependencies": {
-    "@agentfriendly/next": "workspace:*",
+    "@agent-friendly/next": "workspace:*",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

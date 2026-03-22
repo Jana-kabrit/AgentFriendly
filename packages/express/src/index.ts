@@ -1,12 +1,12 @@
 /**
- * @agentfriendly/express
+ * @agent-friendly/express
  *
  * Express.js adapter for the @agentfriendly SDK.
  *
  * @example
  * ```typescript
  * import express from "express"
- * import { createAgentFriendlyMiddleware } from "@agentfriendly/express"
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/express"
  *
  * const app = express()
  *
@@ -18,10 +18,10 @@
  */
 export { createAgentFriendlyMiddleware } from "./adapter.js";
 
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agentfriendly/core";
+export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
   TrustTier,
   ToolDefinition,
-} from "@agentfriendly/core";
+} from "@agent-friendly/core";

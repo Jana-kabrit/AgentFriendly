@@ -10,7 +10,7 @@ The `ToolDefinition` interface describes a callable tool exposed to AI agents.
 ## TypeScript
 
 ```typescript
-import type { ToolDefinition } from "@agentfriendly/core";
+import type { ToolDefinition } from "@agent-friendly/core";
 
 const searchTool: ToolDefinition = {
   tool: "search-products",

@@ -5,4 +5,4 @@
 ### Patch Changes
 
 - Updated dependencies [6197b52]
-  - @agentfriendly/express@0.2.0
+  - @agent-friendly/express@0.2.0

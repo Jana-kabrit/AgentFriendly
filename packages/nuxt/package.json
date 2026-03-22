@@ -1,5 +1,5 @@
 {
-  "name": "@agentfriendly/nuxt",
+  "name": "@agent-friendly/nuxt",
   "version": "0.2.0",
   "description": "Nuxt 3 module for @agentfriendly — server middleware and composables",
   "type": "module",
@@ -24,7 +24,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@agentfriendly/core": "workspace:*"
+    "@agent-friendly/core": "workspace:*"
   },
   "devDependencies": {
     "@nuxt/kit": "^3.21.1",

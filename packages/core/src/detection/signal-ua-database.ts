@@ -1,12 +1,12 @@
-import { matchUserAgent } from "@agentfriendly/ua-database";
+import { matchUserAgent } from "@agent-friendly/ua-database";
 
 import type { DetectionSignal } from "../types/trust-tier.js";
-import type { UaMatch } from "@agentfriendly/ua-database";
+import type { UaMatch } from "@agent-friendly/ua-database";
 
 /**
  * SIGNAL 2: User-Agent Database Lookup
  *
- * Matches the incoming User-Agent string against the @agentfriendly/ua-database.
+ * Matches the incoming User-Agent string against the @agent-friendly/ua-database.
  * This is the highest-value signal: a match with high confidence almost certainly
  * means the request is from an AI agent.
  *
