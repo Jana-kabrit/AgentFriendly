@@ -144,3 +144,21 @@ function assertUsable({
     }
   }
 }
+
+/**
+ * Check that a configuration survives being written as JSON. Integrations that copy it
+ * into a server bundle use this, because functions and regular expressions would
+ * disappear without a trace.
+ *
+ * @param alternative - What to do instead, for the error message
+ * @throws If the configuration contains a function or an object that is not plain data
+ */
+export function assertPlainData(value: unknown, alternative: string, path = "config"): void {
+  if (typeof value === "function" || value instanceof RegExp) {
+    throw new Error(`[@agent-friendly] ${path} cannot be set here. ${alternative}`);
+  }
+  if (typeof value !== "object" || value === null) return;
+  for (const [key, item] of Object.entries(value)) {
+    assertPlainData(item, alternative, `${path}.${key}`);
+  }
+}
