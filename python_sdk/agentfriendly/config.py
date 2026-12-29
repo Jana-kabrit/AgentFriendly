@@ -193,9 +193,7 @@ class PrivacyConfig:
 class ToolsConfig:
     enabled: bool = True
     base_path: str = "/agent"
-    task_timeout_seconds: int = 300
-    retain_results: bool = True
-    result_retention_seconds: int = 86400
+    """Path below which the tool endpoints live."""
 
 
 # ---------------------------------------------------------------------------

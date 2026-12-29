@@ -21,6 +21,9 @@ All notable changes to the Python SDK. The format follows
 - `AgentFriendlyMiddleware.finalize` converts and masks the response of a route handler.
   `process` takes an `AgentRequest`, and its result says in `instructions` what has to happen
   to the response.
+- Tools. `AgentFriendlyMiddleware.register_tool` offers a function of your site to agents at
+  `POST /agent/tools/{name}`. The trust tier, the delegation token and the input are checked
+  before the function runs, and `pii_fields` are masked in its result.
 
 ### Changed
 
@@ -84,3 +87,5 @@ All notable changes to the Python SDK. The format follows
 - `PrivacyConfig.ner_enabled`, `reversible_tokenization` and `tokenization_secret`, which
   nothing read.
 - `MultiTenancyConfig.orm_adapter` and `authorization_page_path`, which nothing read.
+- `ToolsConfig.task_timeout_seconds`, `retain_results` and `result_retention_seconds`, which
+  nothing read.

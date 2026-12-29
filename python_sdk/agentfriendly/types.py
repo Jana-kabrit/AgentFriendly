@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 # ---------------------------------------------------------------------------
 # Trust Tier
@@ -159,3 +159,6 @@ class EarlyResponse:
     """Response headers with lowercase names, including content-type if there is a body."""
 
     body: bytes
+
+
+JsonObject = dict[str, Any]

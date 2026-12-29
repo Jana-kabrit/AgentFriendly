@@ -24,6 +24,7 @@ from .content.negotiator import (
     is_excluded_from_markdown,
     should_serve_markdown,
 )
+from .context import agent_context_variable
 from .detection.pipeline import run_detection_pipeline
 from .discovery.router import serve_discovery_file
 from .monetization.x402 import check_monetization
@@ -37,18 +38,21 @@ from .response import (
     rewrite_body,
 )
 from .threads import run_blocking
+from .tools.endpoints import ToolCall, resolve_tool_call, run_tool_call
+from .tools.registry import ToolDefinition, ToolHandler, ToolRegistry
 from .types import AgentContext, EarlyResponse, meets_minimum_tier
 
 
 class AgentFriendlyMiddleware:
     """
-    The framework-independent core. Create one per application, and pass it to the adapter
-    of your framework.
+    The framework-independent core. Create one per application, register tools on it, and
+    pass it to the adapter of your framework.
     """
 
     def __init__(self, config: AgentFriendlyConfig | None = None) -> None:
         self.config = config or AgentFriendlyConfig()
         self.config.validate()
+        self.tool_registry = ToolRegistry()
         rate_limit = self.config.access.rate_limit
         self._rate_limiter = (
             InMemoryRateLimiter(rate_limit.max_requests, rate_limit.window_seconds)
@@ -62,6 +66,13 @@ class AgentFriendlyMiddleware:
     ) -> AgentFriendlyMiddleware:
         """Accept either a configuration or an existing instance, as adapters do."""
         return config if isinstance(config, AgentFriendlyMiddleware) else cls(config)
+
+    def register_tool(self, definition: ToolDefinition, handler: ToolHandler) -> None:
+        """
+        Offer a tool to agents. It becomes callable at POST {base_path}/tools/{name} and is
+        listed in the discovery files.
+        """
+        self.tool_registry.register(definition, handler)
 
     # -----------------------------------------------------------------------
     # Before the route handler
@@ -87,13 +98,20 @@ class AgentFriendlyMiddleware:
         if public_file:
             return public_file, nothing_to_do
 
+        tool_call = (
+            resolve_tool_call(request, config.tools.base_path, self.tool_registry)
+            if config.tools.enabled
+            else None
+        )
         has_markdown_version = config.content.markdown and not is_excluded_from_markdown(
             context.path, config.content.exclude_from_markdown
         )
-        if not context.is_agent:
+        if not context.is_agent and tool_call is None:
             return None, ResponseInstructions(varies_by_accept=has_markdown_version)
 
-        if meets_minimum_tier(context.tier, config.min_agent_tier):
+        # Tools are only for agents, so their rules and prices apply whatever
+        # `min_agent_tier` says.
+        if tool_call or meets_minimum_tier(context.tier, config.min_agent_tier):
             refusal = (
                 self._enforce_access(context)
                 or self._enforce_rate_limit(context)
@@ -102,10 +120,19 @@ class AgentFriendlyMiddleware:
             if refusal:
                 return refusal, nothing_to_do
 
+        mask_pii = should_mask_pii(context, config.privacy)
+        if tool_call:
+            result = ProcessResult(
+                context,
+                request.url,
+                instructions=ResponseInstructions(mask_pii=mask_pii),
+            )
+            return await self._respond_to_tool_call(tool_call, request, result), nothing_to_do
+
         return None, ResponseInstructions(
             convert_to_markdown=has_markdown_version
             and should_serve_markdown(context, config.detection.proactive_markdown),
-            mask_pii=should_mask_pii(context, config.privacy),
+            mask_pii=mask_pii,
             varies_by_accept=has_markdown_version,
             headers=build_agent_response_headers(context, config.content, config.debug),
         )
@@ -164,6 +191,24 @@ class AgentFriendlyMiddleware:
         return _refusal(
             429, "Rate Limit Exceeded", explanation, {"retry-after": str(seconds_to_wait)}
         )
+
+    async def _respond_to_tool_call(
+        self, tool_call: ToolCall, request: AgentRequest, result: ProcessResult
+    ) -> EarlyResponse:
+        """Layer 6: run the tool. Its output still has to be masked."""
+        variable_token = agent_context_variable.set(result.context)
+        try:
+            response = await run_tool_call(tool_call, request, result.context)
+        finally:
+            agent_context_variable.reset(variable_token)
+
+        changes = await self.finalize(result, response.status, response.headers, response.body)
+        kept_headers = {
+            name: value
+            for name, value in response.headers.items()
+            if name not in changes.removed_headers
+        }
+        return EarlyResponse(changes.status, kept_headers | changes.headers, changes.body)
 
     def _debug_info(self, context: AgentContext) -> EarlyResponse | None:
         """In debug mode, GET /agent-debug shows how the request was classified."""
