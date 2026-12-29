@@ -21,7 +21,7 @@ export interface MarkdownConversionResult {
 }
 
 /**
- * Longest HTML document that is converted, in characters. Conversion blocks the event
+ * Longest HTML document the converter accepts, in characters. Conversion blocks the event
  * loop: for less than a second for an ordinary page of this size, but for longer if one list
  * has tens of thousands of items. Larger pages are served as HTML instead.
  */
@@ -108,13 +108,17 @@ export function estimateTokenCount(text: string): number {
  * @param html - The HTML document
  * @param pageUrl - Absolute URL of the page, used to make links absolute
  * @param additionalStripSelectors - Extra CSS selectors to remove before converting
- * @throws If a selector is invalid
+ * @throws If the document is longer than {@link MAX_HTML_LENGTH} or a selector is invalid
  */
 export function htmlToMarkdown(
   html: string,
   pageUrl: string,
   additionalStripSelectors: readonly string[] = [],
 ): MarkdownConversionResult {
+  if (html.length > MAX_HTML_LENGTH) {
+    throw new RangeError(`HTML document is longer than ${MAX_HTML_LENGTH} characters`);
+  }
+
   const document = domino.createDocument(html);
   // Not document.title, which would also find the <title> of an inline SVG.
   const title = document.querySelector("head > title")?.textContent?.trim() ?? "";

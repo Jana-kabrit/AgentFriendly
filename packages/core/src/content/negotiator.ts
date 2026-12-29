@@ -1,9 +1,6 @@
 import { matchesAnyPattern } from "../access/path-patterns.js";
 import { meetsMinimumTier } from "../access/policy-engine.js";
 
-import { htmlToMarkdown } from "./html-to-markdown.js";
-
-import type { MarkdownConversionResult } from "./html-to-markdown.js";
 import type { AgentContext } from "../types/agent-context.js";
 import type { ContentConfig, ContentSignalsConfig, DetectionConfig } from "../types/config.js";
 import type { TrustTier } from "../types/trust-tier.js";
@@ -81,13 +78,4 @@ export function buildAgentResponseHeaders(
     headers["x-agentfriendly-agent-operator"] = context.matchedAgent.operator;
   }
   return headers;
-}
-
-/** Convert the HTML that a route handler returned. Used by the framework adapters. */
-export async function convertResponseToMarkdown(
-  htmlBody: string,
-  requestUrl: string,
-  additionalStripSelectors: readonly string[],
-): Promise<MarkdownConversionResult> {
-  return htmlToMarkdown(htmlBody, requestUrl, additionalStripSelectors);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { htmlToMarkdown } from "../../src/content/html-to-markdown.js";
+import { htmlToMarkdown, MAX_HTML_LENGTH } from "../../src/content/html-to-markdown.js";
 
 const PAGE_URL = "https://shop.example/docs/intro";
 
@@ -120,6 +120,11 @@ describe("limits", () => {
   it("handles empty and broken documents", () => {
     expect(htmlToMarkdown("", PAGE_URL).markdown).toBe("\n");
     expect(convertBody("<p>Unclosed <b>bold")).toBe("Unclosed **bold**\n");
+  });
+
+  it("rejects documents that would block the event loop", () => {
+    const html = `<p>${"x".repeat(MAX_HTML_LENGTH)}</p>`;
+    expect(() => htmlToMarkdown(html, PAGE_URL)).toThrow(RangeError);
   });
 
   it("reports the token estimate of the whole document", () => {
