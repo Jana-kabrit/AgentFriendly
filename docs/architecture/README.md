@@ -27,7 +27,7 @@ response ───────────────────────�
 response ◄──────────────────────────────  the finished response
 ```
 
-`middleware.ts` is the only file that knows the order of the layers. Layers do not call each other: each one is a function or class that takes the `AgentContext` and its own section of the configuration.
+`middleware.ts` is the only file that knows the order of the layers. Each layer is a function or class that takes the `AgentContext` and its own section of the configuration. Layers share only helpers, such as path patterns and the masking of fields.
 
 `ProcessResult` separates deciding from doing. All decisions about a request are made before the route handler runs, and `instructions` says what is left to do afterwards. An adapter therefore contains no logic about agents.
 
