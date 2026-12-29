@@ -10,7 +10,7 @@ from __future__ import annotations
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from .access.policy_engine import evaluate_policy
+from .access.policy_engine import find_denial
 from .access.rate_limiter import InMemoryRateLimiter, get_rate_limit_key
 from .config import AgentFriendlyConfig
 from .content.negotiator import (
@@ -100,6 +100,7 @@ class AgentFriendlyMiddleware:
 
     def __init__(self, config: AgentFriendlyConfig | None = None) -> None:
         self.config = config or AgentFriendlyConfig()
+        self.config.validate()
         self._rate_limiter: InMemoryRateLimiter | None = (
             InMemoryRateLimiter(
                 self.config.access.rate_limit.max_requests,
@@ -196,38 +197,39 @@ class AgentFriendlyMiddleware:
         # ------------------------------------------------------------------
         # Layer 4: Access Control
         # ------------------------------------------------------------------
-        policy_result = evaluate_policy(context, cfg.access)
-
-        if policy_result.decision == "deny":
+        denial_reason = find_denial(context, cfg.access)
+        if denial_reason is not None:
             return OrchestratorResult(
                 context=context,
                 early_response=EarlyResponse(
                     status=403,
-                    headers={"Content-Type": "text/markdown"},
-                    body=f"# Access Denied\n\n{policy_result.reason}\n",
+                    headers={"Content-Type": "text/markdown", "Cache-Control": "no-store"},
+                    body=f"# Access Denied\n\n{denial_reason}\n",
                     content_type="text/markdown",
                 ),
                 content_instructions=_no_content_conversion(url),
             )
 
         # Rate limiting
-        rl_config = cfg.access.rate_limit
-        if self._rate_limiter and rl_config:
-            key = get_rate_limit_key(context, rl_config.key_by)
-            if not self._rate_limiter.check(key):
-                count = self._rate_limiter.get_count(key)
+        rate_limit = cfg.access.rate_limit
+        if self._rate_limiter and rate_limit:
+            key = get_rate_limit_key(context, rate_limit.key_by)
+            seconds_to_wait = self._rate_limiter.seconds_until_allowed(key)
+            if seconds_to_wait > 0:
                 return OrchestratorResult(
                     context=context,
                     early_response=EarlyResponse(
                         status=429,
                         headers={
                             "Content-Type": "text/markdown",
-                            "Retry-After": "60",
+                            "Cache-Control": "no-store",
+                            "Retry-After": str(seconds_to_wait),
                         },
                         body=(
                             f"# Rate Limit Exceeded\n\n"
-                            f"Exceeded {rl_config.max_requests} requests per "
-                            f"{rl_config.window_seconds}s. Count: {count}.\n"
+                            f"The limit is {rate_limit.max_requests} requests per "
+                            f"{rate_limit.window_seconds} seconds. "
+                            f"Retry in {seconds_to_wait} seconds.\n"
                         ),
                         content_type="text/markdown",
                     ),
@@ -252,7 +254,7 @@ class AgentFriendlyMiddleware:
         # Layer 2: Content Negotiation Instructions
         # ------------------------------------------------------------------
         agent_headers = build_passthrough_headers(context, cfg.content, cfg.debug)
-        agent_headers["content-signal"] = build_content_signal_header(cfg.content)
+        agent_headers["content-signal"] = build_content_signal_header(cfg.content.signals)
 
         will_convert = should_serve_markdown(
             context, cfg.content, cfg.detection.proactive_markdown

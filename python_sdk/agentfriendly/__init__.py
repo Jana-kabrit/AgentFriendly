@@ -13,6 +13,7 @@ Quick start with FastAPI (``pip install agentfriendly[fastapi]``)::
 See ``agentfriendly.adapters.django`` and ``agentfriendly.adapters.flask`` for the others.
 """
 
+from .access.robots_txt import generate_robots_txt_ai_section
 from .config import (
     AccessConfig,
     AgentFriendlyConfig,
@@ -81,6 +82,7 @@ __all__ = [
     "TrustTier",
     "VerifiedIdentity",
     "X402RouteConfig",
+    "generate_robots_txt_ai_section",
     "get_agent_context",
     "html_to_markdown",
     "issue_delegation_token",

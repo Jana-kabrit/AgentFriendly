@@ -1,0 +1,104 @@
+"""Configuration: defaults, validation and dictionaries."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from agentfriendly import (
+    AccessConfig,
+    AgentFriendlyConfig,
+    AgentFriendlyMiddleware,
+    DetectionConfig,
+    DiscoveryConfig,
+    LlmsTxtConfig,
+    MonetizationConfig,
+    MultiTenancyConfig,
+    RateLimitConfig,
+    X402RouteConfig,
+)
+
+
+def test_defaults_are_valid_and_not_shared() -> None:
+    first, second = AgentFriendlyConfig(), AgentFriendlyConfig()
+    first.validate()
+    first.access.deny.append("/admin")
+    assert second.access.deny == []
+
+
+@pytest.mark.parametrize(
+    ("config", "message"),
+    [
+        ({"access": {"rate_limit": {"max_requests": 0}}}, "max_requests has to be positive"),
+        ({"access": {"rate_limit": {"window_seconds": 0}}}, "window_seconds has to be positive"),
+    ],
+)
+def test_unusable_configuration(config: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message.replace("[", r"\[").replace("(", r"\(")):
+        AgentFriendlyMiddleware(AgentFriendlyConfig.from_dict(config))
+
+
+def test_disabled_layers_are_not_validated() -> None:
+    AgentFriendlyConfig(
+        monetization=MonetizationConfig(routes={"/a": X402RouteConfig("free")}),
+        multi_tenancy=MultiTenancyConfig(token_secret="short"),
+    ).validate()
+
+
+def test_from_dict_builds_every_level() -> None:
+    config = AgentFriendlyConfig.from_dict(
+        {
+            "debug": True,
+            "min_agent_tier": "known-agent",
+            "detection": {"proactive_markdown": False},
+            "discovery": {"llms_txt": {"title": "Shop"}, "agent_json": False},
+            "access": {
+                "deny": ["/admin/**"],
+                "operators": {"OpenAI": "deny-all"},
+                "rate_limit": {"max_requests": 5},
+            },
+            "monetization": {
+                "routes": {"/a": {"price": "$1"}},
+            },
+        }
+    )
+    assert config == AgentFriendlyConfig(
+        debug=True,
+        min_agent_tier="known-agent",
+        detection=DetectionConfig(proactive_markdown=False),
+        discovery=DiscoveryConfig(llms_txt=LlmsTxtConfig(title="Shop"), agent_json=False),
+        access=AccessConfig(
+            deny=["/admin/**"],
+            operators={"OpenAI": "deny-all"},
+            rate_limit=RateLimitConfig(max_requests=5),
+        ),
+        monetization=MonetizationConfig(
+            routes={"/a": X402RouteConfig("$1")},
+        ),
+    )
+
+
+def test_from_dict_keeps_objects() -> None:
+    access = AccessConfig(deny=["/a"])
+    llms_txt = {"llms_txt": False}
+    config = AgentFriendlyConfig.from_dict({"access": access, "discovery": llms_txt})
+    assert config.access is access
+    assert config.discovery.llms_txt is False
+
+
+@pytest.mark.parametrize(
+    ("values", "path"),
+    [
+        ({"acess": {}}, '"acess"'),
+        ({"access": {"denny": []}}, '"access.denny"'),
+        ({"access": {"rate_limit": {"max": 1}}}, '"access.rate_limit.max"'),
+        (
+            {"monetization": {"routes": {"/a": {"cost": 1}}}},
+            r'"monetization.routes\[/a\].cost"',
+        ),
+    ],
+)
+def test_from_dict_refuses_unknown_options(values: dict[str, Any], path: str) -> None:
+    with pytest.raises(ValueError, match=f"{path} is not an option"):
+        AgentFriendlyConfig.from_dict(values)

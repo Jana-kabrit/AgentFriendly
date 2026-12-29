@@ -27,10 +27,9 @@ classifiers = [
 
 # Core dependencies — all lightweight, no heavy ML libraries
 dependencies = [
-    "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
     "cryptography>=42.0.0",   # Ed25519 signature verification
+    "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
     "pyjwt>=2.8.0",           # JWT signing/verification (Clawdentity + multi-tenancy)
-    "fnmatch2>=0.0.7",        # Glob pattern matching for access control
 ]
 
 [project.optional-dependencies]

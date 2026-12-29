@@ -67,7 +67,7 @@ class TestIsExcludedFromMarkdown:
 
 class TestBuildContentSignalHeader:
     def test_default_signals(self):
-        header = build_content_signal_header(ContentConfig())
+        header = build_content_signal_header(ContentConfig().signals)
         assert "ai-train=no" in header
         assert "ai-input=yes" in header
         assert "search=yes" in header
