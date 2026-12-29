@@ -31,6 +31,8 @@ All notable changes to the Python SDK. The format follows
 - `MonetizationConfig.facilitator`, the service that verifies a payment before the request and
   executes it after the response has succeeded. It is required for x402.
 - Tools with a `price` are charged per call.
+- `agentfriendly.adapters.asgi` for any ASGI framework. The adapters also accept an
+  `AgentFriendlyMiddleware` with registered tools instead of a configuration.
 
 ### Changed
 
@@ -102,6 +104,8 @@ All notable changes to the Python SDK. The format follows
 - Payments are verified. The fields of a payment were compared with the price, but nobody
   checked its signature or executed it, so a payment could be written by hand.
 - Django: streams and files no longer end in a server error for agents, and JSON is masked.
+- FastAPI and Starlette: a converted page keeps all its cookies, not only the first one, and
+  JSON is masked.
 
 ### Removed
 
