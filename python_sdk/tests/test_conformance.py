@@ -11,6 +11,7 @@ import pytest
 
 from agentfriendly import (
     AgentRequest,
+    PrivacyConfig,
     html_to_markdown,
 )
 from agentfriendly.access.path_patterns import matches_any_pattern
@@ -18,12 +19,14 @@ from agentfriendly.detection import signature_directory
 from agentfriendly.detection.signal_accept_header import analyze_accept_header
 from agentfriendly.detection.signal_ua_database import match_user_agent
 from agentfriendly.detection.verifier_web_bot_auth import DIRECTORY_PATH, verify_web_bot_auth
+from agentfriendly.privacy.masker import mask_json, mask_text
 
 from .support import create_context, read_fixture
 
 HTML_PAGES = read_fixture("html.json")["cases"]
 ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
 PATH_PATTERNS = read_fixture("path-patterns.json")["cases"]
+PII = read_fixture("pii.json")
 REQUESTS = read_fixture("requests.json")["cases"]
 USER_AGENTS = read_fixture("user-agents.json")
 WEB_BOT_AUTH = read_fixture("web-bot-auth.json")
@@ -66,6 +69,16 @@ def test_path_pattern(case: dict[str, Any]) -> None:
 def test_html_to_markdown(case: dict[str, str]) -> None:
     result = html_to_markdown(case["html"], "https://shop.example/docs/intro")
     assert result.markdown == case["markdown"]
+
+
+@by_label(PII["text"])
+def test_pii_in_text(case: dict[str, str]) -> None:
+    assert mask_text(case["input"], PrivacyConfig(enabled=True)) == case["output"]
+
+
+@by_label(PII["json"])
+def test_pii_in_json(case: dict[str, str]) -> None:
+    assert mask_json(case["input"], PrivacyConfig(enabled=True)) == case["output"]
 
 
 class TestWebBotAuthVectors:

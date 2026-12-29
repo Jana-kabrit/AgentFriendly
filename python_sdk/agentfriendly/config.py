@@ -177,10 +177,9 @@ class AccessConfig:
 @dataclass
 class PrivacyConfig:
     enabled: bool = False
-    additional_patterns: list[Any] = field(default_factory=list)  # list[re.Pattern]
-    ner_enabled: bool = False
-    reversible_tokenization: bool = False
-    tokenization_secret: str | None = None
+    """Whether to mask personal data in text and JSON responses to agents."""
+
+    additional_patterns: list[re.Pattern[str]] = field(default_factory=list)
     apply_to_routes: list[str] = field(default_factory=lambda: ["**"])
     exclude_routes: list[str] = field(default_factory=list)
 

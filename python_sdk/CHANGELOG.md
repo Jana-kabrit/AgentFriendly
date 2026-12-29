@@ -16,6 +16,8 @@ All notable changes to the Python SDK. The format follows
 - `DiscoveryConfig.site_url`, the public address of your site. A signature only counts if it was
   made for this address, so agents are not verified without it. Otherwise another site could
   repeat a signed request that it has received.
+- `mask_json` masks a JSON document and keeps its formatting and large numbers.
+  `should_mask_pii` applies `apply_to_routes` and `exclude_routes`.
 
 ### Changed
 
@@ -29,6 +31,7 @@ All notable changes to the Python SDK. The format follows
 - The converter is part of the package, so `agentfriendly[content]` is no longer needed.
 - `should_serve_markdown` no longer takes the content options, and `build_passthrough_headers`
   is now called `build_agent_response_headers`.
+- `mask_text_content` is now called `mask_text`.
 
 ### Fixed
 
@@ -52,8 +55,13 @@ All notable changes to the Python SDK. The format follows
 - HTML is converted with its tables, links, code blocks and numbered lists, to the same
   markdown as in the TypeScript SDK. A cookie banner is removed, but never an element that
   holds the page itself.
+- Masking personal data leaves dates, prices and order numbers alone. A card number must have a
+  valid check digit, a phone number must be written like one, and a date only counts if the
+  text calls it a date of birth.
 
 ### Removed
 
 - `DetectionConfig.request_pattern_analysis`, which nothing read.
 - `ContentConfig.md_url_suffix`, which nothing read.
+- `PrivacyConfig.ner_enabled`, `reversible_tokenization` and `tokenization_secret`, which
+  nothing read.
