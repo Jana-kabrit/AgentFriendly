@@ -2,6 +2,9 @@ import { DEFAULT_TRUSTED_SIGNATURE_AGENTS } from "./detection/verifier-web-bot-a
 
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 
+/** HS256 keys shorter than the hash output weaken the signature (RFC 7518, section 3.2). */
+const MIN_TOKEN_SECRET_BYTES = 32;
+
 /**
  * Apply defaults to the configuration and check it.
  *
@@ -81,8 +84,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
     multiTenancy: {
       enabled: false,
       sessionTtlSeconds: 3600,
-      ormAdapter: "none",
-      authorizationPagePath: "/agent-access",
       ...withoutUndefined(config.multiTenancy),
     },
   };
@@ -97,7 +98,7 @@ function withoutUndefined<Section extends object>(section: Section | undefined):
   ) as Section;
 }
 
-function assertUsable({ access, detection, discovery }: ResolvedConfig): void {
+function assertUsable({ access, detection, discovery, multiTenancy }: ResolvedConfig): void {
   const require = (condition: boolean, message: string): void => {
     if (!condition) throw new Error(`[@agent-friendly/core] Invalid configuration: ${message}`);
   };
@@ -121,5 +122,11 @@ function assertUsable({ access, detection, discovery }: ResolvedConfig): void {
     const { maxRequests, windowSeconds = 60 } = access.rateLimit;
     require(maxRequests > 0, "access.rateLimit.maxRequests has to be positive");
     require(windowSeconds > 0, "access.rateLimit.windowSeconds has to be positive");
+  }
+
+  if (multiTenancy.enabled) {
+    const secretLength = new TextEncoder().encode(multiTenancy.tokenSecret ?? "").length;
+    require(secretLength >=
+      MIN_TOKEN_SECRET_BYTES, `multiTenancy.tokenSecret has to be at least ${MIN_TOKEN_SECRET_BYTES} bytes long`);
   }
 }

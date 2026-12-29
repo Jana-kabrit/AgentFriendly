@@ -7,6 +7,7 @@ import { runDetectionPipeline } from "../src/detection/pipeline.js";
 import { analyzeAcceptHeader } from "../src/detection/signal-accept-header.js";
 import { clearSignatureDirectories } from "../src/detection/signature-directory.js";
 import { verifyWebBotAuth } from "../src/detection/verifier-web-bot-auth.js";
+import { validateDelegationToken } from "../src/multitenancy/token-issuer.js";
 import { maskJsonText, maskTextContent } from "../src/privacy/masker.js";
 
 import { readFixture } from "./support.js";
@@ -19,6 +20,13 @@ interface RequestFixture {
 }
 interface PathPatternFixture {
   cases: Array<{ pattern: string; path: string; matches: boolean }>;
+}
+interface DelegationTokenFixture {
+  secret: string;
+  userId: string;
+  tenantId: string;
+  grantedScopes: string[];
+  tokens: Record<string, string>;
 }
 interface HtmlFixture {
   cases: Array<{ label: string; html: string; markdown: string }>;
@@ -66,6 +74,18 @@ describe("path patterns", () => {
   const { cases } = readFixture<PathPatternFixture>("path-patterns.json");
   it.each(cases)("$pattern against $path → $matches", ({ pattern, path, matches }) => {
     expect(matchesAnyPattern(path, [pattern])).toBe(matches);
+  });
+});
+
+describe("delegation tokens", () => {
+  const { tokens, secret, ...expected } =
+    readFixture<DelegationTokenFixture>("delegation-tokens.json");
+
+  it.each(Object.entries(tokens))("issued by the %s SDK", async (_sdk, token) => {
+    const config = { enabled: true, tokenSecret: secret };
+    const { userId, tenantId, grantedScopes } = expected;
+    const { tenantContext } = await validateDelegationToken(token, config);
+    expect(tenantContext).toMatchObject({ userId, tenantId, grantedScopes });
   });
 });
 

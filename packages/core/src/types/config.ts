@@ -392,41 +392,15 @@ export interface MonetizationConfig {
 // Layer 8: Multi-Tenancy
 // ---------------------------------------------------------------------------
 
-export type OrmAdapter = "prisma" | "drizzle" | "none";
-
 export interface MultiTenancyConfig {
-  /**
-   * Whether to enable multi-tenant agent session management.
-   * Default: false (opt-in)
-   */
+  /** Whether to accept delegation tokens. Default: false */
   enabled?: boolean;
 
-  /**
-   * Secret key for signing RFC 8693 delegation tokens.
-   * Use an environment variable. Minimum 32 bytes of entropy.
-   */
+  /** Secret that signs the tokens. At least 32 bytes; keep it in an environment variable. */
   tokenSecret?: string;
 
-  /**
-   * Session TTL in seconds. Agents must re-authenticate after this.
-   * Default: 3600 (1 hour)
-   */
+  /** Lifetime of a token in seconds. Default: 3600 (1 hour) */
   sessionTtlSeconds?: number;
-
-  /**
-   * ORM adapter for tenant-scoped database queries.
-   * When set, the SDK injects tenant context into Prisma/Drizzle clients.
-   */
-  ormAdapter?: OrmAdapter;
-
-  /**
-   * The URL of your site's agent authorization page.
-   * This is the page where users grant agents permission to act on their behalf.
-   * The SDK generates a React component for this page — this config points to where
-   * you mount it.
-   * Example: "/settings/agent-access"
-   */
-  authorizationPagePath?: string;
 }
 
 // ---------------------------------------------------------------------------
