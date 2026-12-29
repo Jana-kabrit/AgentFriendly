@@ -1,99 +1,61 @@
 ---
-title: Python — FastAPI
-description: Add AgentFriendly to a FastAPI app.
+title: FastAPI
+description: Use AgentFriendly in a FastAPI or Starlette application.
 ---
 
-# FastAPI
-
-The Python SDK's FastAPI adapter integrates as a Starlette ASGI middleware.
-
-## Installation
-
 ```bash
-pip install agentfriendly[fastapi]
+pip install "agentfriendly[fastapi]"
 ```
-
-## Setup
 
 ```python
 from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from agentfriendly import AccessConfig, AgentFriendlyConfig, get_agent_context
 from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
-from agentfriendly import AgentFriendlyConfig, DetectionConfig, ContentConfig, AccessConfig
-from agentfriendly.config import AgentTypePolicy
 
 app = FastAPI()
-
 app.add_middleware(
     AgentFriendlyMiddleware,
-    config=AgentFriendlyConfig(
-        detection=DetectionConfig(proactive_markdown="known"),
-        content=ContentConfig(markdown=True),
-        access=AccessConfig(
-            agent_types={"training-crawler": "deny-all"},
-        ),
-    ),
+    config=AgentFriendlyConfig(access=AccessConfig(deny=["/admin/**"])),
 )
+
+
+@app.get("/docs-page", response_class=HTMLResponse)
+async def docs_page():
+    context = get_agent_context()
+    reader = "agent" if context and context.is_agent else "person"
+    return f"<html><body><h1>Docs</h1><p>Hello, {reader}.</p></body></html>"
 ```
 
-## Accessing Context in Routes
+The context is also available as `request.state.agent_context`.
+
+The middleware is plain ASGI and wraps any ASGI application, not only FastAPI. Streams and server-sent events pass through as they come.
+
+## Tools
 
 ```python
-from fastapi import FastAPI, Request
-from agentfriendly import get_agent_context
-
-@app.get("/products")
-async def list_products(request: Request):
-    ctx = get_agent_context()
-    # or: ctx = request.state.agent_context
-
-    products = await db.products.find_all()
-
-    if ctx and ctx.is_agent:
-        # Return minimal JSON for agents
-        return {"products": products}
-
-    # Full response with metadata for humans
-    return {"products": products, "meta": {"total": len(products)}}
-```
-
-## HTML → Markdown
-
-When a known agent requests an HTML endpoint, the middleware intercepts the response and converts it:
-
-```python
-from fastapi.responses import HTMLResponse
-
-@app.get("/blog/{slug}")
-async def blog_post(slug: str):
-    post = await db.posts.find(slug)
-    # Agents receive markdown; humans receive HTML
-    return HTMLResponse(f"<html><body><article>{post.html}</article></body></html>")
-```
-
-## Environment Variables
-
-```bash
-AGENTFRIENDLY_DEBUG=true          # Enable debug headers
-AGENTFRIENDLY_TOKEN_SECRET=...    # Multi-tenancy token secret
-```
-
-## Full Example
-
-```python
+import agentfriendly
 from fastapi import FastAPI
 from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
-from agentfriendly import AgentFriendlyConfig, DetectionConfig
 
-app = FastAPI(title="My Agent-Friendly API")
+agent_friendly = agentfriendly.AgentFriendlyMiddleware()
 
-app.add_middleware(
-    AgentFriendlyMiddleware,
-    config=AgentFriendlyConfig(
-        detection=DetectionConfig(proactive_markdown="known"),
-    ),
+
+async def ping(tool_input, context):
+    return "ok"
+
+
+agent_friendly.register_tool(
+    agentfriendly.ToolDefinition("ping", "Check that the site is up"), ping
 )
 
-@app.get("/")
-async def root():
-    return {"message": "Hello, agent!"}
+app = FastAPI()
+app.add_middleware(AgentFriendlyMiddleware, config=agent_friendly)
 ```
+
+`async` handlers run in the event loop of your application, and regular functions in a worker thread. See [tools](/layers/tools).
+
+## Good to know
+
+- **Compression.** Middleware that is added later runs earlier. Add `GZipMiddleware` after this one.
+- **Behind a proxy**, start Uvicorn with `--proxy-headers` and `--forwarded-allow-ips`, so that it reports the address of the client.

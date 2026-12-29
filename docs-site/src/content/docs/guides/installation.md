@@ -1,89 +1,59 @@
 ---
 title: Installation
-description: Install the AgentFriendly SDK for your runtime and framework.
+description: Packages, supported versions and what they depend on.
 ---
 
-# Installation
+## Packages
 
-## TypeScript / Node.js Packages
+| Package                       | For                       | Tested with         |
+| ----------------------------- | ------------------------- | ------------------- |
+| `@agent-friendly/next`        | Next.js                   | 15 and 16           |
+| `@agent-friendly/express`     | Express                   | 4 and 5             |
+| `@agent-friendly/hono`        | Hono, Cloudflare Workers  | 4 and 5             |
+| `@agent-friendly/nuxt`        | Nuxt                      | 3 and 4             |
+| `@agent-friendly/astro`       | Astro with a server       | 4 and 7             |
+| `@agent-friendly/core`        | Any other framework       | Node.js 20 or later |
+| `@agent-friendly/cli`         | Setup and checks          | Node.js 20 or later |
+| `@agent-friendly/ua-database` | The list of known agents  |                     |
+| `agentfriendly` (PyPI)        | FastAPI, Django and Flask | Python 3.11 to 3.13 |
+
+"Tested" means that the packed package is installed into a real application of that version, built, started and queried on every change.
+
+## TypeScript
+
+Install the package for your framework. It brings the core along, and re-exports what you usually need from it.
 
 ```bash
-# Next.js
-pnpm add @agent-friendly/next
-
-# Express.js
-pnpm add @agent-friendly/express
-
-# Hono (Cloudflare Workers)
-pnpm add @agent-friendly/hono
-
-# Nuxt 3
-pnpm add @agent-friendly/nuxt
-
-# Astro
-pnpm add @agent-friendly/astro
-
-# Core (framework-agnostic)
-pnpm add @agent-friendly/core
-
-# CLI (install globally)
-pnpm add -g @agent-friendly/cli
+npm install @agent-friendly/express
 ```
 
-## Python Package
+The converter from HTML to markdown is plain JavaScript and part of the core. It runs in Node.js, the Edge Runtime and Cloudflare Workers, and needs no additional packages.
+
+## Python
+
+The extras install the framework. Leave them out if you have it already.
 
 ```bash
-# Base (no optional dependencies)
 pip install agentfriendly
-
-# With FastAPI support
-pip install agentfriendly[fastapi]
-
-# With Django support
-pip install agentfriendly[django]
-
-# With Flask support
-pip install agentfriendly[flask]
-
-# With HTML→Markdown conversion
-pip install agentfriendly[content]
-
-# Everything
-pip install agentfriendly[fastapi,django,flask,content]
+pip install "agentfriendly[fastapi]"
+pip install "agentfriendly[django]"
+pip install "agentfriendly[flask]"
 ```
 
-## Optional Peer Dependencies
+## Without a framework adapter
 
-### HTML → Markdown Conversion (Node.js)
+If your framework uses Web-standard `Request` and `Response` objects, the core is enough:
 
-For full HTML→Markdown conversion with content extraction:
+```typescript
+import { AgentFriendlyMiddleware, fromWebRequest } from "@agent-friendly/core";
 
-```bash
-pnpm add jsdom @mozilla/readability turndown
-pnpm add -D @types/jsdom @types/turndown
+const agentFriendly = new AgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } });
+
+export function handleRequest(request: Request, clientAddress: string): Promise<Response> {
+  return agentFriendly.handle(fromWebRequest(request, { ip: clientAddress }), () =>
+    renderPage(request),
+  );
+}
 ```
 
-If these are not installed, AgentFriendly falls back to a lightweight Edge Runtime-compatible regex stripper.
-
-### x402 Monetization
-
-No additional dependencies required — x402 payment verification is built into the core package.
-
-### Cryptographic Identity Verification
-
-For RFC 9421 signature verification, the `jose` package is required (already included in `@agent-friendly/core` dependencies):
-
-```bash
-pnpm add jose
-```
-
-## Peer Requirements
-
-| Package                   | Required Peer    |
-| ------------------------- | ---------------- |
-| `@agent-friendly/next`    | `next >= 14.0`   |
-| `@agent-friendly/express` | `express >= 4.0` |
-| `@agent-friendly/hono`    | `hono >= 3.0`    |
-| `@agent-friendly/nuxt`    | `nuxt >= 3.0`    |
-| `@agent-friendly/astro`   | `astro >= 4.0`   |
-| Python                    | `python >= 3.11` |
+In Python, `agentfriendly.adapters.asgi` wraps any ASGI application.

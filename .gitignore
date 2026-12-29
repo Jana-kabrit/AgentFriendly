@@ -34,3 +34,6 @@ htmlcov/
 .vscode/settings.json
 *.swp
 *.swo
+
+# Samples that e2e/check_docs.mjs extracts from the documentation
+e2e/.documentation-samples/

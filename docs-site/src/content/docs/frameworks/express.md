@@ -1,76 +1,47 @@
 ---
-title: Express.js
-description: Add AgentFriendly to an Express.js app.
+title: Express
+description: Use AgentFriendly in an Express 4 or 5 application.
 ---
 
-# Express.js
-
-`@agent-friendly/express` integrates as a standard Express middleware.
-
-## Installation
-
 ```bash
-pnpm add @agent-friendly/express
+npm install @agent-friendly/express
 ```
-
-## Setup
 
 ```typescript
 import express from "express";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
+import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/express";
 
 const app = express();
+app.use(createAgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } }));
 
-// Add AgentFriendly before all other middleware
-app.use(
-  createAgentFriendlyMiddleware({
-    detection: { proactiveMarkdown: "known" },
-    content: {
-      markdown: true,
-      signals: { "ai-train": false, "ai-input": true, search: true },
-    },
-    access: {
-      deny: ["/admin/**"],
-    },
-  }),
-);
-
-// Your existing routes
-app.get("/", (req, res) => {
-  res.send("<html><body><h1>Hello World</h1></body></html>");
+app.get("/docs", (_request, response) => {
+  const reader = getAgentContext()?.isAgent ? "agent" : "person";
+  response.send(`<html><body><h1>Docs</h1><p>Hello, ${reader}.</p></body></html>`);
 });
-
-app.listen(3000);
 ```
 
-## Accessing Context in Routes
+Register it before your routes. Everything that writes to the response is covered: `send`, `json`, `render`, `sendFile` and streams.
+
+## Tools
+
+Create an instance, register [tools](/layers/tools) on it, and pass it on:
 
 ```typescript
-import { getAgentContext } from "@agent-friendly/core";
+import { AgentFriendlyMiddleware, createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
-app.get("/products", (req, res) => {
-  const ctx = getAgentContext();
+const agentFriendly = new AgentFriendlyMiddleware();
+agentFriendly.registerTool({ tool: "ping", description: "Check that the site is up" }, () => "ok");
 
-  if (ctx?.isAgent) {
-    res.json({ products: db.products.all() });
-  } else {
-    res.render("products", { products: db.products.all() });
-  }
-});
+app.use(createAgentFriendlyMiddleware(agentFriendly));
 ```
 
-## HTML → Markdown
+## Order of middleware
 
-When a known agent requests an HTML route, the middleware intercepts `res.send()` and converts the HTML to markdown before it reaches the network.
+- **Compression goes first**: `app.use(compression())`, then this middleware. Otherwise it only sees compressed pages.
+- **Body parsers** can go before or after it.
 
-```typescript
-app.get("/blog/:slug", async (req, res) => {
-  const post = await db.posts.find(req.params.slug);
-  // Agents receive clean markdown; humans receive HTML
-  res.send(`<html><body><article>${post.html}</article></body></html>`);
-});
-```
+## Behind a proxy
 
-## Full Example
+Tell Express to trust it with [`app.set("trust proxy", …)`](https://expressjs.com/en/guide/behind-proxies.html). The address, protocol and host of the client are used for rate limits, links and signatures.
 
-See `examples/express/` in the repository.
+The context is also available as `response.locals.agentContext`. A complete application is in [`examples/express`](https://github.com/Jana-kabrit/AgentFriendly/tree/main/examples/express).

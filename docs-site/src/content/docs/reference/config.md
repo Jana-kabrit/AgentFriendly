@@ -1,122 +1,131 @@
 ---
-title: AgentFriendlyConfig
-description: Complete reference for the AgentFriendlyConfig object.
+title: Configuration
+description: All options of AgentFriendlyConfig, with their defaults.
 ---
 
-# AgentFriendlyConfig
-
-The root configuration object passed to all AgentFriendly middleware factory functions.
-
-## TypeScript
+Everything is optional. This is the configuration you get without setting anything:
 
 ```typescript
 import type { AgentFriendlyConfig } from "@agent-friendly/core";
 
 const config: AgentFriendlyConfig = {
   detection: {
-    /* DetectionConfig */
+    proactiveMarkdown: "known",
+    customAgents: [],
+    headerHeuristics: true,
+    agentJsonAcceptHeader: true,
+    trustedSignatureAgents: ["chatgpt.com", "agent.bot.goog"],
   },
   discovery: {
-    /* DiscoveryConfig */
+    llmsTxt: {},
+    agentTools: true,
+    webagentsMd: true,
+    agentJson: true,
   },
   content: {
-    /* ContentConfig */
+    markdown: true,
+    signals: { "ai-train": false, "ai-input": true, search: true },
+    excludeFromMarkdown: [],
+    stripSelectors: [],
+    tokenHeader: true,
   },
   analytics: {
-    /* AnalyticsConfig */
+    webhookHeaders: {},
+    trackLlmReferrals: true,
+    batchSize: 50,
+    flushIntervalMs: 5000,
   },
   access: {
-    /* AccessConfig */
+    deny: [],
+    allow: [],
+    agentTypes: {},
+    operators: {},
   },
   privacy: {
-    /* PrivacyConfig */
+    enabled: false,
+    additionalPatterns: [],
+    applyToRoutes: ["**"],
+    excludeRoutes: [],
   },
   tools: {
-    /* ToolsConfig */
+    enabled: true,
+    basePath: "/agent",
+    taskTimeoutMs: 300_000,
+    resultRetentionSeconds: 86_400,
   },
   monetization: {
-    /* MonetizationConfig */
+    enabled: false,
+    network: "base-mainnet",
+    routes: {},
+    exempt: [],
   },
   multiTenancy: {
-    /* MultiTenancyConfig */
+    enabled: false,
+    sessionTtlSeconds: 3600,
   },
+  minAgentTier: "suspected-agent",
   debug: false,
-  minAgentTier: "known-agent",
 };
 ```
 
+The options without a default are not listed here. They are explained on the page of their layer:
+
+| Section                                         | Options without a default                 |
+| ----------------------------------------------- | ----------------------------------------- |
+| [`detection`](/layers/detection#options)        | `clawdentityRegistryUrl`                  |
+| [`discovery`](/layers/discovery#options)        | `siteUrl`, `converseEndpoint`             |
+| [`content`](/layers/content#options)            |                                           |
+| [`analytics`](/layers/analytics#options)        | `webhookUrl`, `adapter`                   |
+| [`access`](/layers/access-control#options)      | `rateLimit`                               |
+| [`privacy`](/layers/privacy#options)            |                                           |
+| [`tools`](/layers/tools#options)                |                                           |
+| [`monetization`](/layers/monetization#options)  | `walletAddress`, `facilitator`, `tollbit` |
+| [`multiTenancy`](/layers/multi-tenancy#options) | `tokenSecret`                             |
+
+## Options for all layers
+
+### `minAgentTier`
+
+The lowest [tier](/reference/trust-tier) that access rules, rate limits and prices apply to. Requests below it pass like those of people. [Tools](/layers/tools) are only for agents, so their rules always apply.
+
+### `debug`
+
+Adds `x-agentfriendly-*` headers to responses for agents, and serves `/agent-debug`, which shows how your request was classified. Never enable it in production.
+
+## Mistakes are reported at startup
+
+A layer that is enabled without what it needs would silently do nothing, so the middleware refuses to start: with payments but no facilitator, with tokens but no secret of 32 bytes, with a price that is not a positive amount, or with a trusted signer that is not a host name.
+
 ## Python
 
+The names are in `snake_case`, and each section is a class:
+
 ```python
-from agentfriendly import AgentFriendlyConfig
+from agentfriendly import (
+    AccessConfig,
+    AgentFriendlyConfig,
+    ContentConfig,
+    ContentSignalsConfig,
+    RateLimitConfig,
+)
 
 config = AgentFriendlyConfig(
-    detection=DetectionConfig(...),
-    content=ContentConfig(...),
-    # all other fields optional — defaults are sensible
+    content=ContentConfig(signals=ContentSignalsConfig(ai_train=False)),
+    access=AccessConfig(
+        deny=["/admin/**"],
+        agent_types={"training-crawler": "deny-all"},
+        rate_limit=RateLimitConfig(max_requests=60, window_seconds=60),
+    ),
 )
 ```
 
-## Fields
+Nested dictionaries work as well, with `AgentFriendlyConfig.from_dict()` or in Django's settings. An option that does not exist is an error.
 
-### `detection` — DetectionConfig
+These are different in Python:
 
-| Field                    | Type                                            | Default   | Description                                           |
-| ------------------------ | ----------------------------------------------- | --------- | ----------------------------------------------------- |
-| `proactiveMarkdown`      | `"known" \| "suspected" \| "verified" \| false` | `"known"` | When to serve markdown without explicit Accept header |
-| `customAgents`           | `string[]`                                      | `[]`      | Additional UA prefixes to treat as known agents       |
-| `headerHeuristics`       | `boolean`                                       | `true`    | Enable heuristic detection                            |
-| `requestPatternAnalysis` | `boolean`                                       | `true`    | Enable request pattern analysis                       |
-| `agentJsonAcceptHeader`  | `boolean`                                       | `true`    | Enable `application/agent+json` detection             |
-
-### `content` — ContentConfig
-
-| Field                 | Type       | Default | Description                              |
-| --------------------- | ---------- | ------- | ---------------------------------------- |
-| `markdown`            | `boolean`  | `true`  | Enable HTML→Markdown conversion          |
-| `signals["ai-train"]` | `boolean`  | `false` | Allow content for AI training            |
-| `signals["ai-input"]` | `boolean`  | `true`  | Allow content for AI inference           |
-| `signals.search`      | `boolean`  | `true`  | Allow AI search indexing                 |
-| `excludeFromMarkdown` | `string[]` | `[]`    | Glob patterns to exclude from conversion |
-| `stripSelectors`      | `string[]` | `[]`    | Additional CSS selectors to strip        |
-| `tokenHeader`         | `boolean`  | `true`  | Include `x-markdown-tokens` header       |
-
-### `access` — AccessConfig
-
-| Field                     | Type                            | Default      | Description                            |
-| ------------------------- | ------------------------------- | ------------ | -------------------------------------- |
-| `deny`                    | `string[]`                      | `[]`         | Glob patterns that deny agent access   |
-| `allow`                   | `string[]`                      | `[]`         | Glob patterns that override deny rules |
-| `agentTypes`              | `Record<AgentCategory, Policy>` | `{}`         | Per-category policies                  |
-| `operators`               | `Record<string, Policy>`        | `{}`         | Per-operator policies                  |
-| `rateLimit.maxRequests`   | `number`                        | —            | Max requests per window                |
-| `rateLimit.windowSeconds` | `number`                        | `60`         | Rate limit window size                 |
-| `rateLimit.keyBy`         | `"identity" \| "ip" \| "ua"`    | `"identity"` | Rate limit key strategy                |
-
-### `monetization` — MonetizationConfig
-
-| Field           | Type                          | Default          | Description                       |
-| --------------- | ----------------------------- | ---------------- | --------------------------------- |
-| `enabled`       | `boolean`                     | `false`          | Enable x402 monetization          |
-| `walletAddress` | `string`                      | —                | USDC receiving address            |
-| `network`       | `string`                      | `"base-mainnet"` | Blockchain network                |
-| `routes`        | `Record<string, RouteConfig>` | `{}`             | Per-route pricing                 |
-| `exempt`        | `string[]`                    | `[]`             | Glob patterns exempt from payment |
-
-### `multiTenancy` — MultiTenancyConfig
-
-| Field                   | Type      | Default           | Description                       |
-| ----------------------- | --------- | ----------------- | --------------------------------- |
-| `enabled`               | `boolean` | `false`           | Enable multi-tenancy              |
-| `tokenSecret`           | `string`  | —                 | JWT signing secret (min 32 chars) |
-| `sessionTtlSeconds`     | `number`  | `3600`            | Token lifetime                    |
-| `authorizationPagePath` | `string`  | `"/agent-access"` | Where users grant agent access    |
-
-### `debug` — boolean
-
-When `true`:
-
-- Adds `X-AgentFriendly-*` headers to all responses.
-- Enables the `/agent-debug` endpoint.
-
-**Do not enable in production for public-facing traffic.**
+| TypeScript                                                                              | Python                                   |
+| --------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `analytics.flushIntervalMs`                                                             | `analytics.flush_interval_seconds`       |
+| `monetization.tollbit.paywallSubdomain`                                                 | `monetization.tollbit_paywall_subdomain` |
+| `facilitator.createHeaders`                                                             | `create_headers`, a coroutine function   |
+| `clawdentityRegistryUrl`, `converseEndpoint`, `taskTimeoutMs`, `resultRetentionSeconds` | Not available                            |

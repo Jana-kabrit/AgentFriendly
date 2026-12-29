@@ -33,6 +33,8 @@ jobs:
         run: pnpm format:check
       - name: Type check
         run: pnpm typecheck
+      - name: Type check the samples in the documentation
+        run: node e2e/check_docs.mjs
 
   unit-tests:
     name: Unit Tests

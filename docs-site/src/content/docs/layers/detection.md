@@ -1,136 +1,100 @@
 ---
 title: "Layer 0: Detection"
-description: How AgentFriendly identifies AI agents using a 4-signal detection pipeline.
+description: How a request is classified as a person, a suspected, a known or a verified agent.
 ---
 
-# Layer 0: Detection
+Detection gives every request a [trust tier](/reference/trust-tier). All other layers build on it.
 
-The detection pipeline runs for every request and resolves a **TrustTier** — the central classification that governs all downstream layer decisions.
+## Signals
 
-## Trust Tiers
+The highest tier that any signal earns wins.
 
-| Tier              | Badge                                                          | Description                                                            |
-| ----------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `human`           | <span class="tier-badge tier-human">human</span>               | No agent signals detected. Normal browser request.                     |
-| `suspected-agent` | <span class="tier-badge tier-suspected">suspected-agent</span> | Heuristic signals suggest an agent, but no UA match or identity proof. |
-| `known-agent`     | <span class="tier-badge tier-known">known-agent</span>         | UA string matches the agent database.                                  |
-| `verified-agent`  | <span class="tier-badge tier-verified">verified-agent</span>   | Cryptographic identity verified (RFC 9421 or Clawdentity).             |
+| Signal              | Fires when                                                             | Tier              |
+| ------------------- | ---------------------------------------------------------------------- | ----------------- |
+| `rfc9421-signature` | The request has a valid signature from an operator you trust           | `verified-agent`  |
+| `clawdentity-ait`   | The request has a valid identity token from a registry you chose       | `verified-agent`  |
+| `delegation-token`  | The request has a valid [token](/layers/multi-tenancy) from your users | `known-agent`     |
+| `ua-database`       | The User-Agent is in the database                                      | `known-agent`     |
+| `accept-header`     | The client asks for markdown, or for `application/agent+json`          | `suspected-agent` |
+| `header-heuristics` | The headers have gaps that no browser leaves                           | `suspected-agent` |
 
-## Signal 1: Accept Header
+### Accept header
 
-Agents that explicitly request markdown or `application/agent+json` will immediately trigger an agent signal.
+Browsers never name `text/markdown`, so a client that does is an agent, if it ranks markdown at least as high as HTML. A wildcard such as `*/*` says nothing: browsers send it for scripts and `fetch()` calls.
 
-```http
-# Triggers: accept-header signal
-Accept: text/markdown, text/html;q=0.5
+### User-Agent database
 
-# Also triggers: accept-header signal
-Accept: application/agent+json, */*;q=0.5
+[`@agent-friendly/ua-database`](https://github.com/Jana-kabrit/AgentFriendly/tree/main/packages/ua-database) lists known agents by product token, such as `GPTBot` or `Claude-User`. The token is found anywhere in the User-Agent, because agents rarely start with it:
+
+```text
+Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.3; +https://openai.com/gptbot)
 ```
 
-**Important**: `*/*` wildcard alone does _not_ trigger `application/agent+json` detection. Only an explicit `application/agent+json` entry in the Accept header counts.
+Search engine crawlers and link previews, such as Googlebot and Slackbot, are in the database as `traditional-crawler`. They are treated as `human` on purpose: search engines penalize sites that serve them something else than browsers.
 
-## Signal 2: UA Database
+Add your own agents by the start of their User-Agent:
 
-AgentFriendly ships with a comprehensive database of known AI agent User-Agent strings, covering:
+```typescript
+createAgentFriendlyMiddleware({
+  detection: { customAgents: ["acme-assistant/"] },
+});
+```
 
-- **Training crawlers**: GPTBot, ClaudeBot, Google-Extended, CCBot, …
-- **Search bots**: OAI-SearchBot, ChatGPT-User, PerplexityBot, …
-- **Interactive agents**: GoogleAgent-URLContext, Claude-Web, …
-- **Browser agents**: Playwright with common agent overrides
+### Header heuristics
 
-The database supports three match types:
+Programs that do not name themselves often leave headers out. No single gap is conclusive, so each has a weight, and the total must reach 3:
 
-- `exact` — exact UA string match (highest confidence)
-- `prefix` — string prefix match
-- `regex` — regex pattern match (medium confidence)
+| Gap                                                         | Weight |
+| ----------------------------------------------------------- | ------ |
+| Has a header of an agent framework, such as `x-mcp-session` | 3      |
+| No `Accept-Language`                                        | 2      |
+| The User-Agent does not look like a browser                 | 2      |
+| `Accept` is missing or only `*/*`                           | 1      |
+| No `Sec-Fetch-*` headers                                    | 1      |
 
-Add custom agents in config:
+Real browsers stay below 3, also on a first visit without cookies and over plain HTTP.
+
+:::caution
+Your own services and mobile apps can look like agents. If they call the same application, add an exception for them, or set `headerHeuristics: false`.
+:::
+
+## Verified agents
+
+A User-Agent proves nothing. Some agents therefore sign their requests, following [Web Bot Auth](https://datatracker.ietf.org/group/webbotauth/), which the IETF is standardizing on top of RFC 9421. ChatGPT agent does, and Google-Agent is rolling it out.
+
+A signature proves who controls the key, and anyone can create a key. So you decide whose signatures count:
 
 ```typescript
 createAgentFriendlyMiddleware({
   detection: {
-    customAgents: ["MyInternalBot/", "CompanyAgent-"],
+    // This replaces the default list, which is chatgpt.com and agent.bot.goog.
+    trustedSignatureAgents: ["chatgpt.com", "agent.bot.goog", "agents.partner.example"],
   },
 });
 ```
 
-## Signal 3: Header Heuristics
+The public keys are fetched from the operator's well-known directory and cached for an hour. Keys of operators that are not on the list are never fetched, so a request cannot make your server call an arbitrary address.
 
-Heuristic analysis scores the request based on missing browser signals. Each missing signal adds to a suspicion score; if the total exceeds the threshold (score ≥ 3), the request is flagged as `suspected-agent`.
+[Clawdentity](https://github.com/vrknetha/clawdentity) identity tokens are accepted if you set `clawdentityRegistryUrl`, in the TypeScript SDK only. The registry can vouch for any agent, so choose one that you trust.
 
-| Heuristic                 | Weight | Reason                               |
-| ------------------------- | ------ | ------------------------------------ |
-| Missing `Accept-Language` | 2      | Real browsers always include this    |
-| No `Cookie` header        | 1      | Sessions imply a real user           |
-| Minimal/wildcard Accept   | 2      | Browsers send complex Accept headers |
-| Non-browser UA structure  | 1      | No `Mozilla/5.0 AppleWebKit` prefix  |
-| No `Sec-Fetch-*` headers  | 2      | Browsers always send these           |
-| No `Referer` header       | 1      | Navigation implies a referrer        |
-| Agent custom header       | 3      | `x-agent-id`, `x-mcp-session`, etc.  |
+:::note
+The signature covers the host name that the client used. If a proxy changes it, for example to an internal host, signatures do not verify. Pass the original `Host` header on.
+:::
 
-## Signal 4: Identity Verification
+## Options
 
-For cryptographically verified agents, two methods are supported:
+| Option                   | Default                         | Description                                                              |
+| ------------------------ | ------------------------------- | ------------------------------------------------------------------------ |
+| `proactiveMarkdown`      | `"known"`                       | Which agents get markdown without asking. See [content](/layers/content) |
+| `customAgents`           | `[]`                            | User-Agent prefixes to recognize in addition                             |
+| `headerHeuristics`       | `true`                          | Whether unusual headers make a client a suspected agent                  |
+| `agentJsonAcceptHeader`  | `true`                          | Whether `Accept: application/agent+json` counts as a signal              |
+| `trustedSignatureAgents` | `chatgpt.com`, `agent.bot.goog` | Host names, or `https` URLs of key directories                           |
+| `clawdentityRegistryUrl` |                                 | Registry whose identity tokens are accepted                              |
 
-### RFC 9421 HTTP Message Signatures
+## Try it
 
-Agents that sign their requests with Ed25519 private keys (e.g., Cloudflare AI Gateway) can be verified against their operator's public keys fetched from `.well-known/jwks.json`:
-
-```http
-Signature: sig1=:base64encodedSignature:
-Signature-Input: sig1=("@method" "@target-uri" "content-digest");created=1700000000;keyid="agent-key-1"
-```
-
-### Clawdentity Agent Identity Tokens
-
-Agents using the Clawdentity standard include a signed JWT in the `Authorization` header:
-
-```http
-Authorization: AgentToken eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9...
-```
-
-## Configuration
-
-```typescript
-createAgentFriendlyMiddleware({
-  detection: {
-    // When to proactively serve markdown (without explicit Accept header)
-    proactiveMarkdown: "known", // "known" | "suspected" | "verified" | false
-
-    // Custom UA patterns to detect as agents
-    customAgents: ["MyBot/1.0", "InternalCrawler"],
-
-    // Enable/disable header heuristics
-    headerHeuristics: true,
-
-    // Enable/disable request pattern analysis
-    requestPatternAnalysis: true,
-
-    // Enable application/agent+json Accept header detection
-    agentJsonAcceptHeader: true,
-  },
-});
-```
-
-## Accessing Detection Results
-
-In route handlers:
-
-```typescript
-import { getAgentContext } from "@agent-friendly/core";
-
-export async function GET(request: Request) {
-  const ctx = getAgentContext();
-  if (!ctx) return new Response("Not in agent context");
-
-  return Response.json({
-    tier: ctx.tier,
-    isAgent: ctx.isAgent,
-    signals: ctx.signals,
-    agentName: ctx.matchedAgent?.agentName,
-    operator: ctx.matchedAgent?.operator,
-    category: ctx.matchedAgent?.category,
-  });
-}
+```bash
+npx @agent-friendly/cli test-detection --ua "GPTBot/1.3"
+npx @agent-friendly/cli test-detection --ua "curl/8.9" --accept "text/markdown"
 ```

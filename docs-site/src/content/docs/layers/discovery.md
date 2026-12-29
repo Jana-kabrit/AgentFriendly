@@ -1,97 +1,87 @@
 ---
 title: "Layer 1: Discovery"
-description: Expose llms.txt, agent.json, webagents.md, and agent-tools.json for agent discovery.
+description: The files that tell agents what your site offers.
 ---
 
-# Layer 1: Discovery
+The middleware serves these files, generated from your configuration and your [tools](/layers/tools):
 
-Discovery files are the "front door" for AI agents — they describe what your site offers, what tools are available, and how agents should interact with it.
+| Path                               | For                                                                                                                    |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/llms.txt`                        | An overview for language models, in the format of [llmstxt.org](https://llmstxt.org)                                   |
+| `/.well-known/agent-tools.json`    | All tools with their JSON Schema                                                                                       |
+| `/.well-known/agent-tools/v1.json` | The same, for one major version of the tools                                                                           |
+| `/webagents.md`                    | The tools as readable signatures                                                                                       |
+| `/.well-known/agent.json`          | A manifest of the [Agent Handshake Protocol](https://github.com/AHP-Organization/agent-handshake-protocol) (draft 0.1) |
 
-## Discovery Endpoints
+They are public. People and agents get the same files, whatever your access rules say.
 
-AgentFriendly automatically serves the following endpoints for all requestors (including humans):
+:::note
+How much this helps depends on the agent. Coding assistants use `llms.txt`; the crawlers of AI companies rarely request it. The other formats are drafts with few users so far. They cost you nothing, but do not count on them to bring agents to your site.
+:::
 
-| Path                            | Content-Type       | Purpose                                      |
-| ------------------------------- | ------------------ | -------------------------------------------- |
-| `/llms.txt`                     | `text/markdown`    | AI sitemap — key pages, tools, and context   |
-| `/.well-known/agent.json`       | `application/json` | AHP manifest — modes, endpoints, signals     |
-| `/webagents.md`                 | `text/markdown`    | In-browser tool manifest (webagents.md spec) |
-| `/.well-known/agent-tools.json` | `application/json` | Full JSON Schema tool definitions            |
-| `/agent-debug`                  | `application/json` | Pipeline trace (debug mode only)             |
-
-## /llms.txt
-
-The `llms.txt` file (proposed standard by Jeremy Howard) provides a curated, agent-optimized view of your site's content:
-
-```markdown
-# My Product
-
-> A developer productivity tool for AI-native teams.
-
-## Key Pages
-
-- [Documentation](https://example.com/docs): Full API reference
-- [Pricing](https://example.com/pricing): Plans and pricing
-- [Blog](https://example.com/blog): Latest updates
-
-## API & Tools
-
-- [Search Products](/api/search-products): Search the product catalog
-```
-
-Configure the content:
+## llms.txt
 
 ```typescript
 createAgentFriendlyMiddleware({
   discovery: {
+    siteUrl: "https://shop.example",
     llmsTxt: {
-      title: "My Product",
-      description: "A developer productivity tool for AI-native teams.",
+      title: "Example Shop",
+      description: "Shoes for every occasion, with free returns.",
       manualEntries: [
-        { url: "/docs", description: "Full API reference" },
-        { url: "/pricing", description: "Plans and pricing" },
+        { url: "/docs", title: "Documentation", description: "How ordering works" },
+        { url: "/sizes", title: "Size guide", description: "Sizes by region", section: "Help" },
       ],
-      excludeRoutes: ["/admin/**"],
     },
   },
 });
 ```
 
-## /.well-known/agent.json
+This becomes:
 
-The AHP (Agent Handshake Protocol) manifest:
+```markdown
+# Example Shop
 
-```json
-{
-  "ahp": "0.1",
-  "modes": ["MODE1", "MODE2"],
-  "name": "My Product",
-  "description": "A developer productivity tool",
-  "endpoints": {
-    "content": "https://example.com/llms.txt",
-    "tools": "https://example.com/.well-known/agent-tools.json"
-  },
-  "content_signals": {
-    "ai_train": false,
-    "ai_input": true,
-    "search": true
-  }
-}
+> Shoes for every occasion, with free returns.
+
+## Pages
+
+- [Documentation](https://shop.example/docs): How ordering works
+
+## Help
+
+- [Size guide](https://shop.example/sizes): Sizes by region
+
+## Agent Discovery
+
+- [Agent Manifest](https://shop.example/.well-known/agent.json): Agent Handshake Protocol manifest
+- [Tool Definitions](https://shop.example/.well-known/agent-tools.json): JSON Schema definitions of all tools
+- [Tool Signatures](https://shop.example/webagents.md): Readable list of all tools
 ```
 
-**AHP Modes**:
+Registered tools get a section of their own.
 
-- `MODE1` — read-only content access
-- `MODE2` — synchronous tool calls
-- `MODE3` — asynchronous task execution
+## Your own files
 
-## Tool Versioning
+If you have a hand-written `llms.txt`, switch the generated one off. The request then reaches your application:
 
-When you register tools with different versions, AgentFriendly creates versioned snapshots at:
-
-```
-/.well-known/agent-tools/v1.json
-/.well-known/agent-tools/v2.json
+```typescript
+createAgentFriendlyMiddleware({
+  discovery: { llmsTxt: false, webagentsMd: false },
+});
 ```
 
-This allows agents to pin to a specific tool API version, preventing breakage when you update your tools.
+## robots.txt
+
+The middleware does not serve `robots.txt`, because that would replace the rules you have for search engines. It can generate the part for AI agents from your [access rules](/layers/access-control#robotstxt).
+
+## Options
+
+| Option             | Default               | Description                                                                   |
+| ------------------ | --------------------- | ----------------------------------------------------------------------------- |
+| `siteUrl`          | Origin of the request | Origin for links. Set it if clients can reach the site under other host names |
+| `llmsTxt`          | `{}`                  | `title`, `description` and `manualEntries`, or `false`                        |
+| `agentTools`       | `true`                | Whether to serve the tool definitions                                         |
+| `webagentsMd`      | `true`                | Whether to serve `/webagents.md`                                              |
+| `agentJson`        | `true`                | Whether to serve the manifest                                                 |
+| `converseEndpoint` |                       | Answers questions sent to `POST /agent/converse`. In the TypeScript SDK only  |

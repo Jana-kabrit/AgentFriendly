@@ -1,57 +1,16 @@
 ---
 title: agentfriendly validate
-description: Validate your site's agent-friendly implementation.
+description: Check how a running site treats agents and people.
 ---
 
-# agentfriendly validate
-
-Validates that a site correctly implements the AgentFriendly specification by checking all discovery files and markdown serving behavior.
-
-## Usage
-
 ```bash
-agentfriendly validate [--url <url>]
+npx @agent-friendly/cli validate https://shop.example
 ```
 
-## Options
+Without an address, it checks `http://localhost:3000`. It works for any site, also for those that do not use AgentFriendly.
 
-| Option        | Default                 | Description              |
-| ------------- | ----------------------- | ------------------------ |
-| `--url <url>` | `http://localhost:3000` | The site URL to validate |
+It requests the discovery files, and one page as an agent and as a browser. The exit code is `1` if a required check fails, so you can use it in CI.
 
-## Checks Performed
-
-1. **`/.well-known/agent.json`** — Must return valid JSON with `ahp`, `modes`, and `name` fields.
-2. **`/llms.txt`** — Must return `text/markdown` Content-Type.
-3. **`/.well-known/agent-tools.json`** — Optional; must be valid JSON if present.
-4. **`/robots.txt`** — Optional; warns if missing.
-5. **Markdown serving** — Sends a `GPTBot/1.0` request and checks for `text/markdown` response.
-
-## Example Output
-
-```
-  🤖 Validating: https://mysite.com
-  ──────────────────────────────────────────────
-
-  · Checking agent manifest...
-  ✓ /.well-known/agent.json  — valid JSON
-    ahp version           0.1
-    modes                 MODE1, MODE2
-    name                  My Product
-
-  · Checking /llms.txt...
-  ✓ /llms.txt — accessible
-
-  · Checking agent tool definitions...
-  ✓ /.well-known/agent-tools.json — valid JSON
-
-  · Checking /robots.txt...
-  ✓ /robots.txt — accessible
-
-  · Checking markdown serving for agent UA...
-  ✓ / responds with text/markdown for agent Accept header
-    estimated tokens      1247
-
-  5/5 checks passed
-  ✓ All checks passed! Your site is agent-friendly.
-```
+| Option        | Description         |
+| ------------- | ------------------- |
+| `--url <url>` | Same as the address |
