@@ -98,3 +98,35 @@ jobs:
       - name: Run tests
         working-directory: python_sdk
         run: hatch run pytest --cov=agentfriendly --cov-report=xml
+
+  # Installs the packages the way a user would, into real applications.
+  e2e:
+    name: End-to-End (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Express and Hono
+            apps: express4 express5 hono4-worker hono5-worker
+          - name: Next.js
+            apps: next15 next16
+          - name: Nuxt
+            apps: nuxt3 nuxt4 nuxt4-lambda
+          - name: Astro
+            apps: astro4 astro7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm --filter "./packages/*" build
+      - name: Run applications
+        run: node e2e/run.mjs ${{ matrix.apps }}
