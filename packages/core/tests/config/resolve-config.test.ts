@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolveConfig } from "../../src/config.js";
 import { AgentFriendlyMiddleware } from "../../src/middleware.js";
+import { agentRequest, browserRequest } from "../support.js";
 
 import type { AgentFriendlyConfig } from "../../src/types/config.js";
 
@@ -45,5 +46,34 @@ describe("a configuration that cannot work is refused at startup", () => {
 
   it("unless the layer is switched off", () => {
     expect(() => resolveConfig({ monetization: { enabled: false } })).not.toThrow();
+  });
+});
+
+describe("custom agents", () => {
+  it("are recognised by prefix", async () => {
+    const sdk = new AgentFriendlyMiddleware({ detection: { customAgents: ["acme-bot/"] } });
+    const headers = { "user-agent": "acme-bot/2.0" };
+    const { context } = await sdk.process(agentRequest("/", { headers }));
+    expect(context).toMatchObject({
+      tier: "known-agent",
+      matchedAgent: { agentName: "acme-bot/" },
+    });
+  });
+});
+
+describe("detection switches", () => {
+  it("headerHeuristics: false treats unknown clients like people", async () => {
+    const sdk = new AgentFriendlyMiddleware({ detection: { headerHeuristics: false } });
+    const headers = { "user-agent": "my-mobile-app/1.0" };
+    expect((await sdk.process(agentRequest("/", { headers }))).context.tier).toBe("human");
+  });
+
+  it("agentJsonAcceptHeader: false ignores the agent manifest type", async () => {
+    const request = browserRequest("/", { accept: "application/agent+json" });
+    const tierWith = async (agentJsonAcceptHeader: boolean): Promise<string> =>
+      (await new AgentFriendlyMiddleware({ detection: { agentJsonAcceptHeader } }).process(request))
+        .context.tier;
+    expect(await tierWith(true)).toBe("suspected-agent");
+    expect(await tierWith(false)).toBe("human");
   });
 });

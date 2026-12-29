@@ -14,7 +14,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       proactiveMarkdown: "known",
       customAgents: [],
       headerHeuristics: true,
-      requestPatternAnalysis: true,
       agentJsonAcceptHeader: true,
       ...withoutUndefined(config.detection),
     },

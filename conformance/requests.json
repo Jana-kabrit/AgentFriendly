@@ -1,0 +1,208 @@
+{
+  "description": "Complete request headers and the trust tier each request must resolve to.",
+  "cases": [
+    {
+      "label": "Chrome, returning visitor",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "cookie": "session=1",
+        "referer": "https://shop.example/",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Chrome, first visit without cookies or referer",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Chrome on Linux",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Firefox, first visit",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Safari on iPhone, first visit",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Safari before 16.4 (no Sec-Fetch headers)",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Safari/605.1.15",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Chrome over plain HTTP (no Sec-Fetch headers), first visit",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Chrome loading a script over plain HTTP",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "*/*",
+        "accept-language": "en-US"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "fetch() from page JavaScript",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "*/*",
+        "accept-language": "en-US",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-mode": "cors",
+        "sec-fetch-dest": "empty"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "stylesheet request, first visit",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0",
+        "accept": "text/css,*/*;q=0.1",
+        "accept-language": "en-US",
+        "sec-fetch-site": "same-origin",
+        "sec-fetch-mode": "no-cors",
+        "sec-fetch-dest": "style"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "Googlebot is served like a browser",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "link preview is served like a browser",
+      "headers": {
+        "user-agent": "facebookexternalhit/1.1",
+        "accept": "*/*"
+      },
+      "tier": "human"
+    },
+    {
+      "label": "curl",
+      "headers": {
+        "user-agent": "curl/8.4.0",
+        "accept": "*/*"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "python-requests",
+      "headers": {
+        "user-agent": "python-requests/2.31.0",
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "no user-agent at all",
+      "headers": {
+        "accept": "*/*"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "scraper with a copied browser user-agent and nothing else",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "accept": "*/*"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "unknown client that asks for markdown",
+      "headers": {
+        "user-agent": "SomeNewAgent/1.0",
+        "accept": "text/markdown, text/html;q=0.9",
+        "accept-language": "en"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "unknown client that names itself in a custom header",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        "x-agent-name": "helper",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "suspected-agent"
+    },
+    {
+      "label": "GPTBot",
+      "headers": {
+        "user-agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.0; +https://openai.com/gptbot)",
+        "accept": "*/*"
+      },
+      "tier": "known-agent"
+    },
+    {
+      "label": "known agent with browser-like headers",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Google-Agent)",
+        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "accept-language": "en-US,en;q=0.9",
+        "sec-fetch-site": "none",
+        "sec-fetch-mode": "navigate",
+        "sec-fetch-dest": "document"
+      },
+      "tier": "known-agent"
+    }
+  ]
+}

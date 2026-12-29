@@ -3,18 +3,15 @@ import type { DetectionSignal } from "../types/trust-tier.js";
 /**
  * SIGNAL 3: HTTP Header Heuristics
  *
- * Analyzes the full set of request headers for patterns that are common in
- * automated agents but rare in human browsers. No single heuristic is definitive,
- * so we score them and apply a threshold.
+ * Looks for the gaps that programmatic clients leave in their headers. No single gap is
+ * conclusive, so each has a weight and the total must reach a threshold.
  *
- * Based on research from:
- * - Cloudflare Bot Management (header ordering analysis, 2025)
- * - Checkly's state of AI agent content negotiation report (Feb 2026)
- * - Dark Visitors documentation
+ * The weights are chosen so that no combination a real browser produces reaches the
+ * threshold. In particular, a missing Cookie or Referer is not evidence: every person has
+ * neither on a first visit. Browsers also omit Sec-Fetch-* over plain HTTP, and send
+ * `Accept: *\/\*` for scripts, so those two together stay below the threshold.
  *
- * Key insight: real browsers always send certain headers (Accept-Language, Cookie
- * even if empty, etc.) and have consistent header ordering patterns. Agents that
- * build requests programmatically often miss these.
+ * An agent that drives a real browser cannot be recognised from headers alone.
  */
 
 interface HeuristicScore {
@@ -26,9 +23,9 @@ interface HeuristicScore {
 
 /** Result of the header heuristics analysis. */
 export interface HeaderHeuristicsResult {
-  /** Whether the heuristics pass the threshold for "suspected-agent" classification. */
+  /** Whether the total reaches the threshold for the "suspected-agent" tier. */
   readonly isSuspected: boolean;
-  /** The total score (sum of weights for fired heuristics). */
+  /** The sum of weights for fired heuristics. */
   readonly totalScore: number;
   /** All heuristics that were evaluated. */
   readonly scores: readonly HeuristicScore[];
@@ -36,119 +33,70 @@ export interface HeaderHeuristicsResult {
   readonly signals: readonly DetectionSignal[];
 }
 
-/** Minimum total score to classify as a suspected agent. */
+/** Minimum total score to classify a request as a suspected agent. */
 const SUSPECTED_THRESHOLD = 3;
 
-/**
- * Standard Accept headers sent by major browsers.
- * Agents rarely send the full browser accept header.
- */
-const BROWSER_ACCEPT_PATTERNS = [
-  "text/html,application/xhtml+xml,application/xml",
-  "text/html, application/xhtml+xml, application/xml",
+/** Headers that some agent frameworks add to identify themselves. */
+const AGENT_HEADERS = [
+  "x-agent-id",
+  "x-agent-name",
+  "x-agent-version",
+  "x-model-context",
+  "x-mcp-session",
 ];
 
-/**
- * Run header heuristics analysis on the incoming request headers.
- */
-export function runHeaderHeuristics(headers: Record<string, string>): HeaderHeuristicsResult {
-  const scores: HeuristicScore[] = [];
+/** Every current browser engine starts its user agent like this. */
+const BROWSER_USER_AGENT = /^Mozilla\/5\.0 .*(AppleWebKit|Gecko)\//;
 
-  // Heuristic 1: Missing Accept-Language header (weight: 2)
-  // All real browsers send Accept-Language. Most programmatic HTTP clients do not.
-  const hasAcceptLanguage = "accept-language" in headers;
-  scores.push({
-    name: "missing-accept-language",
-    fired: !hasAcceptLanguage,
-    weight: 2,
-    reason: "Real browsers always send Accept-Language; programmatic clients typically do not",
-  });
-
-  // Heuristic 2: Missing Cookie header (weight: 1)
-  // Browsers always send Cookie (even if empty) for previously visited sites.
-  // Agents making first-time requests to a site typically do not have cookies.
-  // Lower weight because first-time human visits also lack cookies.
-  const hasCookie = "cookie" in headers;
-  scores.push({
-    name: "no-cookie",
-    fired: !hasCookie,
-    weight: 1,
-    reason: "Missing Cookie header — first-time visit or programmatic client",
-  });
-
-  // Heuristic 3: Minimal or wildcard-only Accept header (weight: 2)
-  // Real browsers send complex, specific Accept headers.
-  // Agents often send only "*/*" or a simple list.
+/** Run header heuristics on request headers (lowercase keys). */
+export function runHeaderHeuristics(
+  headers: Readonly<Record<string, string>>,
+): HeaderHeuristicsResult {
   const acceptHeader = headers["accept"] ?? "";
-  const isBrowserAccept = BROWSER_ACCEPT_PATTERNS.some((p) => acceptHeader.includes(p));
-  const isWildcardOnly = acceptHeader === "*/*" || acceptHeader === "";
-  const isMinimalAccept =
-    !isBrowserAccept && !isWildcardOnly && acceptHeader.split(",").length <= 2;
-  scores.push({
-    name: "minimal-accept-header",
-    fired: isWildcardOnly || isMinimalAccept,
-    weight: 2,
-    reason: `Accept header "${acceptHeader.slice(0, 60)}" is atypical for browsers`,
-  });
+  const agentHeader = AGENT_HEADERS.find((name) => name in headers);
 
-  // Heuristic 4: Missing or non-browser User-Agent structure (weight: 1)
-  // Real browsers have long, structured UAs starting with "Mozilla/5.0".
-  // Note: we give this lower weight because we already checked the UA database.
-  // This catches programmatic clients with custom UAs that are not in the database.
-  const ua = headers["user-agent"] ?? "";
-  const looksLikeBrowser = ua.startsWith("Mozilla/5.0") && ua.includes("AppleWebKit");
-  scores.push({
-    name: "non-browser-ua-structure",
-    fired: ua.length > 0 && !looksLikeBrowser,
-    weight: 1,
-    reason: "User-Agent does not match standard browser structure",
-  });
-
-  // Heuristic 5: Missing Sec-Fetch-* headers (weight: 2)
-  // Chrome and Firefox send Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest.
-  // Programmatic HTTP clients do not.
-  const hasSecFetch = "sec-fetch-site" in headers || "sec-fetch-mode" in headers;
-  scores.push({
-    name: "no-sec-fetch-headers",
-    fired: !hasSecFetch,
-    weight: 2,
-    reason: "Browsers send Sec-Fetch-* headers; programmatic clients do not",
-  });
-
-  // Heuristic 6: Missing Referer when it would be expected (weight: 1)
-  // Navigation from one page to another typically includes a Referer.
-  // Agents making direct URL requests do not have a Referer.
-  // Lower weight: direct bookmark access or typed URLs also lack Referer.
-  const hasReferer = "referer" in headers;
-  scores.push({
-    name: "no-referer",
-    fired: !hasReferer,
-    weight: 1,
-    reason: "Missing Referer header — direct request, possibly programmatic",
-  });
-
-  // Heuristic 7: Present X-* custom headers commonly used by agents (weight: 3)
-  // Some agent frameworks add custom headers. This is a strong positive signal.
-  const agentCustomHeaders = [
-    "x-agent-id",
-    "x-agent-name",
-    "x-agent-version",
-    "x-model-context",
-    "x-mcp-session",
+  const scores: HeuristicScore[] = [
+    {
+      name: "agent-custom-header",
+      fired: agentHeader !== undefined,
+      weight: 3,
+      reason: `Agent header present: ${agentHeader ?? "none"}`,
+    },
+    {
+      name: "missing-accept-language",
+      fired: !("accept-language" in headers),
+      weight: 2,
+      reason: "Browsers always send Accept-Language",
+    },
+    {
+      name: "non-browser-user-agent",
+      fired: !BROWSER_USER_AGENT.test(headers["user-agent"] ?? ""),
+      weight: 2,
+      reason: "User-Agent is missing or does not have browser structure",
+    },
+    {
+      name: "generic-accept-header",
+      fired: acceptHeader === "" || acceptHeader === "*/*",
+      weight: 1,
+      reason: "Accept header names no media type",
+    },
+    {
+      name: "no-sec-fetch-headers",
+      fired: !("sec-fetch-site" in headers) && !("sec-fetch-mode" in headers),
+      weight: 1,
+      reason: "Browsers send Sec-Fetch-* headers over HTTPS",
+    },
   ];
-  const hasAgentHeader = agentCustomHeaders.some((h) => h in headers);
-  scores.push({
-    name: "agent-custom-header",
-    fired: hasAgentHeader,
-    weight: 3,
-    reason: `Custom agent header detected: ${agentCustomHeaders.find((h) => h in headers) ?? "unknown"}`,
-  });
 
-  // Calculate total score (only for fired heuristics)
-  const totalScore = scores.filter((s) => s.fired).reduce((sum, s) => sum + s.weight, 0);
-
+  const totalScore = scores
+    .filter((score) => score.fired)
+    .reduce((total, score) => total + score.weight, 0);
   const isSuspected = totalScore >= SUSPECTED_THRESHOLD;
-  const signals: DetectionSignal[] = isSuspected ? ["header-heuristics"] : [];
 
-  return { isSuspected, totalScore, scores, signals };
+  return {
+    isSuspected,
+    totalScore,
+    scores,
+    signals: isSuspected ? ["header-heuristics"] : [],
+  };
 }

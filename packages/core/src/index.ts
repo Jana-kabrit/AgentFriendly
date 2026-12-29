@@ -106,7 +106,6 @@ export type {
   TierResolution,
   // Agent Context
   AgentContext,
-  AgentContextBuilder,
   VerifiedIdentity,
   TenantContext,
   TraceEntry,
