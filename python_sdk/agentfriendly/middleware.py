@@ -94,7 +94,9 @@ class AgentFriendlyMiddleware:
         config = self.config
         nothing_to_do = ResponseInstructions()
 
-        public_file = self._debug_info(context) or serve_discovery_file(context.path, config)
+        public_file = self._debug_info(context) or serve_discovery_file(
+            request, config, self.tool_registry
+        )
         if public_file:
             return public_file, nothing_to_do
 

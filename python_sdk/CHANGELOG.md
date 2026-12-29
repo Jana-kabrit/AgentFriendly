@@ -24,6 +24,8 @@ All notable changes to the Python SDK. The format follows
 - Tools. `AgentFriendlyMiddleware.register_tool` offers a function of your site to agents at
   `POST /agent/tools/{name}`. The trust tier, the delegation token and the input are checked
   before the function runs, and `pii_fields` are masked in its result.
+- Discovery files use `DiscoveryConfig.site_url` for links. Without it, links use the host name
+  that the client sent, so the files are kept out of shared caches.
 
 ### Changed
 
@@ -79,6 +81,9 @@ All notable changes to the Python SDK. The format follows
   credentials.
 - Django: people are no longer classified as agents. The names of all headers had the prefix
   `http_`, so nobody seemed to use a browser.
+- Discovery files describe your site instead of `localhost`. They list the registered tools at
+  their endpoints, and each file can be switched off on its own.
+- `/.well-known/agent-tools/v{n}.json` returns the tools of one major version.
 
 ### Removed
 
@@ -89,3 +94,4 @@ All notable changes to the Python SDK. The format follows
 - `MultiTenancyConfig.orm_adapter` and `authorization_page_path`, which nothing read.
 - `ToolsConfig.task_timeout_seconds`, `retain_results` and `result_retention_seconds`, which
   nothing read.
+- `LlmsTxtConfig.exclude_routes`, which nothing read.

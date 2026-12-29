@@ -57,9 +57,16 @@ class DetectionConfig:
 @dataclass
 class LlmsTxtConfig:
     title: str | None = None
+    """Title of the site. Default: its host name."""
+
     description: str | None = None
+    """One-sentence summary of the site."""
+
     manual_entries: list[dict[str, str]] = field(default_factory=list)
-    exclude_routes: list[str] = field(default_factory=list)
+    """
+    Pages to list, each with ``url`` and ``description``, and optionally ``title`` (link
+    text) and ``section`` (heading).
+    """
 
 
 @dataclass
@@ -67,10 +74,13 @@ class DiscoveryConfig:
     site_url: str | None = None
     """
     Public origin of the site, e.g. "https://example.com". Signed requests are only accepted
-    for this origin, so agents cannot be verified without it.
+    for this origin, so agents cannot be verified without it. Generated links use it as well,
+    and otherwise the origin of the request.
     """
 
-    llms_txt: LlmsTxtConfig | bool = field(default_factory=LlmsTxtConfig)
+    llms_txt: LlmsTxtConfig | Literal[False] = field(default_factory=LlmsTxtConfig)
+    """Content of /llms.txt, or False to not serve it."""
+
     agent_json: bool = True
     webagents_md: bool = True
     agent_tools: bool = True
