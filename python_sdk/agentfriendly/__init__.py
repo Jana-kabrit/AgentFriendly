@@ -14,6 +14,7 @@ See ``agentfriendly.adapters.django`` and ``agentfriendly.adapters.flask`` for t
 """
 
 from .access.robots_txt import generate_robots_txt_ai_section
+from .analytics import AnalyticsAdapter, AnalyticsEvent
 from .config import (
     AccessConfig,
     AgentFriendlyConfig,
@@ -61,7 +62,9 @@ __all__ = [
     "AgentFriendlyConfig",
     "AgentFriendlyMiddleware",
     "AgentRequest",
+    "AnalyticsAdapter",
     "AnalyticsConfig",
+    "AnalyticsEvent",
     "ContentConfig",
     "ContentSignalsConfig",
     "DetectionConfig",

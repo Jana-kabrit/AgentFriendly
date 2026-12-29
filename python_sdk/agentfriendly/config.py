@@ -5,10 +5,13 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
-from typing import Any, Literal, TypeVar, get_args, get_origin, get_type_hints
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args, get_origin, get_type_hints
 from urllib.parse import urlsplit
 
 from .types import TrustTier
+
+if TYPE_CHECKING:
+    from .analytics import AnalyticsAdapter
 
 # ---------------------------------------------------------------------------
 # Layer 0: Detection
@@ -124,18 +127,21 @@ class ContentConfig:
 # Layer 3: Analytics
 # ---------------------------------------------------------------------------
 
-AnalyticsStorageDriver = Literal["sqlite", "postgres", "clickhouse", "webhook", "none"]
-
 
 @dataclass
 class AnalyticsConfig:
-    enabled: bool = True
-    storage: AnalyticsStorageDriver = "sqlite"
-    connection_string: str | None = None
-    track_llm_referrals: bool = True
+    """Analytics are off unless ``adapter`` or ``webhook_url`` is set."""
+
+    adapter: AnalyticsAdapter | None = None
+    """Your own storage backend."""
+
+    webhook_url: str | None = None
+    """URL that receives each batch of events as a JSON POST request."""
+
     webhook_headers: dict[str, str] = field(default_factory=dict)
+    track_llm_referrals: bool = True
     batch_size: int = 50
-    flush_interval_ms: int = 5000
+    flush_interval_seconds: float = 5.0
 
 
 # ---------------------------------------------------------------------------

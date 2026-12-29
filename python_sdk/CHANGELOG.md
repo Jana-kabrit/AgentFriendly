@@ -26,6 +26,8 @@ All notable changes to the Python SDK. The format follows
   before the function runs, and `pii_fields` are masked in its result.
 - Discovery files use `DiscoveryConfig.site_url` for links. Without it, links use the host name
   that the client sent, so the files are kept out of shared caches.
+- `AnalyticsConfig.webhook_url` and `adapter`. A background thread writes the events in
+  batches, and once more when the process exits.
 
 ### Changed
 
@@ -43,6 +45,8 @@ All notable changes to the Python SDK. The format follows
 - Delegation tokens have the same format in both SDKs, so either one accepts the tokens of the
   other. The secret must be at least 32 bytes long, and `validate_delegation_token` is no
   longer asynchronous.
+- Analytics are off unless `webhook_url` or `adapter` is set. `flush_interval_ms` is now
+  `flush_interval_seconds`.
 
 ### Fixed
 
@@ -84,6 +88,7 @@ All notable changes to the Python SDK. The format follows
 - Discovery files describe your site instead of `localhost`. They list the registered tools at
   their endpoints, and each file can be switched off on its own.
 - `/.well-known/agent-tools/v{n}.json` returns the tools of one major version.
+- Analytics events are recorded. The SDK described events, but created none.
 
 ### Removed
 
@@ -95,3 +100,6 @@ All notable changes to the Python SDK. The format follows
 - `ToolsConfig.task_timeout_seconds`, `retain_results` and `result_retention_seconds`, which
   nothing read.
 - `LlmsTxtConfig.exclude_routes`, which nothing read.
+- `AnalyticsConfig.enabled`, `storage` and `connection_string`, and the extras
+  `analytics-postgres`, `analytics-clickhouse` and `analytics-sqlite`. No storage backend
+  existed.

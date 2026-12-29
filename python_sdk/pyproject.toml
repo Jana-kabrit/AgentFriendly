@@ -41,11 +41,6 @@ dependencies = [
 # The converter is part of the package now. Kept so that existing install commands work.
 content = []
 
-# Analytics storage adapters (optional)
-analytics-sqlite = []  # uses stdlib sqlite3
-analytics-postgres = ["asyncpg>=0.29.0"]
-analytics-clickhouse = ["clickhouse-connect>=0.7.0"]
-
 # Framework adapters (install via extras)
 fastapi = ["fastapi>=0.111.0", "starlette>=0.37.0"]
 django = ["django>=4.2"]
