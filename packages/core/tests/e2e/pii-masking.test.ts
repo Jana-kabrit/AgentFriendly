@@ -6,22 +6,15 @@
  */
 import { describe, it, expect } from "vitest";
 
+import { resolveConfig } from "../../src/config.js";
 import { maskTextContent, maskJsonFields } from "../../src/privacy/masker.js";
+import { makeContext } from "../support.js";
 
 import type { AgentContext } from "../../src/types/agent-context.js";
 import type { ResolvedConfig } from "../../src/types/config.js";
 
 function makeAgentContext(scopes: string[] = []): AgentContext {
-  return {
-    requestId: "e2e-test",
-    receivedAt: new Date().toISOString(),
-    tier: "known-agent",
-    signals: ["ua-database"],
-    isAgent: true,
-    userAgent: "GPTBot/1.0",
-    matchedAgent: null,
-    agentCategory: null,
-    verifiedIdentity: null,
+  return makeContext({
     tenantContext:
       scopes.length > 0
         ? {
@@ -32,25 +25,11 @@ function makeAgentContext(scopes: string[] = []): AgentContext {
             expiresAt: new Date(Date.now() + 3600000).toISOString(),
           }
         : null,
-    requestedMarkdown: true,
-    tierResolution: { tier: "known-agent", signals: ["ua-database"], reason: "UA matched" },
-    path: "/",
-    method: "GET",
-    headers: {},
-    ip: null,
-    trace: [],
-  };
+  });
 }
 
 function enabledPrivacyConfig(): ResolvedConfig["privacy"] {
-  return {
-    enabled: true,
-    additionalPatterns: [],
-    nerEnabled: false,
-    reversibleTokenization: false,
-    applyToRoutes: ["**"],
-    excludeRoutes: [],
-  };
+  return resolveConfig({ privacy: { enabled: true } }).privacy;
 }
 
 describe("E2E: PII Masking — text content", () => {

@@ -11,4 +11,5 @@ behaviour change in one SDK fails the other until it matches.
 | `requests.json`       | Complete request headers and the trust tier each one resolves to    |
 | `path-patterns.json`  | Glob patterns against raw request paths, including encoding tricks  |
 | `html.json`           | HTML pages and the exact markdown they become                       |
+| `pii.json`            | Text and JSON before and after PII masking                          |
 | `web-bot-auth.json`   | Official test vectors for signed requests (IETF draft, Appendix E)  |

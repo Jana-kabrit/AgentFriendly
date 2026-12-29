@@ -266,52 +266,16 @@ export interface AccessConfig {
 // ---------------------------------------------------------------------------
 
 export interface PrivacyConfig {
-  /**
-   * Whether to enable PII masking for agent responses.
-   * Default: false (opt-in)
-   */
+  /** Whether to mask personal data in text and JSON responses to agents. Default: false */
   enabled?: boolean;
 
-  /**
-   * Additional regex patterns for PII detection, beyond the built-in patterns
-   * (email addresses, phone numbers, SSNs, credit cards, IP addresses).
-   * Example: [/employee-id-\d{6}/gi]
-   */
+  /** Extra patterns to mask, e.g. [/employee-id-\d{6}/i]. */
   additionalPatterns?: RegExp[];
 
-  /**
-   * Whether to use Named Entity Recognition (NER) for detecting names and addresses.
-   * NER is slower but catches things regex cannot. Requires the optional `compromise` dep.
-   * Default: false
-   */
-  nerEnabled?: boolean;
-
-  /**
-   * Whether to use reversible tokenization (deterministic PII replacement)
-   * instead of one-way masking. When true, the original values can be
-   * recovered using the tokenization key for round-trip agentic workflows.
-   * Default: false (one-way masking)
-   */
-  reversibleTokenization?: boolean;
-
-  /**
-   * Secret key for reversible tokenization. Required when `reversibleTokenization: true`.
-   * Use an environment variable. Minimum 32 bytes of entropy.
-   */
-  tokenizationSecret?: string;
-
-  /**
-   * Routes where PII masking is applied.
-   * Default: all agent responses.
-   * Supports glob patterns.
-   */
+  /** Path patterns to mask. Default: all paths */
   applyToRoutes?: string[];
 
-  /**
-   * Routes where PII masking is explicitly NOT applied.
-   * Supports glob patterns.
-   * Example: ["/api/agent/converse"] — trust the converse endpoint to manage its own PII
-   */
+  /** Path patterns to leave unmasked. */
   excludeRoutes?: string[];
 }
 
@@ -521,7 +485,7 @@ export interface ResolvedConfig {
   content: Resolved<ContentConfig>;
   analytics: Resolved<AnalyticsConfig, "connectionString" | "webhookHeaders">;
   access: Resolved<AccessConfig, "rateLimit">;
-  privacy: Resolved<PrivacyConfig, "tokenizationSecret">;
+  privacy: Resolved<PrivacyConfig>;
   tools: Resolved<ToolsConfig>;
   monetization: Resolved<MonetizationConfig, "walletAddress" | "tollbit">;
   multiTenancy: Resolved<MultiTenancyConfig, "tokenSecret">;

@@ -1,0 +1,122 @@
+{
+  "description": "Text and JSON before and after masking with the built-in PII patterns. Cases where both are equal guard against masking harmless content.",
+  "text": [
+    {
+      "label": "email",
+      "input": "Contact jane.doe+news@mail.example.co.uk today.",
+      "output": "Contact [EMAIL] today."
+    },
+    {
+      "label": "email in a markdown link",
+      "input": "[Mail us](mailto:help@example.com)",
+      "output": "[Mail us](mailto:[EMAIL])"
+    },
+    {
+      "label": "North American phone formats",
+      "input": "555-123-4567, (800) 555-0100, +1 212.555.0199",
+      "output": "[PHONE], [PHONE], [PHONE]"
+    },
+    {
+      "label": "international phone",
+      "input": "Call +49 30 12345678 or +442071838750.",
+      "output": "Call [PHONE] or [PHONE]."
+    },
+    {
+      "label": "social security number",
+      "input": "SSN: 123-45-6789",
+      "output": "SSN: [SSN]"
+    },
+    {
+      "label": "payment card with spaces",
+      "input": "Card 4111 1111 1111 1111 on file",
+      "output": "Card [CREDIT_CARD] on file"
+    },
+    {
+      "label": "payment card without separators",
+      "input": "5555555555554444",
+      "output": "[CREDIT_CARD]"
+    },
+    {
+      "label": "IPv4 address",
+      "input": "Server IP: 192.168.1.100.",
+      "output": "Server IP: [IP_ADDRESS]."
+    },
+    {
+      "label": "date of birth",
+      "input": "Born on 04/12/1987. DOB: 1990-07-01",
+      "output": "Born on [DATE_OF_BIRTH]. DOB: [DATE_OF_BIRTH]"
+    },
+    {
+      "label": "ZIP code in an address",
+      "input": "San Francisco, CA 94103-1234",
+      "output": "San Francisco, CA [ZIP_CODE]"
+    },
+    {
+      "label": "several kinds at once",
+      "input": "a@b.io 123-45-6789 10.0.0.1",
+      "output": "[EMAIL] [SSN] [IP_ADDRESS]"
+    },
+    {
+      "label": "publication date",
+      "input": "Published 2026-03-01, updated 12/29/2026",
+      "output": "Published 2026-03-01, updated 12/29/2026"
+    },
+    {
+      "label": "plain numbers",
+      "input": "10000 users, 94103 orders, invoice 123456789",
+      "output": "10000 users, 94103 orders, invoice 123456789"
+    },
+    {
+      "label": "timestamp and order number",
+      "input": "at 1767225600000, order 1234567890123456",
+      "output": "at 1767225600000, order 1234567890123456"
+    },
+    {
+      "label": "version number",
+      "input": "Upgrade to 1.2.3 or 10.20.30",
+      "output": "Upgrade to 1.2.3 or 10.20.30"
+    },
+    {
+      "label": "price",
+      "input": "The price is $49.99 per month.",
+      "output": "The price is $49.99 per month."
+    },
+    {
+      "label": "social handle and decorator",
+      "input": "@jane wrote @Injectable()",
+      "output": "@jane wrote @Injectable()"
+    },
+    {
+      "label": "invalid SSN ranges",
+      "input": "000-12-3456 and 666-12-3456",
+      "output": "000-12-3456 and 666-12-3456"
+    }
+  ],
+  "json": [
+    {
+      "label": "strings are masked, everything else is untouched",
+      "input": "{ \"id\": 12345678901234567890,\n  \"user\": {\"email\": \"a@b.io\", \"tags\": [\"x\", \"10.0.0.1\"]},\n  \"ok\": true }",
+      "output": "{ \"id\": 12345678901234567890,\n  \"user\": {\"email\": \"[EMAIL]\", \"tags\": [\"x\", \"[IP_ADDRESS]\"]},\n  \"ok\": true }"
+    },
+    {
+      "label": "keys are never changed",
+      "input": "{\"a@b.io\": 1, \"k\" : \"v\"}",
+      "output": "{\"a@b.io\": 1, \"k\" : \"v\"}"
+    },
+    {
+      "label": "escapes are respected",
+      "input": "{\"note\": \"say \\\"a@b.io\\\" \\\\\", \"next\": \"ok\"}",
+      "output": "{\"note\": \"say \\\"[EMAIL]\\\" \\\\\", \"next\": \"ok\"}"
+    },
+    {
+      "label": "bare string",
+      "input": "\"a@b.io\"",
+      "output": "\"[EMAIL]\""
+    },
+    {
+      "label": "text that is not JSON",
+      "input": "not json: a@b.io",
+      "output": "not json: [EMAIL]"
+    }
+  ]
+}
