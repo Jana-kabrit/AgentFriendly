@@ -67,6 +67,7 @@ export {
 // Layer 4: Access Control
 export {
   evaluatePolicy,
+  matchesAnyPattern,
   meetsMinimumTier,
   generateRobotsTxtAiSection,
   InMemoryRateLimiter,

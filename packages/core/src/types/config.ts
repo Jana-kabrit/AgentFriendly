@@ -233,67 +233,54 @@ export interface AnalyticsConfig {
 // ---------------------------------------------------------------------------
 
 export type AgentTypePolicy =
-  | "deny-all" // Block all requests from this agent type
-  | "allow-public" // Allow access to non-restricted routes only
-  | "allow-all"; // Allow access to all routes (subject to route-level restrictions)
+  | "deny-all" // Refuse every request
+  | "allow-public" // Only paths in `allow` (or all paths, if `allow` is empty) that are not denied
+  | "allow-all"; // No restriction beyond the route rules
 
 export interface AccessConfig {
   /**
-   * Route paths to deny all agent access.
-   * Supports glob patterns. Agents receive 403.
-   * Example: ["/admin/**", "/billing/**", "/internal/**"]
+   * Path patterns that agents may not access. They receive 403.
+   * Example: ["/admin/**", "/billing/**"]
    */
   deny?: string[];
 
-  /**
-   * Route paths to explicitly allow agent access.
-   * When combined with deny, allow rules take precedence.
-   * Example: ["/docs/**", "/api/public/**"]
-   */
+  /** Path patterns that agents may access even if they match `deny`. */
   allow?: string[];
 
-  /**
-   * Per-agent-category access policies.
-   * Override the default allow-all behavior for specific categories.
-   */
+  /** Policies per agent category. */
   agentTypes?: {
     "training-crawler"?: AgentTypePolicy;
     "search-bot"?: AgentTypePolicy;
     "interactive-agent"?: AgentTypePolicy;
     "browser-agent"?: AgentTypePolicy;
-    /** Policy for suspected-agent tier requests (no UA match). */
+    /** Clients that behave like an agent but match no known one. */
     "suspected-agent"?: AgentTypePolicy;
   };
 
   /**
-   * Per-agent-operator access policies.
-   * Key is the operator name as it appears in the UA database.
-   * Example: { "ByteDance": "deny-all", "Anthropic": "allow-all" }
+   * Policies per operator. The key is the operator name in the UA database, or the domain
+   * of a verified agent. Example: { ByteDance: "deny-all", "chatgpt.com": "allow-all" }
    */
   operators?: Record<string, AgentTypePolicy>;
 
-  /**
-   * Rate limiting for agent requests.
-   * Human requests are not rate-limited by this config.
-   */
+  /** Request limit for agents. People are never limited. */
   rateLimit?: {
-    /** Maximum requests per window per agent identity (or IP for unverified agents). */
+    /** Requests allowed per window. */
     maxRequests: number;
-    /** Window size in seconds. Default: 60. */
+    /** Length of the window in seconds. Default: 60 */
     windowSeconds?: number;
     /**
-     * What to use as the rate limit key.
-     * "identity": verified agent ID (most precise) with IP fallback.
-     * "ip": always use IP address.
-     * "ua": use user-agent string as the key.
-     * Default: "identity"
+     * What to count by. Default: "identity"
+     * - "identity": the verified agent, or the IP address if the agent is not verified
+     * - "ip": the IP address
+     * - "ua": the User-Agent string
      */
     keyBy?: "identity" | "ip" | "ua";
   };
 }
 
 // ---------------------------------------------------------------------------
-// Layer 5: Privacy / PII
+// Layer 5: Privacy
 // ---------------------------------------------------------------------------
 
 export interface PrivacyConfig {
@@ -347,7 +334,7 @@ export interface PrivacyConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Layer 6: Tools / Agent Interactivity
+// Layer 6: Tools
 // ---------------------------------------------------------------------------
 
 export interface ToolsConfig {
@@ -501,26 +488,15 @@ export interface MultiTenancyConfig {
 // ---------------------------------------------------------------------------
 
 /**
- * The root configuration object for @agentfriendly.
- *
- * Pass this to the framework adapter (agentFriendly({ ... })) or export it
- * as default from agentfriendly.config.ts at the root of your project.
+ * Configuration of the SDK, passed to a framework adapter or to `AgentFriendlyMiddleware`.
+ * Everything is optional.
  *
  * @example
  * ```typescript
- * // agentfriendly.config.ts
- * import type { AgentFriendlyConfig } from "@agent-friendly/core"
- *
- * export default {
+ * const config: AgentFriendlyConfig = {
  *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true, signals: { "ai-train": false, "ai-input": true } },
- *   analytics: { storage: "postgres", connectionString: process.env.DATABASE_URL },
- *   monetization: {
- *     enabled: true,
- *     walletAddress: process.env.WALLET_ADDRESS,
- *     routes: { "GET /api/premium/**": { price: "$0.001", network: "base-mainnet" } },
- *   },
- * } satisfies AgentFriendlyConfig
+ *   access: { deny: ["/admin/**"], agentTypes: { "training-crawler": "deny-all" } },
+ * };
  * ```
  */
 export interface AgentFriendlyConfig {
@@ -535,10 +511,8 @@ export interface AgentFriendlyConfig {
   multiTenancy?: MultiTenancyConfig;
 
   /**
-   * Enable debug mode.
-   * When true, the SDK adds detailed X-AgentFriendly-* response headers
-   * and writes trace entries to the console. Never enable in production.
-   * Default: false
+   * Adds X-AgentFriendly-* response headers and the /agent-debug endpoint, which show how
+   * a request was classified. Never enable this in production. Default: false
    */
   debug?: boolean;
 
@@ -550,37 +524,23 @@ export interface AgentFriendlyConfig {
   minAgentTier?: TrustTier;
 }
 
-/**
- * Resolved configuration with defaults applied. All fields that have meaningful
- * defaults are filled in; fields that are truly optional (secrets, user-provided
- * values) remain optional.
- * @internal
- */
+/** A section whose options all have a value, except the ones named. */
+type Resolved<Section, OptionalKeys extends keyof Section = never> = Required<
+  Omit<Section, OptionalKeys>
+> &
+  Pick<Section, OptionalKeys>;
+
+/** Configuration with defaults applied. Options without a sensible default stay optional. */
 export interface ResolvedConfig {
   debug: boolean;
   minAgentTier: TrustTier;
-  detection: Required<DetectionConfig>;
-  discovery: Required<Omit<DiscoveryConfig, "converseEndpoint" | "llmsTxt">> & {
-    llmsTxt: LlmsTxtConfig | false;
-    converseEndpoint: DiscoveryConfig["converseEndpoint"];
-  };
-  content: Required<ContentConfig>;
-  analytics: Required<Omit<AnalyticsConfig, "connectionString" | "webhookHeaders">> & {
-    connectionString?: string;
-    webhookHeaders?: Record<string, string>;
-  };
-  access: Required<Omit<AccessConfig, "rateLimit">> & {
-    rateLimit?: AccessConfig["rateLimit"];
-  };
-  privacy: Required<Omit<PrivacyConfig, "tokenizationSecret">> & {
-    tokenizationSecret?: string;
-  };
-  tools: Required<ToolsConfig>;
-  monetization: Required<Omit<MonetizationConfig, "walletAddress" | "tollbit">> & {
-    walletAddress?: string;
-    tollbit?: MonetizationConfig["tollbit"];
-  };
-  multiTenancy: Required<Omit<MultiTenancyConfig, "tokenSecret">> & {
-    tokenSecret?: string;
-  };
+  detection: Resolved<DetectionConfig>;
+  discovery: Resolved<DiscoveryConfig, "converseEndpoint">;
+  content: Resolved<ContentConfig>;
+  analytics: Resolved<AnalyticsConfig, "connectionString" | "webhookHeaders">;
+  access: Resolved<AccessConfig, "rateLimit">;
+  privacy: Resolved<PrivacyConfig, "tokenizationSecret">;
+  tools: Resolved<ToolsConfig>;
+  monetization: Resolved<MonetizationConfig, "walletAddress" | "tollbit">;
+  multiTenancy: Resolved<MultiTenancyConfig, "tokenSecret">;
 }

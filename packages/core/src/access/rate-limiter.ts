@@ -4,105 +4,84 @@ import type { AccessConfig } from "../types/config.js";
 /**
  * Layer 4 — In-Memory Rate Limiter for Agent Requests
  *
- * A simple sliding window rate limiter for agent traffic. Uses in-memory storage
- * (a Map of request timestamps per key). This is suitable for single-instance
- * deployments. For distributed deployments, the Hono adapter uses Cloudflare KV
- * and the Edge/distributed case can use an external Redis-compatible store.
- *
- * The rate limiter is agent-specific — human traffic is never rate-limited
- * by this mechanism.
- *
- * Rate limit key strategies:
- * - "identity": verified agent ID (or IP fallback for unverified agents)
- * - "ip": always use IP address
- * - "ua": use user-agent string as the key
+ * A sliding-window limiter that keeps request timestamps per key in process memory. Each
+ * instance of the application counts separately; put a shared limiter in front of the
+ * application if you need one limit across instances.
  */
-
-interface WindowEntry {
-  timestamps: number[];
-}
-
 export class InMemoryRateLimiter {
-  private readonly windows = new Map<string, WindowEntry>();
-  private readonly maxRequests: number;
+  /** Request timestamps per key, least recently used key first. */
+  private readonly timestampsByKey = new Map<string, number[]>();
   private readonly windowMs: number;
 
-  constructor(maxRequests: number, windowSeconds: number = 60) {
-    this.maxRequests = maxRequests;
+  constructor(
+    private readonly maxRequests: number,
+    windowSeconds: number = 60,
+    /** Callers choose their keys, so the number of tracked keys has to be bounded. */
+    private readonly maxTrackedKeys: number = 10_000,
+  ) {
     this.windowMs = windowSeconds * 1000;
   }
 
-  /**
-   * Check whether the request should be allowed.
-   * Returns true if the request is within the rate limit.
-   * Returns false if the rate limit has been exceeded.
-   */
+  /** Record a request. Returns true if it is within the limit. */
   check(key: string): boolean {
     const now = Date.now();
-    const windowStart = now - this.windowMs;
+    const timestamps = this.recentTimestamps(key, now);
+    const isAllowed = timestamps.length < this.maxRequests;
+    if (isAllowed) timestamps.push(now);
 
-    const entry = this.windows.get(key);
-    if (!entry) {
-      this.windows.set(key, { timestamps: [now] });
-      return true;
+    // Re-inserting moves the key to the end, so the first key is the least recently used.
+    this.timestampsByKey.delete(key);
+    this.timestampsByKey.set(key, timestamps);
+    if (this.timestampsByKey.size > this.maxTrackedKeys) {
+      const [leastRecentlyUsedKey] = this.timestampsByKey.keys();
+      if (leastRecentlyUsedKey !== undefined) this.timestampsByKey.delete(leastRecentlyUsedKey);
     }
-
-    // Prune timestamps outside the current window
-    entry.timestamps = entry.timestamps.filter((ts) => ts > windowStart);
-
-    if (entry.timestamps.length >= this.maxRequests) {
-      return false;
-    }
-
-    entry.timestamps.push(now);
-    return true;
+    return isAllowed;
   }
 
-  /**
-   * Get the number of requests made by a key in the current window.
-   */
+  /** The number of requests made by a key in the current window. */
   getCount(key: string): number {
-    const now = Date.now();
-    const windowStart = now - this.windowMs;
-    const entry = this.windows.get(key);
-    if (!entry) return 0;
-    return entry.timestamps.filter((ts) => ts > windowStart).length;
+    return this.recentTimestamps(key, Date.now()).length;
   }
 
-  /**
-   * Clear all rate limit data. Only needed in tests.
-   */
+  /** Whole seconds until the key may make another request. 0 if it may do so now. */
+  secondsUntilAllowed(key: string): number {
+    const now = Date.now();
+    const timestamps = this.recentTimestamps(key, now);
+    const [oldestTimestamp] = timestamps;
+    if (oldestTimestamp === undefined || timestamps.length < this.maxRequests) return 0;
+    return Math.ceil((oldestTimestamp + this.windowMs - now) / 1000);
+  }
+
+  /** Forget all requests. */
   clear(): void {
-    this.windows.clear();
+    this.timestampsByKey.clear();
+  }
+
+  private recentTimestamps(key: string, now: number): number[] {
+    const windowStart = now - this.windowMs;
+    return (this.timestampsByKey.get(key) ?? []).filter((timestamp) => timestamp > windowStart);
   }
 }
 
+type RateLimitKeyStrategy = NonNullable<AccessConfig["rateLimit"]>["keyBy"];
+
 /**
- * Derive the rate limit key from an agent request context and config.
+ * Derive the rate limit key for a request.
+ *
+ * - "identity" (default): the verified identity, otherwise the IP address. The name an
+ *   unverified agent claims is not used, because anyone could use up its quota.
+ * - "ip": always the IP address
+ * - "ua": the User-Agent string
  */
-export function getRateLimitKey(
-  context: AgentContext,
-  keyBy: AccessConfig["rateLimit"] extends undefined
-    ? never
-    : NonNullable<AccessConfig["rateLimit"]>["keyBy"],
-): string {
+export function getRateLimitKey(context: AgentContext, keyBy?: RateLimitKeyStrategy): string {
+  const ipKey = `ip:${context.ip ?? "unknown"}`;
   switch (keyBy) {
     case "ip":
-      return (
-        context.headers["x-forwarded-for"]?.split(",")[0]?.trim() ??
-        context.headers["x-real-ip"] ??
-        "unknown-ip"
-      );
+      return ipKey;
     case "ua":
-      return context.userAgent || "no-ua";
-    case "identity":
+      return `ua:${context.userAgent}`;
     default:
-      // Prefer verified identity, fall back to UA, then IP
-      return (
-        context.verifiedIdentity?.agentId ??
-        context.matchedAgent?.agentName ??
-        context.headers["x-forwarded-for"]?.split(",")[0]?.trim() ??
-        "unknown"
-      );
+      return context.verifiedIdentity ? `identity:${context.verifiedIdentity.agentId}` : ipKey;
   }
 }

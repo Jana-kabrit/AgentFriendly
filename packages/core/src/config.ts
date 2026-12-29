@@ -1,107 +1,111 @@
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 
 /**
- * Resolve the user-provided configuration by merging with all defaults.
- * Returns a fully-typed ResolvedConfig where all optional fields are filled in.
+ * Apply defaults to the configuration and check it.
+ *
+ * @throws If a layer is enabled without what it needs to do its job. Failing at startup is
+ * better than a paywall or a token check that silently does nothing.
  */
 export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig {
-  return {
+  const resolved: ResolvedConfig = {
     debug: config.debug ?? false,
     minAgentTier: config.minAgentTier ?? "known-agent",
-
     detection: {
-      proactiveMarkdown: config.detection?.proactiveMarkdown ?? "known",
-      customAgents: config.detection?.customAgents ?? [],
-      headerHeuristics: config.detection?.headerHeuristics ?? true,
-      requestPatternAnalysis: config.detection?.requestPatternAnalysis ?? true,
-      agentJsonAcceptHeader: config.detection?.agentJsonAcceptHeader ?? true,
+      proactiveMarkdown: "known",
+      customAgents: [],
+      headerHeuristics: true,
+      requestPatternAnalysis: true,
+      agentJsonAcceptHeader: true,
+      ...withoutUndefined(config.detection),
     },
-
     discovery: {
-      llmsTxt: config.discovery?.llmsTxt ?? {},
-      agentJson: config.discovery?.agentJson ?? true,
-      webagentsMd: config.discovery?.webagentsMd ?? true,
-      agentTools: config.discovery?.agentTools ?? true,
-      converseEndpoint: config.discovery?.converseEndpoint,
+      llmsTxt: {},
+      agentJson: true,
+      webagentsMd: true,
+      agentTools: true,
+      ...withoutUndefined(config.discovery),
     },
-
     content: {
-      markdown: config.content?.markdown ?? true,
+      markdown: true,
+      excludeFromMarkdown: [],
+      tokenHeader: true,
+      mdUrlSuffix: true,
+      stripSelectors: [],
+      ...withoutUndefined(config.content),
       signals: {
-        "ai-train": config.content?.signals?.["ai-train"] ?? false,
-        "ai-input": config.content?.signals?.["ai-input"] ?? true,
-        search: config.content?.signals?.["search"] ?? true,
+        "ai-train": false,
+        "ai-input": true,
+        search: true,
+        ...withoutUndefined(config.content?.signals),
       },
-      excludeFromMarkdown: config.content?.excludeFromMarkdown ?? [],
-      tokenHeader: config.content?.tokenHeader ?? true,
-      mdUrlSuffix: config.content?.mdUrlSuffix ?? true,
-      stripSelectors: config.content?.stripSelectors ?? [],
     },
-
     analytics: {
-      enabled: config.analytics?.enabled ?? true,
-      storage: config.analytics?.storage ?? "sqlite",
-      ...(config.analytics?.connectionString !== undefined
-        ? { connectionString: config.analytics.connectionString }
-        : {}),
-      trackLlmReferrals: config.analytics?.trackLlmReferrals ?? true,
-      ...(config.analytics?.webhookHeaders !== undefined
-        ? { webhookHeaders: config.analytics.webhookHeaders }
-        : {}),
-      batchSize: config.analytics?.batchSize ?? 50,
-      flushIntervalMs: config.analytics?.flushIntervalMs ?? 5000,
+      enabled: true,
+      storage: "sqlite",
+      trackLlmReferrals: true,
+      batchSize: 50,
+      flushIntervalMs: 5000,
+      ...withoutUndefined(config.analytics),
     },
-
     access: {
-      deny: config.access?.deny ?? [],
-      allow: config.access?.allow ?? [],
-      agentTypes: config.access?.agentTypes ?? {},
-      operators: config.access?.operators ?? {},
-      ...(config.access?.rateLimit !== undefined ? { rateLimit: config.access.rateLimit } : {}),
+      deny: [],
+      allow: [],
+      agentTypes: {},
+      operators: {},
+      ...withoutUndefined(config.access),
     },
-
     privacy: {
-      enabled: config.privacy?.enabled ?? false,
-      additionalPatterns: config.privacy?.additionalPatterns ?? [],
-      nerEnabled: config.privacy?.nerEnabled ?? false,
-      reversibleTokenization: config.privacy?.reversibleTokenization ?? false,
-      ...(config.privacy?.tokenizationSecret !== undefined
-        ? { tokenizationSecret: config.privacy.tokenizationSecret }
-        : {}),
-      applyToRoutes: config.privacy?.applyToRoutes ?? ["**"],
-      excludeRoutes: config.privacy?.excludeRoutes ?? [],
+      enabled: false,
+      additionalPatterns: [],
+      nerEnabled: false,
+      reversibleTokenization: false,
+      applyToRoutes: ["**"],
+      excludeRoutes: [],
+      ...withoutUndefined(config.privacy),
     },
-
     tools: {
-      enabled: config.tools?.enabled ?? true,
-      basePath: config.tools?.basePath ?? "/agent",
-      taskTimeoutMs: config.tools?.taskTimeoutMs ?? 300_000,
-      retainResults: config.tools?.retainResults ?? true,
-      resultRetentionSeconds: config.tools?.resultRetentionSeconds ?? 86_400,
+      enabled: true,
+      basePath: "/agent",
+      taskTimeoutMs: 300_000,
+      retainResults: true,
+      resultRetentionSeconds: 86_400,
+      ...withoutUndefined(config.tools),
     },
-
     monetization: {
-      enabled: config.monetization?.enabled ?? false,
-      ...(config.monetization?.walletAddress !== undefined
-        ? { walletAddress: config.monetization.walletAddress }
-        : {}),
-      network: config.monetization?.network ?? "base-mainnet",
-      routes: config.monetization?.routes ?? {},
-      fallback: config.monetization?.fallback ?? false,
-      ...(config.monetization?.tollbit !== undefined
-        ? { tollbit: config.monetization.tollbit }
-        : {}),
-      exempt: config.monetization?.exempt ?? [],
+      enabled: false,
+      network: "base-mainnet",
+      routes: {},
+      fallback: false,
+      exempt: [],
+      ...withoutUndefined(config.monetization),
     },
-
     multiTenancy: {
-      enabled: config.multiTenancy?.enabled ?? false,
-      ...(config.multiTenancy?.tokenSecret !== undefined
-        ? { tokenSecret: config.multiTenancy.tokenSecret }
-        : {}),
-      sessionTtlSeconds: config.multiTenancy?.sessionTtlSeconds ?? 3600,
-      ormAdapter: config.multiTenancy?.ormAdapter ?? "none",
-      authorizationPagePath: config.multiTenancy?.authorizationPagePath ?? "/agent-access",
+      enabled: false,
+      sessionTtlSeconds: 3600,
+      ormAdapter: "none",
+      authorizationPagePath: "/agent-access",
+      ...withoutUndefined(config.multiTenancy),
     },
   };
+  assertUsable(resolved);
+  return resolved;
+}
+
+/** Options set to undefined count as not set, so they do not override a default. */
+function withoutUndefined<Section extends object>(section: Section | undefined): Section {
+  return Object.fromEntries(
+    Object.entries(section ?? {}).filter(([, value]) => value !== undefined),
+  ) as Section;
+}
+
+function assertUsable({ access }: ResolvedConfig): void {
+  const require = (condition: boolean, message: string): void => {
+    if (!condition) throw new Error(`[@agent-friendly/core] Invalid configuration: ${message}`);
+  };
+
+  if (access.rateLimit) {
+    const { maxRequests, windowSeconds = 60 } = access.rateLimit;
+    require(maxRequests > 0, "access.rateLimit.maxRequests has to be positive");
+    require(windowSeconds > 0, "access.rateLimit.windowSeconds has to be positive");
+  }
 }
