@@ -1,138 +1,54 @@
-import {
-  AgentFriendlyMiddleware,
-  agentContextStorage,
-  convertResponseToMarkdown,
-} from "@agent-friendly/core";
+import { AgentFriendlyMiddleware, fromWebRequest } from "@agent-friendly/core";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
-import type { MiddlewareNext, APIContext } from "astro";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
+import type { APIContext, MiddlewareNext } from "astro";
 
 /**
  * @agent-friendly/astro — Astro Middleware
  *
- * Astro middleware is defined using the `defineMiddleware` pattern.
- * The adapter creates an Astro-compatible `onRequest` handler from the
- * AgentFriendly configuration.
- *
- * Usage (src/middleware.ts in your Astro project):
  * ```typescript
- * import { createAgentFriendlyMiddleware } from "@agent-friendly/astro"
+ * // src/middleware.ts
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/astro";
  *
- * export const onRequest = createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true },
- * })
+ * export const onRequest = createAgentFriendlyMiddleware({ content: { markdown: true } });
  * ```
  *
- * For Astro pages, read context via Astro.locals:
- * ```astro
- * ---
- * // src/pages/docs.astro
- * const { isAgent, tier } = Astro.locals.agentFriendly ?? {}
- * ---
- * ```
+ * Pages can read who is asking from `Astro.locals.agentFriendly` or with
+ * `getAgentContext()`. To offer tools, pass an `AgentFriendlyMiddleware` instance.
  *
- * Notes:
- * - Astro SSR mode: full middleware pipeline runs on every request.
- * - Astro static mode: only runs when using output:"server" or output:"hybrid".
- *   Static pages are pre-rendered at build time and not affected.
- * - HTML→Markdown conversion happens by intercepting the response after the
- *   Astro renderer finishes.
+ * Only pages rendered on demand can respond to agents. A prerendered page is a file that
+ * the web server sends to everybody without running any code.
  */
+export function createAgentFriendlyMiddleware(
+  config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
+): (context: APIContext, next: MiddlewareNext) => Promise<Response> {
+  const sdk = AgentFriendlyMiddleware.from(config);
 
-/**
- * Convert an Astro APIContext to the framework-agnostic AgentRequest.
- */
-function toAgentRequest(context: APIContext): AgentRequest {
-  const headers: Record<string, string> = {};
-  for (const [key, value] of context.request.headers.entries()) {
-    headers[key.toLowerCase()] = value;
-  }
+  return async function onRequest(context, next): Promise<Response> {
+    if (isPrerendering(context.request)) return next();
 
-  const url = new URL(context.request.url);
-  const query: Record<string, string> = {};
-  for (const [key, value] of url.searchParams.entries()) {
-    query[key] = value;
-  }
-
-  const rawPath = url.pathname;
-  const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
-
-  return {
-    method: context.request.method,
-    url: context.request.url,
-    path,
-    headers,
-    body: null,
-    query,
-    ip:
-      context.clientAddress ??
-      context.request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-      null,
+    const request = fromWebRequest(context.request, { ip: clientAddressOf(context) });
+    return sdk.handle(request, (agentContext) => {
+      Object.assign(context.locals, { agentFriendly: agentContext });
+      return next();
+    });
   };
 }
 
 /**
- * Create an Astro `onRequest` middleware handler from an AgentFriendly config.
+ * During the build, Astro runs the middleware for every static page with a request that has
+ * no headers. Real HTTP requests always have one. Without this check, access rules would
+ * be applied to the build itself and end up in the generated files.
  */
-export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}) {
-  const sdk = new AgentFriendlyMiddleware(config);
+function isPrerendering(request: Request): boolean {
+  return request.headers.keys().next().done === true;
+}
 
-  return async function onRequest(context: APIContext, next: MiddlewareNext): Promise<Response> {
-    const agentRequest = toAgentRequest(context);
-    const result = await sdk.process(agentRequest);
-    const { context: agentContext } = result;
-
-    // Make context available in Astro.locals
-    context.locals["agentFriendly"] = agentContext;
-
-    // Thread context for getAgentContext() calls
-    return agentContextStorage.run(agentContext, async () => {
-      // Serve early responses directly
-      if (result.earlyResponse?.handled) {
-        const { earlyResponse } = result;
-        const responseHeaders = new Headers(earlyResponse.headers);
-        return new Response(earlyResponse.body, {
-          status: earlyResponse.status,
-          headers: responseHeaders,
-        });
-      }
-
-      // Call the next middleware/page handler to get the response
-      const response = await next();
-
-      // Inject agent headers into the response
-      const mutableHeaders = new Headers(response.headers);
-      for (const [key, value] of Object.entries(result.instructions.headers)) {
-        mutableHeaders.set(key, value);
-      }
-
-      // Convert HTML→markdown for agent requests
-      if (result.instructions.convertToMarkdown) {
-        const contentType = response.headers.get("content-type") ?? "";
-        if (contentType.includes("text/html")) {
-          const htmlBody = await response.text();
-          const { markdown, estimatedTokens } = await convertResponseToMarkdown(
-            htmlBody,
-            agentRequest.url,
-            sdk.config.content.stripSelectors,
-          );
-
-          mutableHeaders.set("Content-Type", "text/markdown; charset=utf-8");
-          mutableHeaders.set("x-markdown-tokens", String(estimatedTokens));
-
-          return new Response(markdown, {
-            status: response.status,
-            headers: mutableHeaders,
-          });
-        }
-      }
-
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: mutableHeaders,
-      });
-    });
-  };
+/** Astro throws if the server adapter does not provide the address. */
+function clientAddressOf(context: APIContext): string | null {
+  try {
+    return context.clientAddress;
+  } catch {
+    return null;
+  }
 }

@@ -1,23 +1,16 @@
 /**
- * @agent-friendly/astro
- *
- * Astro integration and middleware for the @agentfriendly SDK.
- *
- * @example
- * ```typescript
- * // src/middleware.ts (Astro project)
- * import { createAgentFriendlyMiddleware } from "@agent-friendly/astro"
- *
- * export const onRequest = createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true },
- * })
- * ```
+ * Astro adapter for the AgentFriendly SDK: a middleware factory for `src/middleware.ts`,
+ * and an integration for `astro.config.mjs` as the default export.
  */
 export { createAgentFriendlyMiddleware } from "./middleware.js";
 export { agentFriendlyIntegration, agentFriendlyIntegration as default } from "./integration.js";
 
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
+export {
+  AgentFriendlyMiddleware,
+  getAgentContext,
+  issueDelegationToken,
+  revokeSession,
+} from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
