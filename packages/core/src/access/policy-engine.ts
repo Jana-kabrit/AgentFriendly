@@ -71,8 +71,9 @@ export function evaluatePolicy(
   }
 
   // 2. Per-agent-category overrides
-  if (config.agentTypes && context.agentCategory) {
-    const categoryPolicy = config.agentTypes[context.agentCategory];
+  const category = context.agentCategory;
+  if (config.agentTypes && category && category !== "traditional-crawler") {
+    const categoryPolicy = config.agentTypes[category];
     if (categoryPolicy) {
       const result = applyAgentPolicy(categoryPolicy, path, config.allow ?? []);
       if (result) return result;

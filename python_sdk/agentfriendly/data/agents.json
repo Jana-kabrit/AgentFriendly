@@ -1,0 +1,987 @@
+{
+  "$schema": "../schema/agents-schema.json",
+  "version": "2.0.0",
+  "lastUpdated": "2026-12-29",
+  "agents": [
+    {
+      "pattern": "GPTBot",
+      "matchType": "token",
+      "agentName": "GPTBot",
+      "operator": "OpenAI",
+      "operatorUrl": "https://openai.com",
+      "category": "training-crawler",
+      "description": "OpenAI's crawler for training data collection for GPT models",
+      "verificationSupport": false,
+      "firstSeen": "2023-08-01",
+      "sources": [
+        "https://platform.openai.com/docs/gptbot",
+        "https://darkvisitors.com/agents/gptbot"
+      ]
+    },
+    {
+      "pattern": "OAI-SearchBot",
+      "matchType": "token",
+      "agentName": "OAI-SearchBot",
+      "operator": "OpenAI",
+      "operatorUrl": "https://openai.com",
+      "category": "search-bot",
+      "description": "OpenAI's bot for SearchGPT / ChatGPT search results citations",
+      "verificationSupport": false,
+      "firstSeen": "2024-07-01",
+      "sources": [
+        "https://platform.openai.com/docs/bots",
+        "https://darkvisitors.com/agents/oai-searchbot"
+      ]
+    },
+    {
+      "pattern": "ChatGPT-User",
+      "matchType": "token",
+      "agentName": "ChatGPT-User",
+      "operator": "OpenAI",
+      "operatorUrl": "https://openai.com",
+      "category": "interactive-agent",
+      "description": "Fetches a page when a ChatGPT user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2023-05-01",
+      "sources": [
+        "https://platform.openai.com/docs/bots",
+        "https://darkvisitors.com/agents/chatgpt-user"
+      ]
+    },
+    {
+      "pattern": "ClaudeBot",
+      "matchType": "token",
+      "agentName": "ClaudeBot",
+      "operator": "Anthropic",
+      "operatorUrl": "https://www.anthropic.com",
+      "category": "training-crawler",
+      "description": "Anthropic's crawler for content that may be used in model training",
+      "verificationSupport": false,
+      "firstSeen": "2023-09-01",
+      "sources": [
+        "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web",
+        "https://darkvisitors.com/agents/claudebot"
+      ]
+    },
+    {
+      "pattern": "Claude-Web",
+      "matchType": "token",
+      "agentName": "Claude-Web",
+      "operator": "Anthropic",
+      "operatorUrl": "https://www.anthropic.com",
+      "category": "interactive-agent",
+      "description": "Older Anthropic user-agent, superseded by Claude-User",
+      "verificationSupport": false,
+      "firstSeen": "2023-10-01",
+      "sources": [
+        "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web"
+      ]
+    },
+    {
+      "pattern": "anthropic-ai",
+      "matchType": "token",
+      "agentName": "anthropic-ai",
+      "operator": "Anthropic",
+      "operatorUrl": "https://www.anthropic.com",
+      "category": "training-crawler",
+      "description": "Older Anthropic training crawler user-agent string",
+      "verificationSupport": false,
+      "firstSeen": "2023-01-01",
+      "sources": ["https://privacychecker.pro/blog/ai-crawlers-robots-txt"]
+    },
+    {
+      "pattern": "Claude-SearchBot",
+      "matchType": "token",
+      "agentName": "Claude-SearchBot",
+      "operator": "Anthropic",
+      "operatorUrl": "https://www.anthropic.com",
+      "category": "search-bot",
+      "description": "Anthropic's search bot for Claude web search citations",
+      "verificationSupport": false,
+      "firstSeen": "2024-06-01",
+      "sources": ["https://privacychecker.pro/blog/ai-crawlers-robots-txt"]
+    },
+    {
+      "pattern": "PerplexityBot",
+      "matchType": "token",
+      "agentName": "PerplexityBot",
+      "operator": "Perplexity AI",
+      "operatorUrl": "https://www.perplexity.ai",
+      "category": "search-bot",
+      "description": "Perplexity's crawler for real-time search and citation",
+      "verificationSupport": false,
+      "firstSeen": "2023-03-01",
+      "sources": [
+        "https://docs.perplexity.ai/docs/perplexitybot",
+        "https://darkvisitors.com/agents/perplexitybot"
+      ]
+    },
+    {
+      "pattern": "Google-Extended",
+      "matchType": "token",
+      "agentName": "Google-Extended",
+      "operator": "Google",
+      "operatorUrl": "https://www.google.com",
+      "category": "training-crawler",
+      "description": "robots.txt token that controls use of content for Gemini training. Not sent as a request user-agent.",
+      "verificationSupport": false,
+      "firstSeen": "2023-07-01",
+      "sources": [
+        "https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers",
+        "https://darkvisitors.com/agents/google-extended"
+      ]
+    },
+    {
+      "pattern": "GoogleAgent-URLContext",
+      "matchType": "token",
+      "agentName": "GoogleAgent-URLContext",
+      "operator": "Google",
+      "operatorUrl": "https://www.google.com",
+      "category": "interactive-agent",
+      "description": "URL-context fetches made by Gemini tools, including Gemini CLI",
+      "verificationSupport": false,
+      "firstSeen": "2025-05-01",
+      "sources": ["https://www.checklyhq.com/blog/state-of-ai-agent-content-negotation/"]
+    },
+    {
+      "pattern": "Google-CloudVertexBot",
+      "matchType": "token",
+      "agentName": "Google Cloud Vertex AI Bot",
+      "operator": "Google",
+      "operatorUrl": "https://cloud.google.com",
+      "category": "interactive-agent",
+      "description": "Google Cloud Vertex AI agent web access",
+      "verificationSupport": false,
+      "firstSeen": "2024-01-01",
+      "sources": ["https://developers.cloudflare.com/ai-crawl-control/reference/bots/"]
+    },
+    {
+      "pattern": "Googlebot",
+      "matchType": "token",
+      "agentName": "Googlebot",
+      "operator": "Google",
+      "operatorUrl": "https://www.google.com",
+      "category": "traditional-crawler",
+      "description": "Google's search crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "1998-01-01",
+      "sources": ["https://developers.google.com/search/docs/crawling-indexing/googlebot"]
+    },
+    {
+      "pattern": "Bingbot",
+      "matchType": "token",
+      "agentName": "Bingbot",
+      "operator": "Microsoft",
+      "operatorUrl": "https://www.microsoft.com",
+      "category": "traditional-crawler",
+      "description": "Microsoft Bing's search crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2010-01-01",
+      "sources": ["https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0"]
+    },
+    {
+      "pattern": "Applebot",
+      "matchType": "token",
+      "agentName": "Applebot",
+      "operator": "Apple",
+      "operatorUrl": "https://www.apple.com",
+      "category": "traditional-crawler",
+      "description": "Apple's crawler for Siri, Spotlight and Safari suggestions",
+      "verificationSupport": false,
+      "firstSeen": "2015-01-01",
+      "sources": ["https://support.apple.com/en-us/111898"]
+    },
+    {
+      "pattern": "Applebot-Extended",
+      "matchType": "token",
+      "agentName": "Applebot-Extended",
+      "operator": "Apple",
+      "operatorUrl": "https://www.apple.com",
+      "category": "training-crawler",
+      "description": "robots.txt token that controls use of Applebot content for Apple model training. Not sent as a request user-agent.",
+      "verificationSupport": false,
+      "firstSeen": "2024-07-01",
+      "sources": ["https://support.apple.com/en-us/111898"]
+    },
+    {
+      "pattern": "CCBot",
+      "matchType": "token",
+      "agentName": "CCBot",
+      "operator": "Common Crawl",
+      "operatorUrl": "https://commoncrawl.org",
+      "category": "training-crawler",
+      "description": "Common Crawl's bot. Provides training data used by many AI models including GPT, Claude, Llama.",
+      "verificationSupport": false,
+      "firstSeen": "2012-01-01",
+      "sources": ["https://commoncrawl.org/big-picture/frequently-asked-questions"]
+    },
+    {
+      "pattern": "Bytespider",
+      "matchType": "token",
+      "agentName": "Bytespider",
+      "operator": "ByteDance",
+      "operatorUrl": "https://www.bytedance.com",
+      "category": "training-crawler",
+      "description": "ByteDance's crawler for AI training data (TikTok/Douyin AI features)",
+      "verificationSupport": false,
+      "firstSeen": "2023-01-01",
+      "sources": ["https://darkvisitors.com/agents/bytespider"]
+    },
+    {
+      "pattern": "Meta-ExternalAgent",
+      "matchType": "token",
+      "agentName": "Meta External Agent",
+      "operator": "Meta",
+      "operatorUrl": "https://www.meta.com",
+      "category": "training-crawler",
+      "description": "Meta's crawler for Llama model training data",
+      "verificationSupport": false,
+      "firstSeen": "2023-07-01",
+      "sources": ["https://privacychecker.pro/blog/ai-crawlers-robots-txt"]
+    },
+    {
+      "pattern": "Amazonbot",
+      "matchType": "token",
+      "agentName": "Amazonbot",
+      "operator": "Amazon",
+      "operatorUrl": "https://www.amazon.com",
+      "category": "training-crawler",
+      "description": "Amazon's web crawler",
+      "verificationSupport": false,
+      "firstSeen": "2023-04-01",
+      "sources": ["https://developer.amazon.com/support/amazonbot"]
+    },
+    {
+      "pattern": "PetalBot",
+      "matchType": "token",
+      "agentName": "PetalBot",
+      "operator": "Huawei",
+      "operatorUrl": "https://www.huawei.com",
+      "category": "traditional-crawler",
+      "description": "Huawei Petal Search crawler",
+      "verificationSupport": false,
+      "firstSeen": "2020-01-01",
+      "sources": ["https://darkvisitors.com/agents/petalbot"]
+    },
+    {
+      "pattern": "Diffbot",
+      "matchType": "token",
+      "agentName": "Diffbot",
+      "operator": "Diffbot",
+      "operatorUrl": "https://www.diffbot.com",
+      "category": "training-crawler",
+      "description": "Diffbot's AI-powered web scraper for knowledge graphs and AI training",
+      "verificationSupport": false,
+      "firstSeen": "2012-01-01",
+      "sources": ["https://www.diffbot.com/bots"]
+    },
+    {
+      "pattern": "AI2Bot",
+      "matchType": "token",
+      "agentName": "AI2Bot",
+      "operator": "Allen Institute for AI",
+      "operatorUrl": "https://allenai.org",
+      "category": "training-crawler",
+      "description": "Allen Institute for AI's web crawler for academic AI research datasets",
+      "verificationSupport": false,
+      "firstSeen": "2023-01-01",
+      "sources": ["https://darkvisitors.com/agents/ai2bot"]
+    },
+    {
+      "pattern": "cohere-ai",
+      "matchType": "token",
+      "agentName": "Cohere AI Bot",
+      "operator": "Cohere",
+      "operatorUrl": "https://cohere.com",
+      "category": "training-crawler",
+      "description": "Cohere's crawler for training their language models",
+      "verificationSupport": false,
+      "firstSeen": "2023-05-01",
+      "sources": ["https://privacychecker.pro/blog/ai-crawlers-robots-txt"]
+    },
+    {
+      "pattern": "YouBot",
+      "matchType": "token",
+      "agentName": "YouBot",
+      "operator": "You.com",
+      "operatorUrl": "https://you.com",
+      "category": "search-bot",
+      "description": "You.com's AI search crawler",
+      "verificationSupport": false,
+      "firstSeen": "2022-01-01",
+      "sources": ["https://about.you.com/youbot"]
+    },
+    {
+      "pattern": "DuckDuckBot",
+      "matchType": "token",
+      "agentName": "DuckDuckBot",
+      "operator": "DuckDuckGo",
+      "operatorUrl": "https://duckduckgo.com",
+      "category": "traditional-crawler",
+      "description": "DuckDuckGo's search crawler",
+      "verificationSupport": false,
+      "firstSeen": "2010-01-01",
+      "sources": ["https://duckduckgo.com/duckduckbot"]
+    },
+    {
+      "pattern": "DuckAssistBot",
+      "matchType": "token",
+      "agentName": "DuckAssistBot",
+      "operator": "DuckDuckGo",
+      "operatorUrl": "https://duckduckgo.com",
+      "category": "search-bot",
+      "description": "DuckDuckGo's DuckAssist AI answer crawler",
+      "verificationSupport": false,
+      "firstSeen": "2023-03-01",
+      "sources": ["https://help.duckduckgo.com/duckduckgo-help-pages/results/duckassist"]
+    },
+    {
+      "pattern": "OpenAI-Codex",
+      "matchType": "token",
+      "agentName": "OpenAI Codex",
+      "operator": "OpenAI",
+      "operatorUrl": "https://openai.com",
+      "category": "interactive-agent",
+      "description": "OpenAI Codex coding agent",
+      "verificationSupport": false,
+      "firstSeen": "2025-03-01",
+      "sources": ["https://www.checklyhq.com/blog/state-of-ai-agent-content-negotation/"]
+    },
+    {
+      "pattern": "\\bCode/\\d+\\.\\d+.*\\bElectron/\\d+",
+      "matchType": "regex",
+      "agentName": "GitHub Copilot",
+      "operator": "GitHub / Microsoft",
+      "operatorUrl": "https://github.com/features/copilot",
+      "category": "interactive-agent",
+      "description": "Web fetch tool in VS Code. Recognised by the VS Code and Electron tokens together.",
+      "verificationSupport": false,
+      "firstSeen": "2024-09-01",
+      "sources": ["https://www.checklyhq.com/blog/state-of-ai-agent-content-negotation/"]
+    },
+    {
+      "pattern": "Scrapy",
+      "matchType": "token",
+      "agentName": "Scrapy",
+      "operator": "Various",
+      "operatorUrl": "https://scrapy.org",
+      "category": "training-crawler",
+      "description": "Scrapy web scraping framework, commonly used for content collection",
+      "verificationSupport": false,
+      "firstSeen": "2008-01-01",
+      "sources": ["https://docs.scrapy.org"]
+    },
+    {
+      "pattern": "claude-code",
+      "matchType": "token",
+      "agentName": "Claude Code",
+      "operator": "Anthropic",
+      "operatorUrl": "https://anthropic.com",
+      "category": "interactive-agent",
+      "description": "Claude Code fetching a page during a coding session. Sent inside a Claude-User user-agent.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-07",
+      "sources": [
+        "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Claude-User",
+      "matchType": "token",
+      "agentName": "Claude-User",
+      "operator": "Anthropic",
+      "operatorUrl": "https://anthropic.com",
+      "category": "interactive-agent",
+      "description": "Fetches a page when a Claude user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-07",
+      "sources": [
+        "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Perplexity-User",
+      "matchType": "token",
+      "agentName": "Perplexity-User",
+      "operator": "Perplexity AI",
+      "operatorUrl": "https://perplexity.ai",
+      "category": "interactive-agent",
+      "description": "Fetches a page when a Perplexity user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-07",
+      "sources": [
+        "https://developers.cloudflare.com/ai-crawl-control/reference/bots/",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "MistralAI-User",
+      "matchType": "token",
+      "agentName": "MistralAI-User",
+      "operator": "Mistral AI",
+      "operatorUrl": "https://mistral.ai",
+      "category": "interactive-agent",
+      "description": "Fetches a page when a Mistral user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-07",
+      "sources": [
+        "https://docs.mistral.ai/robots",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "MistralAI-Index",
+      "matchType": "token",
+      "agentName": "MistralAI-Index",
+      "operator": "Mistral AI",
+      "operatorUrl": "https://mistral.ai",
+      "category": "search-bot",
+      "description": "Builds the search index behind Mistral's assistants",
+      "verificationSupport": false,
+      "firstSeen": "2026-12-21",
+      "sources": [
+        "https://docs.mistral.ai/robots",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Meta-ExternalFetcher",
+      "matchType": "token",
+      "agentName": "Meta External Fetcher",
+      "operator": "Meta",
+      "operatorUrl": "https://meta.com",
+      "category": "interactive-agent",
+      "description": "Fetches individual links on request for Meta AI products",
+      "verificationSupport": false,
+      "firstSeen": "2024-10-03",
+      "sources": [
+        "https://developers.facebook.com/docs/sharing/webmasters/crawler",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "FacebookBot",
+      "matchType": "token",
+      "agentName": "FacebookBot",
+      "operator": "Meta",
+      "operatorUrl": "https://meta.com",
+      "category": "training-crawler",
+      "description": "Meta's crawler for language-model training data",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developers.cloudflare.com/ai-crawl-control/reference/bots/",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Google-Agent",
+      "matchType": "token",
+      "agentName": "Google-Agent",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "browser-agent",
+      "description": "Google agents browsing on behalf of a user. Signs some requests with Web Bot Auth (experimental).",
+      "verificationSupport": true,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "GoogleAgent-Mariner",
+      "matchType": "token",
+      "agentName": "GoogleAgent-Mariner",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "browser-agent",
+      "description": "Project Mariner browsing on behalf of a user",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Gemini-Deep-Research",
+      "matchType": "token",
+      "agentName": "Gemini-Deep-Research",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "interactive-agent",
+      "description": "Gemini Deep Research collecting sources for a user",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-07",
+      "sources": [
+        "https://gemini.google/overview/deep-research/",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Google-Gemini-CLI",
+      "matchType": "token",
+      "agentName": "Google-Gemini-CLI",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "interactive-agent",
+      "description": "Gemini CLI fetching a page during a coding session",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://github.com/google-gemini/gemini-cli",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Google-NotebookLM",
+      "matchType": "token",
+      "agentName": "Google-NotebookLM",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "interactive-agent",
+      "description": "NotebookLM importing a source chosen by a user",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Google-GeminiNotebook",
+      "matchType": "token",
+      "agentName": "Google-GeminiNotebook",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "interactive-agent",
+      "description": "Gemini notebooks importing a source chosen by a user",
+      "verificationSupport": false,
+      "firstSeen": "2026-12-02",
+      "sources": [
+        "https://developers.google.com/crawling/docs/crawlers-fetchers/google-user-triggered-fetchers",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Amzn-SearchBot",
+      "matchType": "token",
+      "agentName": "Amzn-SearchBot",
+      "operator": "Amazon",
+      "operatorUrl": "https://amazon.com",
+      "category": "search-bot",
+      "description": "Indexes content for search experiences in Amazon products",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developer.amazon.com/amazonbot",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Amzn-User",
+      "matchType": "token",
+      "agentName": "Amzn-User",
+      "operator": "Amazon",
+      "operatorUrl": "https://amazon.com",
+      "category": "interactive-agent",
+      "description": "Fetches a page when an Amazon assistant user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://developer.amazon.com/amazonbot",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Amazon-Bedrock-AgentCore-Browser",
+      "matchType": "token",
+      "agentName": "Amazon-Bedrock-AgentCore-Browser",
+      "operator": "Amazon",
+      "operatorUrl": "https://aws.amazon.com/bedrock/",
+      "category": "browser-agent",
+      "description": "Managed browser for agents built on Amazon Bedrock. Can sign requests with Web Bot Auth when enabled.",
+      "verificationSupport": true,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://aws.amazon.com/bedrock/",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "cohere-training-data-crawler",
+      "matchType": "token",
+      "agentName": "cohere-training-data-crawler",
+      "operator": "Cohere",
+      "operatorUrl": "https://cohere.com",
+      "category": "training-crawler",
+      "description": "Cohere's crawler for model training data",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-17",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "DeepSeekBot",
+      "matchType": "token",
+      "agentName": "DeepSeekBot",
+      "operator": "DeepSeek",
+      "operatorUrl": "https://www.deepseek.com",
+      "category": "training-crawler",
+      "description": "DeepSeek's crawler for model training data",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": [
+        "https://www.deepseek.com/bot",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Manus-User",
+      "matchType": "token",
+      "agentName": "Manus-User",
+      "operator": "Manus",
+      "operatorUrl": "https://manus.im",
+      "category": "browser-agent",
+      "description": "Manus agent browsing on behalf of a user",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "LinkupBot",
+      "matchType": "token",
+      "agentName": "LinkupBot",
+      "operator": "Linkup",
+      "operatorUrl": "https://www.linkup.so",
+      "category": "search-bot",
+      "description": "Indexes content for the Linkup search API",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://www.linkup.so/bot", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Linkup-User",
+      "matchType": "token",
+      "agentName": "Linkup-User",
+      "operator": "Linkup",
+      "operatorUrl": "https://www.linkup.so",
+      "category": "interactive-agent",
+      "description": "Fetches a page requested through the Linkup API",
+      "verificationSupport": false,
+      "firstSeen": "2026-12-24",
+      "sources": ["https://www.linkup.so/bot", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "TavilyBot",
+      "matchType": "token",
+      "agentName": "TavilyBot",
+      "operator": "Tavily",
+      "operatorUrl": "https://tavily.com",
+      "category": "search-bot",
+      "description": "Indexes content for the Tavily search API",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://tavily.com/", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "FirecrawlAgent",
+      "matchType": "token",
+      "agentName": "FirecrawlAgent",
+      "operator": "Firecrawl",
+      "operatorUrl": "https://firecrawl.dev",
+      "category": "interactive-agent",
+      "description": "Fetches and converts pages for Firecrawl API users",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://firecrawl.dev/", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "kagi-fetcher",
+      "matchType": "token",
+      "agentName": "kagi-fetcher",
+      "operator": "Kagi",
+      "operatorUrl": "https://kagi.com",
+      "category": "interactive-agent",
+      "description": "Fetches a page when a Kagi Assistant user asks for it",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "opencode",
+      "matchType": "token",
+      "agentName": "opencode",
+      "operator": "OpenCode",
+      "operatorUrl": "https://opencode.ai",
+      "category": "interactive-agent",
+      "description": "OpenCode coding agent fetching a page during a session. Sends Accept: text/markdown.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Storebot-Google",
+      "matchType": "token",
+      "agentName": "Storebot-Google",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": null,
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "GoogleOther",
+      "matchType": "token",
+      "agentName": "GoogleOther",
+      "operator": "Google",
+      "operatorUrl": "https://google.com",
+      "category": "traditional-crawler",
+      "description": "Generic Google crawler used by product teams. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": null,
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "adidxbot",
+      "matchType": "token",
+      "agentName": "adidxbot",
+      "operator": "Microsoft",
+      "operatorUrl": "https://bing.com",
+      "category": "traditional-crawler",
+      "description": "Checks landing pages for Bing Ads. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": null,
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "YandexBot",
+      "matchType": "token",
+      "agentName": "YandexBot",
+      "operator": "Yandex",
+      "operatorUrl": "https://yandex.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2015-04-14",
+      "sources": ["http://yandex.com/bots", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Baiduspider",
+      "matchType": "token",
+      "agentName": "Baiduspider",
+      "operator": "Baidu",
+      "operatorUrl": "https://baidu.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2010-07-15",
+      "sources": [
+        "http://www.baidu.com/search/spider.html",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Slurp",
+      "matchType": "token",
+      "agentName": "Slurp",
+      "operator": "Yahoo",
+      "operatorUrl": "https://yahoo.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": null,
+      "sources": [
+        "http://help.yahoo.com/help/us/ysearch/slurp",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Qwantbot",
+      "matchType": "token",
+      "agentName": "Qwantbot",
+      "operator": "Qwant",
+      "operatorUrl": "https://qwant.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-26",
+      "sources": ["https://help.qwant.com/bot/", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "SeznamBot",
+      "matchType": "token",
+      "agentName": "SeznamBot",
+      "operator": "Seznam",
+      "operatorUrl": "https://seznam.cz",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2012-03-14",
+      "sources": [
+        "http://napoveda.seznam.cz/en/seznambot-intro/",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Yeti",
+      "matchType": "token",
+      "agentName": "Yeti",
+      "operator": "Naver",
+      "operatorUrl": "https://naver.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2012-05-07",
+      "sources": ["http://naver.me/bot", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "BraveBot",
+      "matchType": "token",
+      "agentName": "BraveBot",
+      "operator": "Brave",
+      "operatorUrl": "https://brave.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-17",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Kagibot",
+      "matchType": "token",
+      "agentName": "Kagibot",
+      "operator": "Kagi",
+      "operatorUrl": "https://kagi.com",
+      "category": "traditional-crawler",
+      "description": "Search-engine crawler. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-17",
+      "sources": ["https://kagi.com/bot", "https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "facebookexternalhit",
+      "matchType": "token",
+      "agentName": "facebookexternalhit",
+      "operator": "Meta",
+      "operatorUrl": "https://meta.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2012-05-07",
+      "sources": [
+        "https://developers.facebook.com/docs/sharing/webmasters/crawler",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Meta-ExternalHit",
+      "matchType": "token",
+      "agentName": "Meta-ExternalHit",
+      "operator": "Meta",
+      "operatorUrl": "https://meta.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2026-04-17",
+      "sources": [
+        "https://developers.facebook.com/docs/sharing/webmasters/crawler",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "Twitterbot",
+      "matchType": "token",
+      "agentName": "Twitterbot",
+      "operator": "X",
+      "operatorUrl": "https://x.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2014-09-12",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Slackbot",
+      "matchType": "token",
+      "agentName": "Slackbot",
+      "operator": "Slack",
+      "operatorUrl": "https://slack.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2016-11-03",
+      "sources": [
+        "https://api.slack.com/robots",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    },
+    {
+      "pattern": "LinkedInBot",
+      "matchType": "token",
+      "agentName": "LinkedInBot",
+      "operator": "LinkedIn",
+      "operatorUrl": "https://linkedin.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": null,
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Discordbot",
+      "matchType": "token",
+      "agentName": "Discordbot",
+      "operator": "Discord",
+      "operatorUrl": "https://discord.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2017-09-22",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "WhatsApp",
+      "matchType": "token",
+      "agentName": "WhatsApp",
+      "operator": "Meta",
+      "operatorUrl": "https://whatsapp.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2016-11-15",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "TelegramBot",
+      "matchType": "token",
+      "agentName": "TelegramBot",
+      "operator": "Telegram",
+      "operatorUrl": "https://telegram.org",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2017-10-01",
+      "sources": ["https://github.com/monperrus/crawler-user-agents"]
+    },
+    {
+      "pattern": "Pinterestbot",
+      "matchType": "token",
+      "agentName": "Pinterestbot",
+      "operator": "Pinterest",
+      "operatorUrl": "https://pinterest.com",
+      "category": "traditional-crawler",
+      "description": "Reads page metadata to build a link preview. Must receive the same HTML as a browser.",
+      "verificationSupport": false,
+      "firstSeen": "2017-03-03",
+      "sources": [
+        "http://www.pinterest.com/bot.html",
+        "https://github.com/monperrus/crawler-user-agents"
+      ]
+    }
+  ]
+}
