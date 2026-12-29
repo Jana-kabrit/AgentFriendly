@@ -29,7 +29,7 @@ export { needsBody, toWebResponse } from "./response.js";
 export type { WebRequestOptions } from "./request.js";
 
 // Config
-export { resolveConfig } from "./config.js";
+export { assertPlainData, resolveConfig } from "./config.js";
 
 // Layer 0: Detection
 export {

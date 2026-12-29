@@ -1,3 +1,5 @@
+import { assertPlainData } from "@agent-friendly/core";
+
 import type { AgentFriendlyConfig } from "@agent-friendly/core";
 import type { AstroIntegration } from "astro";
 
@@ -23,7 +25,7 @@ const CONFIG_MODULE_ID = "virtual:agent-friendly/config";
  * `createAgentFriendlyMiddleware` in `src/middleware.ts` instead.
  */
 export function agentFriendlyIntegration(config: AgentFriendlyConfig = {}): AstroIntegration {
-  assertPlainData(config);
+  assertPlainData(config, "Use createAgentFriendlyMiddleware in src/middleware.ts instead.");
 
   return {
     name: "@agent-friendly/astro",
@@ -49,15 +51,4 @@ export function agentFriendlyIntegration(config: AgentFriendlyConfig = {}): Astr
       },
     },
   };
-}
-
-/** Functions and regular expressions would silently disappear when written as JSON. */
-function assertPlainData(value: unknown, path = "config"): void {
-  if (typeof value === "function" || value instanceof RegExp) {
-    throw new Error(
-      `[@agent-friendly/astro] ${path} cannot be used in astro.config. Use createAgentFriendlyMiddleware in src/middleware.ts instead.`,
-    );
-  }
-  if (typeof value !== "object" || value === null) return;
-  for (const [key, item] of Object.entries(value)) assertPlainData(item, `${path}.${key}`);
 }

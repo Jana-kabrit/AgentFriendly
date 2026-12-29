@@ -1,159 +1,56 @@
+import { AgentFriendlyMiddleware } from "@agent-friendly/core";
 import {
-  AgentFriendlyMiddleware,
-  agentContextStorage,
-  convertResponseToMarkdown,
-} from "@agent-friendly/core";
-import {
-  defineEventHandler,
-  getRequestHeader,
-  getRequestURL,
-  setResponseHeader,
-  send,
-  setResponseStatus,
-} from "h3";
+  finalizeNodeResponse,
+  fromNodeRequest,
+  sendEarlyResponse,
+} from "@agent-friendly/core/node";
+import { defineEventHandler, getRequestIP, getRequestURL } from "h3";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
+import type { AgentContext, AgentFriendlyConfig } from "@agent-friendly/core";
 import type { EventHandler, H3Event } from "h3";
 
-/**
- * @agent-friendly/nuxt — Nuxt 3 Server Middleware
- *
- * Nuxt 3 uses h3 as its underlying HTTP framework. This adapter wraps the
- * AgentFriendly middleware for h3 event handlers.
- *
- * The module registration in `module.ts` adds this middleware automatically
- * when the module is added to the Nuxt config:
- *
- * ```typescript
- * // nuxt.config.ts
- * export default defineNuxtConfig({
- *   modules: ["@agent-friendly/nuxt"],
- *   agentFriendly: {
- *     detection: { proactiveMarkdown: "known" },
- *     content: { markdown: true },
- *   },
- * })
- * ```
- *
- * For server routes, context is available via the event context:
- * ```typescript
- * // server/api/products.get.ts
- * export default defineEventHandler((event) => {
- *   const ctx = event.context.agentFriendly
- *   return { isAgent: ctx?.isAgent ?? false }
- * })
- * ```
- */
+/** The key in `event.context` that holds the AgentContext. */
+const AGENT_CONTEXT_KEY = "agentFriendly";
 
-/**
- * Convert an h3 event to the framework-agnostic AgentRequest.
- */
-function toAgentRequest(event: H3Event): AgentRequest {
-  const url = getRequestURL(event);
-  const headers: Record<string, string> = {};
-
-  // h3 provides a getRequestHeaders helper
-  const rawHeaders = event.node.req.headers;
-  for (const [key, value] of Object.entries(rawHeaders)) {
-    if (typeof value === "string") {
-      headers[key.toLowerCase()] = value;
-    } else if (Array.isArray(value)) {
-      headers[key.toLowerCase()] = value.join(", ");
-    }
-  }
-
-  const query: Record<string, string> = {};
-  for (const [key, value] of url.searchParams.entries()) {
-    query[key] = value;
-  }
-
-  const rawPath = url.pathname;
-  const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
-
-  return {
-    method: event.node.req.method ?? "GET",
-    url: url.toString(),
-    path,
-    headers,
-    body: null,
-    query,
-    ip: (getRequestHeader(event, "x-forwarded-for") ?? "").split(",")[0]?.trim() ?? null,
-  };
+/** Get the AgentContext of a request, or null if the middleware did not run. */
+export function getAgentContext(event: H3Event): AgentContext | null {
+  return (event.context[AGENT_CONTEXT_KEY] as AgentContext | undefined) ?? null;
 }
 
 /**
- * Create an h3 event handler that runs the AgentFriendly pipeline.
- * Attach this as a server middleware in Nuxt via the module.
+ * Create a server middleware that applies the SDK to all pages and API routes:
+ *
+ * ```typescript
+ * // server/middleware/agent-friendly.ts
+ * import { AgentFriendlyMiddleware, createH3Middleware } from "@agent-friendly/nuxt/server";
+ *
+ * const agentFriendly = new AgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } });
+ * agentFriendly.registerTool({ tool: "searchProducts", description: "..." }, search);
+ *
+ * export default createH3Middleware(agentFriendly);
+ * ```
+ *
+ * The Nuxt module does this for you when you do not need tools.
  */
-export function createH3Middleware(config: AgentFriendlyConfig = {}): EventHandler {
-  const sdk = new AgentFriendlyMiddleware(config);
-
-  return defineEventHandler(async (event: H3Event) => {
-    const agentRequest = toAgentRequest(event);
-    const result = await sdk.process(agentRequest);
-    const { context } = result;
-
-    // Make context available to Nitro server routes
-    event.context["agentFriendly"] = context;
-
-    // Thread context via AsyncLocalStorage for getAgentContext() calls
-    agentContextStorage.run(context, () => {});
-
-    // Serve early responses (discovery files, 403, 402, 429)
-    if (result.earlyResponse?.handled) {
-      const { earlyResponse } = result;
-      setResponseStatus(event, earlyResponse.status);
-      for (const [key, value] of Object.entries(earlyResponse.headers)) {
-        setResponseHeader(event, key, value);
-      }
-      await send(event, earlyResponse.body ?? "");
-      return;
-    }
-
-    // Inject agent response headers
-    for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
-      setResponseHeader(event, key, value);
-    }
-
-    // Signal to downstream handlers whether to convert HTML→markdown
-    if (result.contentInstructions.convertToMarkdown) {
-      event.context["agentFriendlyConvert"] = {
-        enabled: true,
-        requestUrl: agentRequest.url,
-        stripSelectors: result.contentInstructions.additionalStripSelectors,
-      };
-    }
-
-    // Do not return — allow the request to continue to the Nuxt router
-  });
-}
-
-/**
- * Nuxt composable: wrap a server route handler to enable auto HTML→Markdown conversion.
- * Use this in server/api/*.get.ts files when returning HTML content to agents.
- */
-export function defineAgentFriendlyHandler(
-  handler: (event: H3Event) => Promise<string | Record<string, unknown>>,
+export function createH3Middleware(
+  config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
 ): EventHandler {
-  return defineEventHandler(async (event: H3Event) => {
-    const result = await handler(event);
+  const sdk = AgentFriendlyMiddleware.from(config);
 
-    // Only convert HTML strings for agent requests
-    const convertCtx = event.context["agentFriendlyConvert"] as
-      | { enabled: boolean; requestUrl: string; stripSelectors: string[] }
-      | undefined;
+  return defineEventHandler(async (event) => {
+    const { req: request, res: response } = event.node;
+    const options = { xForwardedHost: true, xForwardedProto: true };
+    const result = await sdk.process(
+      fromNodeRequest(request, {
+        origin: getRequestURL(event, options).origin,
+        target: request.url ?? "/",
+        ip: getRequestIP(event, { xForwardedFor: true }) ?? null,
+      }),
+    );
+    event.context[AGENT_CONTEXT_KEY] = result.context;
 
-    if (convertCtx?.enabled && typeof result === "string" && result.trimStart().startsWith("<")) {
-      const { markdown, estimatedTokens } = await convertResponseToMarkdown(
-        result,
-        convertCtx.requestUrl,
-        convertCtx.stripSelectors,
-      );
-      setResponseHeader(event, "Content-Type", "text/markdown; charset=utf-8");
-      setResponseHeader(event, "x-markdown-tokens", String(estimatedTokens));
-      return markdown;
-    }
-
-    return result;
+    // h3 continues with the next handler unless the response has been sent.
+    if (result.earlyResponse) sendEarlyResponse(request, response, result.earlyResponse);
+    else finalizeNodeResponse(sdk, result, response);
   });
 }
