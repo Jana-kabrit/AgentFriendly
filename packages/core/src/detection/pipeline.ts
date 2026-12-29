@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { normalizePath } from "../request.js";
+
 import { analyzeAcceptHeader } from "./signal-accept-header.js";
 import { runHeaderHeuristics } from "./signal-header-heuristics.js";
 import { checkUaDatabase } from "./signal-ua-database.js";
@@ -173,9 +175,10 @@ export async function runDetectionPipeline(
     verifiedIdentity,
     tenantContext: null, // Populated by Layer 8 if delegation token is present
     requestedMarkdown: acceptResult.prefersMarkdown,
-    path: request.path,
+    path: normalizePath(request.path),
     method: request.method,
     headers: request.headers,
+    ip: request.ip,
     trace: [
       {
         layer: "Layer0:Detection",

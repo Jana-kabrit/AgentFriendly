@@ -27,6 +27,7 @@ const makeContext = (grantedScopes: string[] = []): AgentContext =>
     path: "/",
     method: "GET",
     headers: {},
+    ip: null,
     trace: [],
   }) as AgentContext;
 

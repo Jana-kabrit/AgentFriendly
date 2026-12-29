@@ -128,8 +128,8 @@ export interface AgentContext {
   readonly requestedMarkdown: boolean;
 
   /**
-   * The URL path of the current request, normalized (no trailing slash, lowercase).
-   * Used by access control and tool routing layers.
+   * The URL path of the current request, normalized: percent-decoded, without duplicate
+   * slashes, dot segments or a trailing slash. Path rules match against this value.
    */
   readonly path: string;
 
@@ -141,6 +141,9 @@ export interface AgentContext {
    * Headers are captured once at the start of the pipeline and shared read-only.
    */
   readonly headers: Readonly<Record<string, string>>;
+
+  /** IP address of the client, or null if unknown. */
+  readonly ip: string | null;
 
   /**
    * Debug trace entries, populated when `debug: true` is set in config.
@@ -182,5 +185,6 @@ export interface AgentContextBuilder {
   path: string;
   method: string;
   headers: Record<string, string>;
+  ip: string | null;
   trace: TraceEntry[];
 }
