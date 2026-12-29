@@ -39,6 +39,8 @@ from .middleware import (
     get_agent_context,
 )
 from .multitenancy.token_issuer import (
+    IssuedToken,
+    is_session_revoked,
     issue_delegation_token,
     revoke_session,
     validate_delegation_token,
@@ -70,6 +72,7 @@ __all__ = [
     "DetectionSignal",
     "DiscoveryConfig",
     "EarlyResponse",
+    "IssuedToken",
     "LlmsTxtConfig",
     "MonetizationConfig",
     "MultiTenancyConfig",
@@ -85,6 +88,7 @@ __all__ = [
     "generate_robots_txt_ai_section",
     "get_agent_context",
     "html_to_markdown",
+    "is_session_revoked",
     "issue_delegation_token",
     "meets_minimum_tier",
     "revoke_session",

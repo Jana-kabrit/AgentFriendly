@@ -32,6 +32,9 @@ All notable changes to the Python SDK. The format follows
 - `should_serve_markdown` no longer takes the content options, and `build_passthrough_headers`
   is now called `build_agent_response_headers`.
 - `mask_text_content` is now called `mask_text`.
+- Delegation tokens have the same format in both SDKs, so either one accepts the tokens of the
+  other. The secret must be at least 32 bytes long, and `validate_delegation_token` is no
+  longer asynchronous.
 
 ### Fixed
 
@@ -65,3 +68,4 @@ All notable changes to the Python SDK. The format follows
 - `ContentConfig.md_url_suffix`, which nothing read.
 - `PrivacyConfig.ner_enabled`, `reversible_tokenization` and `tokenization_secret`, which
   nothing read.
+- `MultiTenancyConfig.orm_adapter` and `authorization_page_path`, which nothing read.

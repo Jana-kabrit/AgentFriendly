@@ -34,6 +34,11 @@ def test_defaults_are_valid_and_not_shared() -> None:
     [
         ({"access": {"rate_limit": {"max_requests": 0}}}, "max_requests has to be positive"),
         ({"access": {"rate_limit": {"window_seconds": 0}}}, "window_seconds has to be positive"),
+        ({"multi_tenancy": {"enabled": True}}, "token_secret has to be at least 32 bytes"),
+        (
+            {"multi_tenancy": {"enabled": True, "token_secret": "short"}},
+            "token_secret has to be at least 32 bytes",
+        ),
         (
             {"detection": {"trusted_signature_agents": ["http://a.example"]}},
             'has "http://a.example", which is not a host or https URL',

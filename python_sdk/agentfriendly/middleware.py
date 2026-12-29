@@ -8,7 +8,7 @@ Mirrors packages/core/src/middleware.ts
 from __future__ import annotations
 
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .access.policy_engine import find_denial
 from .access.rate_limiter import InMemoryRateLimiter, get_rate_limit_key
@@ -19,6 +19,7 @@ from .content.negotiator import (
     should_serve_markdown,
 )
 from .detection.pipeline import run_detection_pipeline
+from .multitenancy.token_issuer import validate_delegation_token
 from .request import AgentRequest
 from .types import AgentContext
 
@@ -148,21 +149,10 @@ class AgentFriendlyMiddleware:
                 else None
             )
             if token_header:
-                try:
-                    from .multitenancy import validate_delegation_token
-
-                    token_result = await validate_delegation_token(
-                        token_header, cfg.multi_tenancy
-                    )
-                    if token_result.valid and token_result.tenant_context:
-                        from dataclasses import replace
-
-                        context = replace(
-                            context, tenant_context=token_result.tenant_context
-                        )
-                        _agent_context_var.set(context)
-                except ImportError:
-                    pass
+                validation = validate_delegation_token(token_header, cfg.multi_tenancy)
+                if validation.tenant_context:
+                    context = replace(context, tenant_context=validation.tenant_context)
+                    _agent_context_var.set(context)
 
         # ------------------------------------------------------------------
         # Layer 1: Discovery File Serving

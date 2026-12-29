@@ -32,7 +32,7 @@ dependencies = [
     "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)
     "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
     "markdownify>=1.1.0",            # HTML to markdown
-    "pyjwt>=2.8.0",           # JWT signing/verification (Clawdentity + multi-tenancy)
+    "pyjwt>=2.8.0",                  # Delegation tokens
 ]
 
 [project.optional-dependencies]

@@ -11,8 +11,10 @@ import pytest
 
 from agentfriendly import (
     AgentRequest,
+    MultiTenancyConfig,
     PrivacyConfig,
     html_to_markdown,
+    validate_delegation_token,
 )
 from agentfriendly.access.path_patterns import matches_any_pattern
 from agentfriendly.detection import signature_directory
@@ -23,6 +25,7 @@ from agentfriendly.privacy.masker import mask_json, mask_text
 
 from .support import create_context, read_fixture
 
+DELEGATION_TOKENS = read_fixture("delegation-tokens.json")
 HTML_PAGES = read_fixture("html.json")["cases"]
 ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
 PATH_PATTERNS = read_fixture("path-patterns.json")["cases"]
@@ -63,6 +66,16 @@ def test_user_agent(case: dict[str, str]) -> None:
 )
 def test_path_pattern(case: dict[str, Any]) -> None:
     assert matches_any_pattern(case["path"], [case["pattern"]]) is case["matches"]
+
+
+@pytest.mark.parametrize("sdk", DELEGATION_TOKENS["tokens"])
+def test_delegation_token(sdk: str) -> None:
+    config = MultiTenancyConfig(enabled=True, token_secret=DELEGATION_TOKENS["secret"])
+    result = validate_delegation_token(DELEGATION_TOKENS["tokens"][sdk], config)
+    assert result.tenant_context is not None, result.error_reason
+    assert result.tenant_context.user_id == DELEGATION_TOKENS["userId"]
+    assert result.tenant_context.tenant_id == DELEGATION_TOKENS["tenantId"]
+    assert list(result.tenant_context.granted_scopes) == DELEGATION_TOKENS["grantedScopes"]
 
 
 @by_label(HTML_PAGES)
