@@ -318,19 +318,6 @@ importers:
         specifier: ^2.0.0
         version: 2.1.9(@types/node@22.19.15)(jsdom@28.1.0(@noble/hashes@1.8.0))(terser@5.46.0)
 
-  packages/test-fixtures:
-    dependencies:
-      '@agent-friendly/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      '@types/node':
-        specifier: ^22.0.0
-        version: 22.19.15
-      typescript:
-        specifier: ^5.5.0
-        version: 5.9.3
-
   packages/ua-database:
     devDependencies:
       '@types/node':
@@ -9609,6 +9596,14 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 1.2.0
 
+  '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@22.19.15)(terser@5.46.0))':
+    dependencies:
+      '@vitest/spy': 2.1.9
+      estree-walker: 3.0.3
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 5.4.21(@types/node@22.19.15)(terser@5.46.0)
+
   '@vitest/mocker@2.1.9(vite@5.4.21(@types/node@25.3.5)(terser@5.46.0))':
     dependencies:
       '@vitest/spy': 2.1.9
@@ -10000,7 +9995,7 @@ snapshots:
       unist-util-visit: 5.1.0
       vfile: 6.0.3
       vite: 5.4.21(@types/node@22.19.15)(terser@5.46.0)
-      vitefu: 1.1.2(vite@5.4.21(@types/node@25.3.5)(terser@5.46.0))
+      vitefu: 1.1.2(vite@5.4.21(@types/node@22.19.15)(terser@5.46.0))
       which-pm: 3.0.1
       xxhash-wasm: 1.1.0
       yargs-parser: 21.1.1
@@ -15309,6 +15304,10 @@ snapshots:
       tsx: 4.21.0
       yaml: 2.8.2
 
+  vitefu@1.1.2(vite@5.4.21(@types/node@22.19.15)(terser@5.46.0)):
+    optionalDependencies:
+      vite: 5.4.21(@types/node@22.19.15)(terser@5.46.0)
+
   vitefu@1.1.2(vite@5.4.21(@types/node@25.3.5)(terser@5.46.0)):
     optionalDependencies:
       vite: 5.4.21(@types/node@25.3.5)(terser@5.46.0)
@@ -15316,7 +15315,7 @@ snapshots:
   vitest@2.1.9(@types/node@22.19.15)(jsdom@28.1.0(@noble/hashes@1.8.0))(terser@5.46.0):
     dependencies:
       '@vitest/expect': 2.1.9
-      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@25.3.5)(terser@5.46.0))
+      '@vitest/mocker': 2.1.9(vite@5.4.21(@types/node@22.19.15)(terser@5.46.0))
       '@vitest/pretty-format': 2.1.9
       '@vitest/runner': 2.1.9
       '@vitest/snapshot': 2.1.9
