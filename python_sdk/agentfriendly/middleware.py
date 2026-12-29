@@ -14,8 +14,7 @@ from .access.policy_engine import find_denial
 from .access.rate_limiter import InMemoryRateLimiter, get_rate_limit_key
 from .config import AgentFriendlyConfig
 from .content.negotiator import (
-    build_content_signal_header,
-    build_passthrough_headers,
+    build_agent_response_headers,
     is_excluded_from_markdown,
     should_serve_markdown,
 )
@@ -255,12 +254,13 @@ class AgentFriendlyMiddleware:
         # ------------------------------------------------------------------
         # Layer 2: Content Negotiation Instructions
         # ------------------------------------------------------------------
-        agent_headers = build_passthrough_headers(context, cfg.content, cfg.debug)
-        agent_headers["content-signal"] = build_content_signal_header(cfg.content.signals)
+        agent_headers = build_agent_response_headers(context, cfg.content, cfg.debug)
 
-        will_convert = should_serve_markdown(
-            context, cfg.content, cfg.detection.proactive_markdown
-        ) and not is_excluded_from_markdown(path, cfg.content.exclude_from_markdown)
+        will_convert = (
+            cfg.content.markdown
+            and should_serve_markdown(context, cfg.detection.proactive_markdown)
+            and not is_excluded_from_markdown(context.path, cfg.content.exclude_from_markdown)
+        )
 
         return OrchestratorResult(
             context=context,

@@ -26,6 +26,9 @@ All notable changes to the Python SDK. The format follows
   depth.
 - An unusable configuration, such as a rate limit of zero, is refused at startup.
 - `evaluate_policy` is replaced by `find_denial`, which returns the reason or `None`.
+- The converter is part of the package, so `agentfriendly[content]` is no longer needed.
+- `should_serve_markdown` no longer takes the content options, and `build_passthrough_headers`
+  is now called `build_agent_response_headers`.
 
 ### Fixed
 
@@ -46,7 +49,11 @@ All notable changes to the Python SDK. The format follows
   use up the limit of the agent whose name it claims.
 - `allow-public` limits an agent type to the paths in `allow`. `robots.txt` lists every known
   agent of a type, and allows the same paths as the server.
+- HTML is converted with its tables, links, code blocks and numbered lists, to the same
+  markdown as in the TypeScript SDK. A cookie banner is removed, but never an element that
+  holds the page itself.
 
 ### Removed
 
 - `DetectionConfig.request_pattern_analysis`, which nothing read.
+- `ContentConfig.md_url_suffix`, which nothing read.

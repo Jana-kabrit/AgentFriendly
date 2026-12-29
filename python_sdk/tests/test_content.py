@@ -1,73 +1,110 @@
-"""Tests for Layer 2 — Content Negotiation"""
+"""Layer 2: conversion details and the decision to convert."""
 
-from agentfriendly.config import ContentConfig
+from __future__ import annotations
+
+import time
+from typing import Any
+
+import pytest
+
+from agentfriendly import AgentFriendlyConfig, ContentConfig, ContentSignalsConfig, html_to_markdown
 from agentfriendly.content.negotiator import (
+    build_agent_response_headers,
     build_content_signal_header,
     is_excluded_from_markdown,
     should_serve_markdown,
 )
-from agentfriendly.types import AgentContext
+
+from .support import CHROME_HEADERS, CLAUDE_CODE_HEADERS, GPTBOT_HEADERS, create_context
+
+PAGE_URL = "https://shop.example/docs/intro"
 
 
-def make_context(tier="known-agent", requested_markdown=False) -> AgentContext:
-    return AgentContext(
-        request_id="test",
-        received_at="2026-01-01T00:00:00+00:00",
-        tier=tier,
-        tier_reason="",
-        signals=("ua-database",),
-        user_agent="GPTBot/1.0",
-        matched_agent=None,
-        verified_identity=None,
-        tenant_context=None,
-        requested_markdown=requested_markdown,
-        path="/docs",
-        method="GET",
-        headers={},
-        ip=None,
+def convert(html: str, *selectors: str) -> str:
+    return html_to_markdown(html, PAGE_URL, selectors).markdown
+
+
+def test_lists() -> None:
+    html = (
+        "<ul><li>one<ol start='3'><li>third</li><li><p>fourth</p><p>more</p></li></ol></li>"
+        "<li></li><li>two</li></ul>"
     )
+    assert convert(html) == ("- one\n  3. third\n  4. fourth\n\n     more\n- \n- two\n")
 
 
-class TestShouldServeMarkdown:
-    def test_human_never_gets_markdown(self):
-        ctx = make_context("human")
-        assert should_serve_markdown(ctx, ContentConfig(markdown=True)) is False
-
-    def test_known_agent_gets_markdown(self):
-        ctx = make_context("known-agent")
-        assert should_serve_markdown(ctx, ContentConfig(markdown=True), "known") is True
-
-    def test_suspected_agent_with_known_threshold(self):
-        ctx = make_context("suspected-agent")
-        assert should_serve_markdown(ctx, ContentConfig(markdown=True), "known") is False
-
-    def test_suspected_agent_with_suspected_threshold(self):
-        ctx = make_context("suspected-agent")
-        assert should_serve_markdown(ctx, ContentConfig(markdown=True), "suspected") is True
-
-    def test_explicit_markdown_request_overrides(self):
-        ctx = make_context("suspected-agent", requested_markdown=True)
-        assert should_serve_markdown(ctx, ContentConfig(markdown=True), False) is True
-
-    def test_markdown_disabled_in_config(self):
-        ctx = make_context("known-agent")
-        assert should_serve_markdown(ctx, ContentConfig(markdown=False)) is False
+def test_strip_selectors_of_the_site_apply_without_exception() -> None:
+    assert convert("<p>Keep</p><div class='promo'><h1>Drop</h1></div>", ".promo") == "Keep\n"
 
 
-class TestIsExcludedFromMarkdown:
-    def test_api_routes_excluded(self):
-        assert is_excluded_from_markdown("/api/users") is True
-
-    def test_regular_page_not_excluded(self):
-        assert is_excluded_from_markdown("/about") is False
-
-    def test_custom_exclusion(self):
-        assert is_excluded_from_markdown("/docs/secret", ["/docs/secret"]) is True
+def test_invalid_url_is_left_alone() -> None:
+    assert convert("<p><a href='http://[broken'>Link</a></p>") == "[Link](http://[broken)\n"
 
 
-class TestBuildContentSignalHeader:
-    def test_default_signals(self):
-        header = build_content_signal_header(ContentConfig().signals)
-        assert "ai-train=no" in header
-        assert "ai-input=yes" in header
-        assert "search=yes" in header
+def test_token_estimate() -> None:
+    result = html_to_markdown("<p>Hello world</p>", PAGE_URL)
+    assert result.estimated_tokens == 3
+
+
+def test_time_grows_linearly_with_the_length_of_a_list() -> None:
+    def seconds_for(number_of_items: int) -> float:
+        started_at = time.perf_counter()
+        convert(f"<ol>{'<li>entry</li>' * number_of_items}</ol>")
+        return time.perf_counter() - started_at
+
+    seconds_for(100)
+    # Eight times as long. A quadratic algorithm would take 64 times as long.
+    assert seconds_for(8_000) < seconds_for(1_000) * 30
+
+
+@pytest.mark.parametrize(
+    ("headers", "proactive_markdown", "expected"),
+    [
+        (CLAUDE_CODE_HEADERS, False, True),
+        (GPTBOT_HEADERS, "known", True),
+        (GPTBOT_HEADERS, "suspected", True),
+        (GPTBOT_HEADERS, "verified", False),
+        (GPTBOT_HEADERS, False, False),
+        ({"user-agent": "curl/8", "accept": "*/*"}, "known", False),
+        ({"user-agent": "curl/8", "accept": "*/*"}, "suspected", True),
+        ({"user-agent": "curl/8", "accept": "text/markdown"}, "verified", True),
+        (CHROME_HEADERS, "suspected", False),
+    ],
+)
+async def test_should_serve_markdown(
+    headers: dict[str, str], proactive_markdown: Any, expected: bool
+) -> None:
+    context = await create_context(headers=headers)
+    assert should_serve_markdown(context, proactive_markdown) is expected
+
+
+@pytest.mark.parametrize(
+    ("path", "is_excluded"),
+    [
+        ("/docs", False),
+        ("/data.json", True),
+        ("/api/users", True),
+        ("/v1/api/users", True),
+        ("/apiary", False),
+        ("/legal/terms", True),
+    ],
+)
+def test_excluded_paths(path: str, is_excluded: bool) -> None:
+    assert is_excluded_from_markdown(path, ["/legal/**"]) is is_excluded
+
+
+def test_content_signal_header() -> None:
+    signals = ContentSignalsConfig(ai_train=True, search=False)
+    assert build_content_signal_header(signals) == "ai-train=yes, ai-input=yes, search=no"
+
+
+async def test_debug_headers() -> None:
+    context = await create_context()
+    config = AgentFriendlyConfig(content=ContentConfig())
+    assert build_agent_response_headers(context, config.content, False) == {
+        "content-signal": "ai-train=no, ai-input=yes, search=yes"
+    }
+    headers = build_agent_response_headers(context, config.content, True)
+    assert headers["x-agentfriendly-tier"] == "known-agent"
+    assert headers["x-agentfriendly-agent-name"] == "GPTBot"
+    assert headers["x-agentfriendly-agent-operator"] == "OpenAI"
+    assert headers["x-agentfriendly-signals"] == "ua-database,header-heuristics"

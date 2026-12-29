@@ -11,6 +11,7 @@ import pytest
 
 from agentfriendly import (
     AgentRequest,
+    html_to_markdown,
 )
 from agentfriendly.access.path_patterns import matches_any_pattern
 from agentfriendly.detection import signature_directory
@@ -20,6 +21,7 @@ from agentfriendly.detection.verifier_web_bot_auth import DIRECTORY_PATH, verify
 
 from .support import create_context, read_fixture
 
+HTML_PAGES = read_fixture("html.json")["cases"]
 ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
 PATH_PATTERNS = read_fixture("path-patterns.json")["cases"]
 REQUESTS = read_fixture("requests.json")["cases"]
@@ -58,6 +60,12 @@ def test_user_agent(case: dict[str, str]) -> None:
 )
 def test_path_pattern(case: dict[str, Any]) -> None:
     assert matches_any_pattern(case["path"], [case["pattern"]]) is case["matches"]
+
+
+@by_label(HTML_PAGES)
+def test_html_to_markdown(case: dict[str, str]) -> None:
+    result = html_to_markdown(case["html"], "https://shop.example/docs/intro")
+    assert result.markdown == case["markdown"]
 
 
 class TestWebBotAuthVectors:
