@@ -30,32 +30,22 @@
           },
           "sort": {
             "type": "string",
-            "enum": [
-              "price",
-              "name"
-            ]
+            "enum": ["price", "name"]
           },
           "tags": {
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": ["array", "null"]
           },
           "limit": {
             "type": "integer",
             "maximum": 50
           }
         },
-        "required": [
-          "query"
-        ]
+        "required": ["query"]
       },
       "price": 0.01,
       "minTier": "verified-agent",
       "tenantScoped": true,
-      "tags": [
-        "catalog"
-      ]
+      "tags": ["catalog"]
     },
     {
       "name": "ping",

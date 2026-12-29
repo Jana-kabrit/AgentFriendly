@@ -27,6 +27,11 @@
       "markdown": "[FAQ](https://shop.example/en/faq)\n"
     },
     {
+      "label": "nested and ordered lists",
+      "html": "<ul><li>one<ol start=\"9\"><li>ninth</li><li>tenth</li></ol></li><li><p>two</p><p>more</p></li></ul><p>After</p>",
+      "markdown": "- one\n  9. ninth\n  10. tenth\n- two\n\n  more\n\nAfter\n"
+    },
+    {
       "label": "table with a pipe in a cell",
       "html": "<table><thead><tr><th>Plan</th><th>Price</th></tr></thead><tbody><tr><td>Pro</td><td>$20 | month</td></tr></tbody></table>",
       "markdown": "| Plan | Price |\n| --- | --- |\n| Pro | $20 \\| month |\n"

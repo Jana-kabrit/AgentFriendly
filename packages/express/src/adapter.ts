@@ -6,7 +6,18 @@ import {
 } from "@agent-friendly/core/node";
 
 import type { AgentFriendlyConfig } from "@agent-friendly/core";
-import type { NextFunction, Request, RequestHandler, Response } from "express";
+import type { Request, Response } from "express";
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+/**
+ * An Express middleware, described with the types of Node.js. The types of Express 4 and 5
+ * are not compatible with each other, but both accept this one.
+ */
+export type ExpressMiddleware = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: (error?: unknown) => void,
+) => void;
 
 /**
  * @agent-friendly/express — Express Middleware Adapter
@@ -35,12 +46,12 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
  */
 export function createAgentFriendlyMiddleware(
   config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
-): RequestHandler {
+): ExpressMiddleware {
   const sdk = AgentFriendlyMiddleware.from(config);
 
   return function agentFriendlyMiddleware(request, response, next): void {
     // Express 4 ignores rejected promises, which would leave the request hanging.
-    handleRequest(sdk, request, response, next).catch(next);
+    handleRequest(sdk, request as Request, response as Response, next).catch(next);
   };
 }
 
@@ -48,7 +59,7 @@ async function handleRequest(
   sdk: AgentFriendlyMiddleware,
   request: Request,
   response: Response,
-  next: NextFunction,
+  next: (error?: unknown) => void,
 ): Promise<void> {
   const result = await sdk.process(
     fromNodeRequest(request, {

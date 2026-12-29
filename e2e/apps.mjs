@@ -35,29 +35,49 @@ agentFriendly.registerTool(
   ({ first, second }) => ({ sum: Number(first) + Number(second) }),
 );`;
 
+/** Compiles an application with the strictest settings, as many projects do. */
+const TSCONFIG = JSON.stringify({
+  compilerOptions: {
+    strict: true,
+    exactOptionalPropertyTypes: true,
+    module: "nodenext",
+    target: "es2022",
+    lib: ["es2022"],
+    types: ["node"],
+    outDir: "dist",
+  },
+  include: ["*.ts"],
+});
+
+const CHECK_TYPES_FOR_BUNDLER =
+  "--noEmit --strict --module esnext --moduleResolution bundler --target es2022 --skipLibCheck";
+
 const express = {
   adapter: "express",
   files: {
-    "app.mjs": `${createInstance("express")}
+    "tsconfig.json": TSCONFIG,
+    "app.ts": `${createInstance("express")}
 import express from "express";
 import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/express";
 const app = express();
 app.use(createAgentFriendlyMiddleware(agentFriendly));
 app.use(express.json());
-app.get("/docs", (request, response) => void response.send(${JSON.stringify(PAGE)}));
-app.post("/api/echo", (request, response) =>
-  response.json({ received: request.body, tier: getAgentContext()?.tier, email: "a@b.io" }),
-);
-app.listen(process.env.PORT, "127.0.0.1");`,
+app.get("/docs", (_request, response) => void response.send(${JSON.stringify(PAGE)}));
+app.post("/api/echo", (request, response) => {
+  response.json({ received: request.body, tier: getAgentContext()?.tier, email: "a@b.io" });
+});
+app.listen(Number(process.env.PORT), "127.0.0.1");`,
   },
-  start: ["node", "app.mjs"],
+  build: ["npx", "tsc"],
+  start: ["node", "dist/app.js"],
   hasTools: true,
 };
 
 const hono = {
   adapter: "hono",
   files: {
-    "worker.mjs": `${createInstance("hono")}
+    "tsconfig.json": TSCONFIG,
+    "worker.ts": `${createInstance("hono")}
 import { Hono } from "hono";
 import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/hono";
 const app = new Hono();
@@ -72,9 +92,11 @@ app.post("/api/echo", async (context) =>
 );
 export default app;`,
     "build.mjs": `
+import { execSync } from "node:child_process";
 import { build } from "esbuild";
+execSync("npx tsc", { stdio: "inherit" });
 await build({
-  entryPoints: ["worker.mjs"], outfile: "bundle.mjs", bundle: true, format: "esm",
+  entryPoints: ["dist/worker.js"], outfile: "bundle.mjs", bundle: true, format: "esm",
   conditions: ["workerd", "worker"], external: ["node:*"],
 });`,
     "serve.mjs": `
@@ -97,14 +119,17 @@ const next = (entryFile) => ({
 import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 export default createAgentFriendlyMiddleware(agentFriendly);
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };`,
-    "app/layout.jsx": `
+    // `next build` checks the types as well.
+    "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }),
+    "app/layout.tsx": `
+import type { ReactNode } from "react";
 export const metadata = { title: "Probe" };
-export default function Layout({ children }) {
+export default function Layout({ children }: { children: ReactNode }) {
   return <html lang="en"><body><nav>Menu</nav>{children}<footer>Imprint</footer></body></html>;
 }`,
-    "app/docs/page.jsx": `
+    "app/docs/page.tsx": `
 export default function Page() { return <main dangerouslySetInnerHTML={{ __html: ${JSON.stringify(PAGE_CONTENT)} }} />; }`,
-    "app/api/echo/route.js": `
+    "app/api/echo/route.ts": `
 import { getAgentContext, withAgentFriendly } from "@agent-friendly/next";
 export const POST = withAgentFriendly(async (request) =>
   Response.json({ received: await request.json(), tier: getAgentContext()?.tier, email: "a@b.io" }),
@@ -149,30 +174,52 @@ import agentFriendly from "@agent-friendly/astro";
 export default defineConfig({
   output: "server", adapter: node({ mode: "standalone" }), integrations: [agentFriendly(${CONFIG})],
 });`,
+    "types.ts": `
+import { defineConfig } from "astro/config";
+import agentFriendly from "@agent-friendly/astro";
+export default defineConfig({ integrations: [agentFriendly({ access: { deny: ["/admin/**"] } })] });`,
     "src/pages/docs.astro": PAGE,
     "src/pages/api/echo.js": `
 export const POST = async ({ request, locals }) =>
   Response.json({ received: await request.json(), tier: locals.agentFriendly?.tier, email: "a@b.io" });`,
   },
-  build: ["npx", "astro", "build"],
+  build: ["sh", "-c", `npx tsc ${CHECK_TYPES_FOR_BUNDLER} types.ts && npx astro build`],
   start: ["node", "dist/server/entry.mjs"],
   // Astro 5 and later only believe a Host header listed in security.allowedDomains.
   usesHostHeader: false,
 };
 
+const TYPESCRIPT = { typescript: "5", "@types/node": "22" };
+const TYPESCRIPT_FOR_REACT = { ...TYPESCRIPT, "@types/react": "19" };
+
 /** The oldest supported and the newest major version of every framework. */
 export const APPS = {
-  express4: { ...express, dependencies: { express: "4" } },
-  express5: { ...express, dependencies: { express: "5" } },
-  "hono4-worker": { ...hono, dependencies: { hono: "4", esbuild: "0", miniflare: "4" } },
-  "hono5-worker": { ...hono, dependencies: { hono: "5", esbuild: "0", miniflare: "4" } },
-  next15: {
-    ...next("middleware.js"),
-    dependencies: { next: "15", react: "19", "react-dom": "19" },
+  express4: {
+    ...express,
+    dependencies: { express: "4", "@types/express": "4", ...TYPESCRIPT },
   },
-  next16: { ...next("proxy.js"), dependencies: { next: "16", react: "19", "react-dom": "19" } },
+  express5: {
+    ...express,
+    dependencies: { express: "5", "@types/express": "5", ...TYPESCRIPT },
+  },
+  "hono4-worker": {
+    ...hono,
+    dependencies: { hono: "4", esbuild: "0", miniflare: "4", ...TYPESCRIPT },
+  },
+  "hono5-worker": {
+    ...hono,
+    dependencies: { hono: "5", esbuild: "0", miniflare: "4", ...TYPESCRIPT },
+  },
+  next15: {
+    ...next("middleware.ts"),
+    dependencies: { next: "15", react: "19", "react-dom": "19", ...TYPESCRIPT_FOR_REACT },
+  },
+  next16: {
+    ...next("proxy.ts"),
+    dependencies: { next: "16", react: "19", "react-dom": "19", ...TYPESCRIPT_FOR_REACT },
+  },
   nuxt3: { ...nuxt(""), dependencies: { nuxt: "3", vue: "3", "vue-router": "4" } },
   nuxt4: { ...nuxt("app/"), dependencies: { nuxt: "4", vue: "3", "vue-router": "latest" } },
-  astro4: { ...astro, dependencies: { astro: "4", "@astrojs/node": "8" } },
-  astro7: { ...astro, dependencies: { astro: "7", "@astrojs/node": "latest" } },
+  astro4: { ...astro, dependencies: { astro: "4", "@astrojs/node": "8", ...TYPESCRIPT } },
+  astro7: { ...astro, dependencies: { astro: "7", "@astrojs/node": "latest", ...TYPESCRIPT } },
 };

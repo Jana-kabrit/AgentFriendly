@@ -3,10 +3,7 @@
   "secret": "shared by both SDKs, only for tests",
   "userId": "jane",
   "tenantId": "acme",
-  "grantedScopes": [
-    "orders:read",
-    "reveal:email"
-  ],
+  "grantedScopes": ["orders:read", "reveal:email"],
   "tokens": {
     "typescript": "eyJhbGciOiJIUzI1NiJ9.eyJ1aWQiOiJqYW5lIiwidGlkIjoiYWNtZSIsInNpZCI6IjI5MTlmNjJhLTBjYzEtNGY5NC1iOGU1LWZjMGMyOWQ1NjI1YyIsInNjb3BlcyI6WyJvcmRlcnM6cmVhZCIsInJldmVhbDplbWFpbCJdLCJpYXQiOjE3OTg1NTIxMjksImV4cCI6NDc5ODU1MjEyOSwianRpIjoiMjkxOWY2MmEtMGNjMS00Zjk0LWI4ZTUtZmMwYzI5ZDU2MjVjIn0.pYZwe8O-u0A091ksPBWEt_fUQYFWKOIUGk0IcaHXAPI",
     "python": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOiJqYW5lIiwidGlkIjoiYWNtZSIsInNpZCI6IjBjMjM0N2JkLTVkM2EtNDYwNC1hY2VmLWE1NjJhZGZlYjY4NyIsInNjb3BlcyI6WyJvcmRlcnM6cmVhZCIsInJldmVhbDplbWFpbCJdLCJpYXQiOjE3OTg1NTIxNTEsImV4cCI6NDc5ODU1MjE1MSwianRpIjoiMGMyMzQ3YmQtNWQzYS00NjA0LWFjZWYtYTU2MmFkZmViNjg3In0.Lmm4nefOp68aWl4c5yd8Um_jCEw1ud-mN9ryV0Gc-yo"

@@ -130,7 +130,7 @@ export function makePrivate(headers: Headers): void {
 export function withHeaders(
   response: Response,
   headers: Headers,
-  body: BodyInit | null = response.body,
+  body: Response["body"] | string = response.body,
 ): Response {
   return new Response(BODILESS_STATUSES.has(response.status) ? null : body, {
     status: response.status,

@@ -1,99 +1,92 @@
 /**
- * Express.js example server demonstrating @agent-friendly/express.
+ * Express example. Start it with `pnpm --filter agentfriendly-express-example dev`, then:
  *
- * Run with: npx tsx watch src/server.ts
- *
- * Try these requests:
- *   curl http://localhost:3000/
- *   curl -H "User-Agent: GPTBot/1.0" http://localhost:3000/
- *   curl -H "Accept: text/markdown" http://localhost:3000/docs
- *   curl http://localhost:3000/.well-known/agent.json
- *   curl http://localhost:3000/llms.txt
+ *   curl http://localhost:3001/docs -H "Accept: text/markdown"
+ *   curl http://localhost:3001/llms.txt
+ *   curl http://localhost:3001/admin -A "GPTBot/1.3"
+ *   curl http://localhost:3001/agent/tools/searchProducts -A "Claude-User/1.0" \
+ *     -H "Content-Type: application/json" -d '{"query": "keyboard"}'
+ *   curl http://localhost:3001/agent-debug
  */
 import express from "express";
 
-import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
-import { getAgentContext } from "@agent-friendly/core";
+import {
+  AgentFriendlyMiddleware,
+  createAgentFriendlyMiddleware,
+  getAgentContext,
+} from "@agent-friendly/express";
 
-const app = express();
+const PRODUCTS = [
+  { name: "Laptop Pro 14", price: 1299 },
+  { name: "Mechanical Keyboard", price: 149 },
+  { name: "Noise-Canceling Headphones", price: 299 },
+];
 
-// Apply the AgentFriendly middleware to all routes
-app.use(
-  createAgentFriendlyMiddleware({
-    detection: {
-      proactiveMarkdown: "known",
+const agentFriendly = new AgentFriendlyMiddleware({
+  discovery: {
+    llmsTxt: {
+      title: "Example Shop",
+      description: "A small shop that shows what AgentFriendly does.",
+      manualEntries: [{ url: "/docs", title: "Documentation", description: "How the shop works" }],
     },
-    content: {
-      markdown: true,
-      signals: { "ai-train": false, "ai-input": true, search: true },
+  },
+  access: {
+    deny: ["/admin/**"],
+    rateLimit: { maxRequests: 60, windowSeconds: 60 },
+  },
+  privacy: { enabled: true },
+  debug: process.env["NODE_ENV"] !== "production",
+});
+
+agentFriendly.registerTool<{ query: string }>(
+  {
+    tool: "searchProducts",
+    description: "Search the shop's products by name. Returns their names and prices in USD.",
+    schema: {
+      type: "object",
+      properties: { query: { type: "string", description: "Part of the product name" } },
+      required: ["query"],
     },
-    analytics: {
-      enabled: true,
-      storage: "sqlite",
-    },
-    access: {
-      agentTypes: {
-        "training-crawler": "allow-public",
-      },
-    },
-    debug: process.env.NODE_ENV !== "production",
-  }),
+  },
+  ({ query }) => PRODUCTS.filter(({ name }) => name.toLowerCase().includes(query.toLowerCase())),
 );
 
-app.get("/", (_req, res) => {
-  const ctx = getAgentContext();
-  const isAgent = ctx?.isAgent ?? false;
+const app = express();
+app.use(createAgentFriendlyMiddleware(agentFriendly));
 
-  // The middleware will automatically convert this HTML to markdown
-  // if the request is from a known agent
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.send(`
+app.get("/", (_request, response) => {
+  const visitor = getAgentContext()?.isAgent ? "an AI agent" : "a person";
+  response.send(`
     <html>
-      <head><title>AgentFriendly Express Example</title></head>
+      <head><title>Example Shop</title></head>
       <body>
-        <h1>Welcome to the AgentFriendly Express Example</h1>
-        <p>This response is ${isAgent ? "from an AI agent" : "from a human browser"}.</p>
-        <p>The SDK automatically converts this HTML to clean markdown for AI agents.</p>
-        <nav>
-          <a href="/docs">Documentation</a>
-          <a href="/api/status">API Status</a>
-        </nav>
-        <footer>Powered by @agentfriendly</footer>
+        <nav><a href="/docs">Documentation</a></nav>
+        <main>
+          <h1>Example Shop</h1>
+          <p>You are ${visitor}. Agents get this page as markdown.</p>
+          <p>Questions? Write to support@example.com, which agents see as a placeholder.</p>
+        </main>
       </body>
-    </html>
-  `);
+    </html>`);
 });
 
-app.get("/docs", (_req, res) => {
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.send(`
+app.get("/docs", (_request, response) => {
+  response.send(`
     <html>
+      <head><title>Documentation</title></head>
       <body>
-        <h1>Documentation</h1>
-        <p>This is the documentation page. For agents, this is served as clean markdown.</p>
-        <h2>Getting Started</h2>
-        <ol>
-          <li>Install the SDK: <code>npm install @agent-friendly/express</code></li>
-          <li>Apply the middleware to your Express app</li>
-          <li>That's it! Your site is now agent-friendly.</li>
-        </ol>
+        <main>
+          <h1>Documentation</h1>
+          <p>See the <a href="/">home page</a>.</p>
+          <pre><code class="language-bash">npm install @agent-friendly/express</code></pre>
+        </main>
       </body>
-    </html>
-  `);
+    </html>`);
 });
 
-app.get("/api/status", (_req, res) => {
-  const ctx = getAgentContext();
-  res.json({
-    status: "ok",
-    agentDetected: ctx?.isAgent ?? false,
-    tier: ctx?.tier ?? "human",
-    timestamp: new Date().toISOString(),
-  });
+app.get("/admin", (_request, response) => {
+  response.send("Only people get here.");
 });
 
-const PORT = Number(process.env.PORT ?? "3001");
-app.listen(PORT, () => {
-  console.log(`AgentFriendly Express example running at http://localhost:${PORT}`);
-  console.log(`Try: curl -H "User-Agent: GPTBot/1.0" http://localhost:${PORT}/`);
-});
+const port = Number(process.env["PORT"] ?? "3001");
+app.listen(port, () => console.log(`The example shop runs at http://localhost:${port}`));

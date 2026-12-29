@@ -83,6 +83,17 @@ function createMarkdownConverter(): TurndownService {
     replacement: (_content, node) =>
       `\n\n\`\`\`\n${(node.textContent ?? "").trimEnd()}\n\`\`\`\n\n`,
   });
+  // Turndown pads list markers to four characters, and counts the items before each item,
+  // which takes long for a long list.
+  service.addRule("list-item", {
+    filter: "li",
+    replacement: (content, node) => {
+      const isOrdered = node.parentNode?.nodeName === "OL";
+      const marker = isOrdered ? `${(node as HTMLElement).getAttribute("value") ?? 1}. ` : "- ";
+      const indentation = " ".repeat(marker.length);
+      return `${marker}${content.trim().replace(/\n(?!\n)/g, `\n${indentation}`)}\n`;
+    },
+  });
   return service;
 }
 
@@ -116,6 +127,7 @@ export function htmlToMarkdown(
 
   removeNoise(document, additionalStripSelectors);
   makeLinksAbsolute(document, pageUrl);
+  numberListItems(document);
 
   const content =
     document.querySelector<HTMLElement>("main") ?? onlyArticle(document) ?? document.body;
@@ -170,6 +182,16 @@ function makeLinksAbsolute(document: Document, pageUrl: string): void {
       if (URL.canParse(value, resolvedBase)) {
         element.setAttribute(attribute, new URL(value, resolvedBase).href);
       }
+    }
+  }
+}
+
+/** Write the number of each item of an ordered list into its "value" attribute. */
+function numberListItems(document: Document): void {
+  for (const list of selectAll(document, "ol")) {
+    let number = Number.parseInt(list.getAttribute("start") ?? "1", 10) || 1;
+    for (let item = list.firstElementChild; item; item = item.nextElementSibling) {
+      if (item.nodeName === "LI") item.setAttribute("value", String(number++));
     }
   }
 }

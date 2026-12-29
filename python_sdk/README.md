@@ -2,17 +2,17 @@
 
 Middleware that makes a Python web application work well for AI agents, and keeps you in control of what they may do. For FastAPI, Starlette, Django and Flask, on Python 3.11 or later.
 
-| Layer            | What it does                                                                                    |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| 0. Detection     | Classifies each request as a person, a suspected, a known or a verified agent                   |
-| 1. Discovery     | Serves `llms.txt`, `agent.json`, `webagents.md` and `agent-tools.json`                          |
-| 2. Content       | Converts your HTML pages to markdown for agents                                                 |
-| 3. Analytics     | Reports what agents do, to a webhook or your own backend                                        |
-| 4. Access        | Route rules, policies per agent or operator, and rate limits                                    |
-| 5. Privacy       | Masks personal data in responses to agents                                                      |
-| 6. Tools         | Turns functions into endpoints that agents can call, with input validation                      |
-| 7. Monetization  | Charges per request with [x402](https://x402.org) version 2, through a facilitator you choose   |
-| 8. Multi-tenancy | Lets a user authorize an agent to act for them, with a token that expires and can be revoked    |
+| Layer            | What it does                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| 0. Detection     | Classifies each request as a person, a suspected, a known or a verified agent                 |
+| 1. Discovery     | Serves `llms.txt`, `agent.json`, `webagents.md` and `agent-tools.json`                        |
+| 2. Content       | Converts your HTML pages to markdown for agents                                               |
+| 3. Analytics     | Reports what agents do, to a webhook or your own backend                                      |
+| 4. Access        | Route rules, policies per agent or operator, and rate limits                                  |
+| 5. Privacy       | Masks personal data in responses to agents                                                    |
+| 6. Tools         | Turns functions into endpoints that agents can call, with input validation                    |
+| 7. Monetization  | Charges per request with [x402](https://x402.org) version 2, through a facilitator you choose |
+| 8. Multi-tenancy | Lets a user authorize an agent to act for them, with a token that expires and can be revoked  |
 
 People get exactly the pages they got before.
 

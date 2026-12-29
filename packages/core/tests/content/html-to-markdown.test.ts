@@ -26,7 +26,7 @@ describe("content", () => {
 
   it("converts nested and ordered lists", () => {
     const markdown = convertBody("<ul><li>one<ol><li>first</li><li>second</li></ol></li></ul>");
-    expect(markdown).toMatch(/^- +one\n +1\. +first\n +2\. +second\n$/);
+    expect(markdown).toBe("- one\n  1. first\n  2. second\n");
   });
 
   it("keeps the language, indentation and fences of code blocks", () => {

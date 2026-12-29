@@ -321,19 +321,6 @@ importers:
         specifier: ^2.0.0
         version: 2.1.9(@types/node@22.19.15)(jsdom@28.1.0(@noble/hashes@1.8.0))(terser@5.46.0)
 
-  packages/test-fixtures:
-    dependencies:
-      '@agent-friendly/core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      '@types/node':
-        specifier: ^22.0.0
-        version: 22.19.15
-      typescript:
-        specifier: ^5.5.0
-        version: 5.9.3
-
   packages/ua-database:
     devDependencies:
       '@types/node':

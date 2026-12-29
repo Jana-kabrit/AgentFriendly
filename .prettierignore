@@ -4,3 +4,5 @@ docs-site/.astro/
 **/node_modules/
 **/.turbo/
 **/coverage/
+# pnpm rewrites this file in its own format
+pnpm-lock.yaml
