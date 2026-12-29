@@ -1,169 +1,83 @@
-import { createRequire } from "node:module";
-import { resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { AGENT_DATABASE } from "./data.js";
 
-import type { AgentDatabase, AgentEntry, UaMatch } from "./types.js";
-
-const require = createRequire(import.meta.url);
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import type { AgentCategory, AgentEntry, MatchType, UaMatch } from "./types.js";
 
 /**
- * Internal index structures built from the database for fast lookups.
- * Built once at module load time; all lookups are O(1) or O(n) on regexes only.
+ * Entries grouped by match type, longest pattern first, so that a specific
+ * pattern ("Applebot-Extended") always wins over a shorter one ("Applebot").
  */
-interface DatabaseIndex {
-  readonly exactMap: ReadonlyMap<string, AgentEntry>;
-  readonly prefixEntries: ReadonlyArray<{ prefix: string; entry: AgentEntry }>;
-  readonly regexEntries: ReadonlyArray<{ regex: RegExp; entry: AgentEntry }>;
+function entriesOfType(matchType: MatchType): readonly AgentEntry[] {
+  return AGENT_DATABASE.agents
+    .filter((agent) => agent.matchType === matchType)
+    .sort((first, second) => second.pattern.length - first.pattern.length);
 }
 
-let _database: AgentDatabase | null = null;
-let _index: DatabaseIndex | null = null;
+const EXACT_ENTRIES = new Map(entriesOfType("exact").map((entry) => [entry.pattern, entry]));
+const TOKEN_ENTRIES = entriesOfType("token").map((entry) => ({
+  entry,
+  token: entry.pattern.toLowerCase(),
+}));
+const PREFIX_ENTRIES = entriesOfType("prefix");
+const REGEX_ENTRIES = entriesOfType("regex").map((entry) => ({
+  entry,
+  regex: new RegExp(entry.pattern),
+}));
+
+/** Characters that would make a hit part of a longer word, such as the "-" in "Fake-Googlebot". */
+const JOINS_BEFORE = /[a-z0-9_-]/;
+const JOINS_AFTER = /[a-z0-9]/;
 
 /**
- * Load and validate the agents.json database. Called once; result is cached.
- * The database is loaded from the package's data/ directory.
+ * Whether a product token appears in a User-Agent string as a word of its own.
+ * Both arguments must already be lowercase.
  */
-function loadDatabase(): AgentDatabase {
-  if (_database) return _database;
-
-  // Load from the data directory, relative to this file's location
-  const dataPath = resolve(__dirname, "../data/agents.json");
-  const raw: unknown = require(dataPath);
-
-  // Basic structural validation at runtime
-  if (
-    typeof raw !== "object" ||
-    raw === null ||
-    !("agents" in raw) ||
-    !Array.isArray((raw as Record<string, unknown>)["agents"])
-  ) {
-    throw new Error(
-      `[@agent-friendly/ua-database] Invalid agents.json: missing required "agents" array`,
-    );
+function containsToken(userAgent: string, token: string): boolean {
+  let position = userAgent.indexOf(token);
+  while (position !== -1) {
+    const characterBefore = userAgent.charAt(position - 1);
+    const characterAfter = userAgent.charAt(position + token.length);
+    if (!JOINS_BEFORE.test(characterBefore) && !JOINS_AFTER.test(characterAfter)) return true;
+    position = userAgent.indexOf(token, position + 1);
   }
-
-  _database = raw as AgentDatabase;
-  return _database;
+  return false;
 }
-
-/**
- * Build lookup indexes from the database for fast matching.
- * Separates entries by match type so lookups avoid unnecessary comparisons.
- */
-function buildIndex(db: AgentDatabase): DatabaseIndex {
-  if (_index) return _index;
-
-  const exactMap = new Map<string, AgentEntry>();
-  const prefixEntries: Array<{ prefix: string; entry: AgentEntry }> = [];
-  const regexEntries: Array<{ regex: RegExp; entry: AgentEntry }> = [];
-
-  for (const entry of db.agents) {
-    switch (entry.matchType) {
-      case "exact":
-        exactMap.set(entry.pattern, entry);
-        break;
-      case "prefix":
-        prefixEntries.push({ prefix: entry.pattern, entry });
-        break;
-      case "regex":
-        try {
-          regexEntries.push({ regex: new RegExp(entry.pattern), entry });
-        } catch {
-          console.warn(
-            `[@agent-friendly/ua-database] Invalid regex pattern "${entry.pattern}" for agent "${entry.agentName}" — skipping`,
-          );
-        }
-        break;
-    }
-  }
-
-  // Sort prefix entries by length descending so longer (more specific) prefixes match first
-  prefixEntries.sort((a, b) => b.prefix.length - a.prefix.length);
-
-  _index = {
-    exactMap,
-    prefixEntries,
-    regexEntries,
-  };
-
-  return _index;
-}
-
-/**
- * Low-confidence patterns are ones that are very common in general HTTP clients
- * and are not distinctive to AI agents. A match on these is informative but
- * should not alone be considered a definitive agent identification.
- */
-const LOW_CONFIDENCE_PREFIXES = new Set(["python-requests/", "python-httpx/", "Scrapy/"]);
 
 /**
  * Match a User-Agent string against the database.
  *
- * Matching order:
- * 1. Exact match (O(1) hash lookup)
- * 2. Prefix match (O(n) on prefix entries, sorted by specificity)
- * 3. Regex match (O(n) on regex entries, only if no prior match)
- *
- * Returns the first match found, or null if no match.
+ * Matching order: exact, token, prefix, regex. Within a type the longest pattern wins.
+ * Returns null if nothing matches.
  */
 export function matchUserAgent(userAgent: string): UaMatch | null {
-  if (!userAgent || userAgent.trim().length === 0) return null;
+  if (userAgent.trim().length === 0) return null;
 
-  const db = loadDatabase();
-  const index = buildIndex(db);
+  const exactEntry = EXACT_ENTRIES.get(userAgent);
+  if (exactEntry) return { entry: exactEntry, confidence: "high" };
 
-  // 1. Exact match (fastest)
-  const exactEntry = index.exactMap.get(userAgent);
-  if (exactEntry) {
-    return { entry: exactEntry, confidence: "high" };
-  }
+  const lowercaseUserAgent = userAgent.toLowerCase();
+  const tokenHit = TOKEN_ENTRIES.find(({ token }) => containsToken(lowercaseUserAgent, token));
+  if (tokenHit) return { entry: tokenHit.entry, confidence: "high" };
 
-  // 2. Prefix match (sorted by descending length = most specific first)
-  for (const { prefix, entry } of index.prefixEntries) {
-    if (userAgent.startsWith(prefix)) {
-      const confidence = LOW_CONFIDENCE_PREFIXES.has(prefix) ? "medium" : "high";
-      return { entry, confidence };
-    }
-  }
+  const prefixEntry = PREFIX_ENTRIES.find((entry) => userAgent.startsWith(entry.pattern));
+  if (prefixEntry) return { entry: prefixEntry, confidence: "high" };
 
-  // 3. Regex match (least preferred — use only for complex patterns)
-  for (const { regex, entry } of index.regexEntries) {
-    if (regex.test(userAgent)) {
-      return { entry, confidence: "medium" };
-    }
-  }
+  const regexHit = REGEX_ENTRIES.find(({ regex }) => regex.test(userAgent));
+  if (regexHit) return { entry: regexHit.entry, confidence: "medium" };
 
   return null;
 }
 
-/**
- * Return all entries in the database.
- * Useful for generating robots.txt directives or listing known agents.
- */
+/** All entries in the database. */
 export function getAllAgents(): readonly AgentEntry[] {
-  return loadDatabase().agents;
+  return AGENT_DATABASE.agents;
 }
 
-/**
- * Return the database version string.
- */
+/** The database version string. */
 export function getDatabaseVersion(): string {
-  return loadDatabase().version;
+  return AGENT_DATABASE.version;
 }
 
-/**
- * Return all agents of a specific category.
- */
-export function getAgentsByCategory(category: AgentEntry["category"]): readonly AgentEntry[] {
-  return loadDatabase().agents.filter((a) => a.category === category);
-}
-
-/**
- * Clear the module-level cache. Only needed in tests.
- * @internal
- */
-export function _clearCache(): void {
-  _database = null;
-  _index = null;
+/** All agents of a specific category. */
+export function getAgentsByCategory(category: AgentCategory): readonly AgentEntry[] {
+  return AGENT_DATABASE.agents.filter((agent) => agent.category === category);
 }

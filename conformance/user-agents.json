@@ -1,0 +1,289 @@
+{
+  "description": "User-Agent strings and the database entry each one must resolve to (null = no entry). Agent and crawler strings are real-world instances from https://github.com/monperrus/crawler-user-agents (MIT).",
+  "agents": [
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.0; +https://openai.com/gptbot)",
+      "agentName": "GPTBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
+      "agentName": "OAI-SearchBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
+      "agentName": "ChatGPT-User"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+      "agentName": "ClaudeBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)",
+      "agentName": "Claude-User"
+    },
+    {
+      "userAgent": "Claude-User (claude-code/2.1.86; +https://support.anthropic.com/)",
+      "agentName": "Claude Code"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)",
+      "agentName": "Claude-SearchBot"
+    },
+    {
+      "userAgent": "Claude-Web/1.0 (web crawler; +https://www.anthropic.com/; bots@anthropic.com)",
+      "agentName": "Claude-Web"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+      "agentName": "PerplexityBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+      "agentName": "Perplexity-User"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; Google-Agent)",
+      "agentName": "Google-Agent"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleAgent-Mariner) Chrome/142.0.7444.162 Safari/537.36",
+      "agentName": "GoogleAgent-Mariner"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Gemini-Deep-Research; +https://gemini.google/overview/deep-research/) Chrome/135.0.0.0 Safari/537.36",
+      "agentName": "Gemini-Deep-Research"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/W.X.Y.Z Mobile Safari/537.36 (compatible; Google-CloudVertexBot; +https://cloud.google.com/enterprise-search)",
+      "agentName": "Google Cloud Vertex AI Bot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Google-Gemini-CLI/1.0; +https://github.com/google-gemini/gemini-cli)",
+      "agentName": "Google-Gemini-CLI"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36 (compatible; Google-GeminiNotebook; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-gemininotebook)",
+      "agentName": "Google-GeminiNotebook"
+    },
+    {
+      "userAgent": "CCBot/2.0 (http://commoncrawl.org/faq/)",
+      "agentName": "CCBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 11_0 like Mac OS X) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/40.0.3754.1902 Mobile Safari/537.36; Bytespider",
+      "agentName": "Bytespider"
+    },
+    {
+      "userAgent": "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+      "agentName": "Meta External Agent"
+    },
+    {
+      "userAgent": "meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+      "agentName": "Meta External Fetcher"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/600.2.5 (KHTML, like Gecko) Version/8.0.2 Safari/600.2.5 (Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)",
+      "agentName": "Amazonbot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/119.0.6045.214 Safari/537.36",
+      "agentName": "Amzn-SearchBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Amzn-User; +https://developer.amazon.com/)",
+      "agentName": "Amzn-User"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Amazon-Bedrock-AgentCore-Browser; +https://aws.amazon.com/bedrock/)",
+      "agentName": "Amazon-Bedrock-AgentCore-Browser"
+    },
+    {
+      "userAgent": "cohere-ai",
+      "agentName": "Cohere AI Bot"
+    },
+    {
+      "userAgent": "cohere-training-data-crawler (+crawler@cohere.ai)",
+      "agentName": "cohere-training-data-crawler"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; DeepSeekBot/1.0; +https://www.deepseek.com/bot)",
+      "agentName": "DeepSeekBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36; Manus-User/1.0",
+      "agentName": "Manus-User"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)",
+      "agentName": "MistralAI-User"
+    },
+    {
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-Index/1.0; +https://docs.mistral.ai/robots)",
+      "agentName": "MistralAI-Index"
+    },
+    {
+      "userAgent": "YouBot (+http://www.you.com)",
+      "agentName": "YouBot"
+    },
+    {
+      "userAgent": "DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)",
+      "agentName": "DuckAssistBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9.1.2) Gecko/20090729 Firefox/3.5.2 (.NET CLR 3.5.30729; Diffbot/0.1; +http://www.diffbot.com)",
+      "agentName": "Diffbot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; TavilyBot; +https://tavily.com/)",
+      "agentName": "TavilyBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; FirecrawlAgent; +https://firecrawl.dev/)",
+      "agentName": "FirecrawlAgent"
+    },
+    {
+      "userAgent": "kagi-fetcher/1.0",
+      "agentName": "kagi-fetcher"
+    },
+    {
+      "userAgent": "opencode-smartfetch/1.0",
+      "agentName": "opencode"
+    },
+    {
+      "userAgent": "Linkup-User/1.0 (+https://www.linkup.so/bot; bot@linkup.so)",
+      "agentName": "Linkup-User"
+    }
+  ],
+  "traditionalCrawlers": [
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "agentName": "Googlebot"
+    },
+    {
+      "userAgent": "Googlebot-Image/1.0",
+      "agentName": "Googlebot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; bingbot/2.0;  http://www.bing.com/bingbot.htm)",
+      "agentName": "Bingbot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Applebot/0.3; +http://www.apple.com/go/applebot)",
+      "agentName": "Applebot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; DuckDuckBot-Https/1.1; https://duckduckgo.com/duckduckbot)",
+      "agentName": "DuckDuckBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible;PetalBot;+https://webmaster.petalsearch.com/site/petalbot)",
+      "agentName": "PetalBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)",
+      "agentName": "YandexBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)",
+      "agentName": "Baiduspider"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)",
+      "agentName": "Slurp"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; SeznamBot/3.2-test1-1; +http://napoveda.seznam.cz/en/seznambot-intro/)",
+      "agentName": "SeznamBot"
+    },
+    {
+      "userAgent": "facebookexternalhit/1.1",
+      "agentName": "facebookexternalhit"
+    },
+    {
+      "userAgent": "Twitterbot/1.0",
+      "agentName": "Twitterbot"
+    },
+    {
+      "userAgent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+      "agentName": "Slackbot"
+    },
+    {
+      "userAgent": "LinkedInBot/1.0 (compatible; Mozilla/5.0; Jakarta Commons-HttpClient/3.1 +http://www.linkedin.com)",
+      "agentName": "LinkedInBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      "agentName": "Discordbot"
+    },
+    {
+      "userAgent": "TelegramBot (like TwitterBot)",
+      "agentName": "TelegramBot"
+    },
+    {
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64; Storebot-Google/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36",
+      "agentName": "Storebot-Google"
+    }
+  ],
+  "noMatch": [
+    {
+      "label": "Chrome on Windows",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    },
+    {
+      "label": "Chrome on Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+    },
+    {
+      "label": "Chrome on Android",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"
+    },
+    {
+      "label": "Edge on Windows",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0"
+    },
+    {
+      "label": "Firefox on Windows",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0"
+    },
+    {
+      "label": "Firefox on Linux",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0"
+    },
+    {
+      "label": "Safari on macOS",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15"
+    },
+    {
+      "label": "Safari on iPhone",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1"
+    },
+    {
+      "label": "generic HTTP library: axios",
+      "userAgent": "axios/1.8.4"
+    },
+    {
+      "label": "generic HTTP library: python-requests",
+      "userAgent": "python-requests/2.31.0"
+    },
+    {
+      "label": "curl",
+      "userAgent": "curl/8.4.0"
+    },
+    {
+      "label": "token inside a longer word",
+      "userAgent": "NotGPTBotty/1.0"
+    },
+    {
+      "label": "token joined to a prefix",
+      "userAgent": "Fake-Googlebot/1.0"
+    },
+    {
+      "label": "empty",
+      "userAgent": ""
+    },
+    {
+      "label": "whitespace",
+      "userAgent": "   "
+    }
+  ]
+}

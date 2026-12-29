@@ -1,0 +1,85 @@
+{
+  "description": "Accept headers and whether they express a preference for markdown. A wildcard is never a request for markdown.",
+  "cases": [
+    {
+      "label": "Claude Code",
+      "accept": "text/markdown, text/html, */*",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "Cursor",
+      "accept": "text/markdown,text/html;q=0.9,application/xhtml+xml;q=0.8,application/xml;q=0.7,*/*;q=0.5",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "markdown only",
+      "accept": "text/markdown",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "markdown with parameters",
+      "accept": "text/markdown;charset=utf-8;q=0.9, text/html;q=0.8",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "uppercase media type and quality",
+      "accept": "Text/Markdown;Q=0.9, text/html;q=0.8",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "legacy media type",
+      "accept": "text/x-markdown;q=0.9, text/html;q=0.8",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "equal quality listed second",
+      "accept": "text/html, text/markdown",
+      "prefersMarkdown": true
+    },
+    {
+      "label": "HTML preferred",
+      "accept": "text/html, text/markdown;q=0.5",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "markdown refused",
+      "accept": "text/markdown;q=0, text/html;q=0",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "markdown explicit, HTML only through a wildcard of higher quality",
+      "accept": "text/markdown;q=0.5, */*",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "browser navigation",
+      "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "browser fetch(), curl and most HTTP libraries",
+      "accept": "*/*",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "text wildcard",
+      "accept": "text/*",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "invalid quality is ignored",
+      "accept": "text/markdown;q=abc, text/html",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "empty",
+      "accept": "",
+      "prefersMarkdown": false
+    },
+    {
+      "label": "absent",
+      "accept": null,
+      "prefersMarkdown": false
+    }
+  ]
+}

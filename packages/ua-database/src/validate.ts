@@ -26,12 +26,13 @@ const REQUIRED_FIELDS = [
   "sources",
 ] as const;
 
-const VALID_MATCH_TYPES = new Set(["exact", "prefix", "regex"]);
+const VALID_MATCH_TYPES = new Set(["token", "exact", "prefix", "regex"]);
 const VALID_CATEGORIES = new Set([
   "training-crawler",
   "search-bot",
   "interactive-agent",
   "browser-agent",
+  "traditional-crawler",
 ]);
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const URL_REGEX = /^https?:\/\/.+/;
@@ -84,7 +85,7 @@ export function validateDatabase(): void {
       errors.push({
         agentName: name,
         field: "matchType",
-        message: `Invalid matchType '${String(entry["matchType"])}'. Must be: exact, prefix, regex`,
+        message: `Invalid matchType '${String(entry["matchType"])}'. Must be: token, exact, prefix, regex`,
       });
     }
 
@@ -98,7 +99,7 @@ export function validateDatabase(): void {
     }
 
     // Validate firstSeen date format
-    if (entry["firstSeen"] !== undefined && !DATE_REGEX.test(String(entry["firstSeen"]))) {
+    if (entry["firstSeen"] !== null && !DATE_REGEX.test(String(entry["firstSeen"]))) {
       errors.push({
         agentName: name,
         field: "firstSeen",

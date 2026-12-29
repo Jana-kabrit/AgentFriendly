@@ -23,6 +23,7 @@
     "test:unit": "vitest run",
     "test": "vitest run",
     "validate": "tsx src/validate.ts",
+    "sync": "node scripts/sync-data.mjs && prettier --write src/data.ts",
     "clean": "rm -rf dist"
   },
   "devDependencies": {
