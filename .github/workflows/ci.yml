@@ -90,12 +90,59 @@ jobs:
         run: |
           pip install hatch
           hatch env create
-      - name: Lint (ruff)
+      - name: Lint and format check (ruff)
         working-directory: python_sdk
-        run: hatch run ruff check .
+        run: |
+          hatch run ruff check .
+          hatch run ruff format --check .
       - name: Type check (mypy)
         working-directory: python_sdk
         run: hatch run mypy agentfriendly
       - name: Run tests
         working-directory: python_sdk
         run: hatch run pytest --cov=agentfriendly --cov-report=xml
+
+  # Installs the packages the way a user would, into real applications.
+  e2e:
+    name: End-to-End (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Express and Hono
+            apps: express4 express5 hono4-worker hono5-worker
+          - name: Next.js
+            apps: next15 next16
+          - name: Nuxt
+            apps: nuxt3 nuxt4
+          - name: Astro
+            apps: astro4 astro7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm --filter "./packages/*" build
+      - name: Run applications
+        run: node e2e/run.mjs ${{ matrix.apps }}
+
+  e2e-python:
+    name: End-to-End (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run applications
+        run: |
+          pip install build
+          python e2e/run_python.py

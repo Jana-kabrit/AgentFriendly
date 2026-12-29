@@ -55,6 +55,7 @@ describe("a configuration that cannot work is refused at startup", () => {
       },
     ],
     ["maxRequests", { access: { rateLimit: { maxRequests: 0 } } }],
+    ["windowSeconds", { access: { rateLimit: { maxRequests: 1, windowSeconds: 0 } } }],
     [
       "trustedSignatureAgents",
       { detection: { trustedSignatureAgents: ["http://insecure.example"] } },

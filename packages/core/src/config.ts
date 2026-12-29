@@ -110,7 +110,9 @@ function assertUsable({ access, detection, monetization, multiTenancy }: Resolve
   }
 
   if (access.rateLimit) {
-    require(access.rateLimit.maxRequests > 0, "access.rateLimit.maxRequests has to be positive");
+    const { maxRequests, windowSeconds = 60 } = access.rateLimit;
+    require(maxRequests > 0, "access.rateLimit.maxRequests has to be positive");
+    require(windowSeconds > 0, "access.rateLimit.windowSeconds has to be positive");
   }
 
   if (multiTenancy.enabled) {

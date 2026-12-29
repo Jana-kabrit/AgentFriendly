@@ -1,145 +1,106 @@
 """
-SIGNAL 2: User-Agent Database Lookup
+Signal 2 — User-Agent database lookup.
 
-Loads agents.json from the @agentfriendly/ua-database package (shared data file)
-and matches incoming User-Agent strings against it.
-
-The data file is read once at module import time and cached in memory.
-This mirrors packages/core/src/detection/signal-ua-database.ts.
+Matches the User-Agent string against the agent database that both SDKs share, and against
+the custom agents from the configuration. A User-Agent is only a claim: anyone can send any
+value. Use signature verification where the identity has to be proven.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
-from pathlib import Path
+from collections.abc import Iterable, Sequence
+from importlib import resources
 
-from ..types import AgentEntry, UaMatch
-
-# ---------------------------------------------------------------------------
-# Load agents.json from the shared data directory
-# ---------------------------------------------------------------------------
-
-# The agents.json lives at packages/ua-database/data/agents.json.
-# We locate it relative to this file's position in the repo.
-_REPO_ROOT = Path(__file__).parent.parent.parent.parent
-_AGENTS_JSON = _REPO_ROOT / "packages" / "ua-database" / "data" / "agents.json"
+from ..types import AgentCategory, AgentEntry, MatchType
 
 
-def _load_database() -> list[AgentEntry]:
-    """Load the agents.json database and return a list of AgentEntry objects."""
-    try:
-        with open(_AGENTS_JSON, encoding="utf-8") as f:
-            raw = json.load(f)
-    except FileNotFoundError:
-        # When installed as a PyPI package, agents.json is bundled in the wheel
-        import importlib.resources as pkg
-
-        data = pkg.files("agentfriendly").joinpath("data/agents.json").read_text(
-            encoding="utf-8"
+def _load_database() -> tuple[AgentEntry, ...]:
+    text = resources.files("agentfriendly.data").joinpath("agents.json").read_text("utf-8")
+    return tuple(
+        AgentEntry(
+            pattern=agent["pattern"],
+            match_type=agent["matchType"],
+            agent_name=agent["agentName"],
+            operator=agent["operator"],
+            operator_url=agent["operatorUrl"],
+            category=agent["category"],
+            description=agent["description"],
+            verification_support=agent["verificationSupport"],
+            first_seen=agent["firstSeen"],
+            sources=tuple(agent["sources"]),
         )
-        raw = json.loads(data)
-
-    agents: list[AgentEntry] = []
-    for entry in raw.get("agents", []):
-        agents.append(
-            AgentEntry(
-                pattern=entry["pattern"],
-                match_type=entry["matchType"],
-                agent_name=entry["agentName"],
-                operator=entry["operator"],
-                operator_url=entry.get("operatorUrl"),
-                category=entry["category"],
-                description=entry["description"],
-                verification_support=entry.get("verificationSupport", False),
-                first_seen=entry.get("firstSeen", ""),
-                sources=tuple(entry.get("sources", [])),
-            )
-        )
-    return agents
+        for agent in json.loads(text)["agents"]
+    )
 
 
-# Build indexes at module load time (O(1) lookups)
-UA_DATABASE: list[AgentEntry] = _load_database()
-
-_EXACT_INDEX: dict[str, AgentEntry] = {
-    e.pattern: e for e in UA_DATABASE if e.match_type == "exact"
-}
-_PREFIX_ENTRIES: list[AgentEntry] = [e for e in UA_DATABASE if e.match_type == "prefix"]
-_REGEX_ENTRIES: list[tuple[re.Pattern[str], AgentEntry]] = [
-    (re.compile(e.pattern, re.IGNORECASE), e)
-    for e in UA_DATABASE
-    if e.match_type == "regex"
-]
+AGENT_DATABASE = _load_database()
+"""All known agents. Generated from packages/ua-database; do not edit the copy."""
 
 
-@dataclass(frozen=True)
-class UaDatabaseResult:
-    matched: bool
-    match: UaMatch | None
-    signals: tuple[str, ...]
-
-
-def check_ua_database(
-    user_agent: str | None,
-    custom_agents: list[str] | None = None,
-) -> UaDatabaseResult:
+def _entries_of_type(match_type: MatchType) -> list[AgentEntry]:
     """
-    Check the User-Agent string against the agent database.
-
-    Returns a UaDatabaseResult indicating whether a match was found.
+    Entries of one match type, longest pattern first, so that a specific pattern
+    ("Applebot-Extended") always wins over a shorter one ("Applebot").
     """
-    if not user_agent:
-        return UaDatabaseResult(matched=False, match=None, signals=())
+    entries = [entry for entry in AGENT_DATABASE if entry.match_type == match_type]
+    return sorted(entries, key=lambda entry: len(entry.pattern), reverse=True)
 
-    # 1. Exact match
-    if user_agent in _EXACT_INDEX:
-        entry = _EXACT_INDEX[user_agent]
-        return UaDatabaseResult(
-            matched=True,
-            match=UaMatch(entry=entry, confidence="high"),
-            signals=("ua-database",),
-        )
 
-    # 2. Prefix match
+def _token_regex(token: str) -> re.Pattern[str]:
+    """Match a product token as a word of its own, so not inside "Fake-Googlebot"."""
+    return re.compile(rf"(?<![a-z0-9_-]){re.escape(token.lower())}(?![a-z0-9])")
+
+
+_EXACT_ENTRIES = {entry.pattern: entry for entry in _entries_of_type("exact")}
+_TOKEN_ENTRIES = [(_token_regex(entry.pattern), entry) for entry in _entries_of_type("token")]
+_PREFIX_ENTRIES = _entries_of_type("prefix")
+_REGEX_ENTRIES = [(re.compile(entry.pattern), entry) for entry in _entries_of_type("regex")]
+
+
+def match_user_agent(user_agent: str, custom_agents: Sequence[str] = ()) -> AgentEntry | None:
+    """
+    Find the database entry for a User-Agent string.
+
+    Order: custom agents, then exact, token, prefix and regex entries.
+    """
+    if not user_agent.strip():
+        return None
+    for prefix in custom_agents:
+        if user_agent.startswith(prefix):
+            return _custom_agent(prefix)
+    if user_agent in _EXACT_ENTRIES:
+        return _EXACT_ENTRIES[user_agent]
+
+    lowercase_user_agent = user_agent.lower()
+    for token, entry in _TOKEN_ENTRIES:
+        if token.search(lowercase_user_agent):
+            return entry
     for entry in _PREFIX_ENTRIES:
         if user_agent.startswith(entry.pattern):
-            return UaDatabaseResult(
-                matched=True,
-                match=UaMatch(entry=entry, confidence="high"),
-                signals=("ua-database",),
-            )
+            return entry
+    for regex, entry in _REGEX_ENTRIES:
+        if regex.search(user_agent):
+            return entry
+    return None
 
-    # 3. Regex match
-    for pattern, entry in _REGEX_ENTRIES:
-        if pattern.search(user_agent):
-            return UaDatabaseResult(
-                matched=True,
-                match=UaMatch(entry=entry, confidence="medium"),
-                signals=("ua-database",),
-            )
 
-    # 4. Custom agents from config
-    if custom_agents:
-        for custom_pattern in custom_agents:
-            if user_agent.startswith(custom_pattern) or user_agent == custom_pattern:
-                synthetic = AgentEntry(
-                    pattern=custom_pattern,
-                    match_type="prefix",
-                    agent_name=custom_pattern,
-                    operator="Custom",
-                    operator_url=None,
-                    category="interactive-agent",
-                    description="Custom agent from agentfriendly config",
-                    verification_support=False,
-                    first_seen="",
-                    sources=(),
-                )
-                return UaDatabaseResult(
-                    matched=True,
-                    match=UaMatch(entry=synthetic, confidence="high"),
-                    signals=("ua-database",),
-                )
+def agents_by_category(category: AgentCategory) -> Iterable[AgentEntry]:
+    """All agents of a category."""
+    return (entry for entry in AGENT_DATABASE if entry.category == category)
 
-    return UaDatabaseResult(matched=False, match=None, signals=())
+
+def _custom_agent(prefix: str) -> AgentEntry:
+    return AgentEntry(
+        pattern=prefix,
+        match_type="prefix",
+        agent_name=prefix,
+        operator="Custom",
+        operator_url=None,
+        category="interactive-agent",
+        description="Custom agent from detection.custom_agents",
+        verification_support=False,
+        first_seen=None,
+        sources=(),
+    )

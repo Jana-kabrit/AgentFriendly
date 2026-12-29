@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentfriendly"
-version = "0.1.0"
-description = "Make your Python web app agent-friendly — detection, markdown serving, tool registry, x402 payments, multi-tenancy"
+version = "0.2.0"
+description = "Make your Python web app agent-friendly: agent detection, markdown, access rules, tools, x402 payments and delegation"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
@@ -21,45 +21,38 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Internet :: WWW/HTTP :: WSGI :: Middleware",
     "Typing :: Typed",
 ]
-
-# Core dependencies — all lightweight, no heavy ML libraries
 dependencies = [
-    "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
-    "cryptography>=42.0.0",   # Ed25519 signature verification
-    "pyjwt>=2.8.0",           # JWT signing/verification (Clawdentity + multi-tenancy)
-    "fnmatch2>=0.0.7",        # Glob pattern matching for access control
+    "asgiref>=3.7.0",                # Async pipeline in sync frameworks
+    "beautifulsoup4>=4.12.0",        # HTML parsing
+    "cryptography>=48.0.0",          # Public keys of agents
+    "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)
+    "httpx>=0.27.0",                 # Key directories, x402 facilitator, analytics webhook
+    "jsonschema>=4.18.0",            # Tool input validation
+    "markdownify>=1.1.0",            # HTML to markdown
+    "pyjwt>=2.8.0",                  # Delegation tokens
 ]
 
 [project.optional-dependencies]
-# Content conversion (optional — pulls in heavier HTML parsing libraries)
-content = [
-    "beautifulsoup4>=4.12.0",
-    "markdownify>=0.12.0",
-    "lxml>=5.0.0",
-]
-
-# Analytics storage adapters (optional)
-analytics-sqlite = []  # uses stdlib sqlite3
-analytics-postgres = ["asyncpg>=0.29.0"]
-analytics-clickhouse = ["clickhouse-connect>=0.7.0"]
-
-# Framework adapters (install via extras)
-fastapi = ["fastapi>=0.111.0", "starlette>=0.37.0"]
+fastapi = ["fastapi>=0.111.0"]
 django = ["django>=4.2"]
 flask = ["flask>=3.0.0"]
+# The converter is part of the package now. Kept so that existing install commands work.
+content = []
 
-# Development dependencies
 dev = [
-    "pytest>=8.0.0",
-    "pytest-asyncio>=0.23.0",
-    "httpx>=0.27.0",
-    "pytest-cov>=5.0.0",
+    "agentfriendly[fastapi,django,flask]",
+    "build>=1.2.0",
+    "django-stubs>=5.0.0",
     "mypy>=1.10.0",
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
     "ruff>=0.4.0",
-    "agentfriendly[content,fastapi,django,flask]",
+    "types-jsonschema",
 ]
 
 [project.urls]
@@ -75,14 +68,18 @@ packages = ["agentfriendly"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 addopts = ["--tb=short", "-q"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
-ignore_missing_imports = true
 warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+module = ["markdownify.*", "http_sf.*"]
+ignore_missing_imports = true
 
 [tool.ruff]
 line-length = 100
@@ -90,4 +87,3 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "UP", "B", "SIM"]
-ignore = ["E501"]

@@ -1,47 +1,55 @@
 """
-agentfriendly — Python SDK
+agentfriendly — make a Python web application agent-friendly.
 
-Make your Python web application agent-friendly.
+Quick start with FastAPI (``pip install agentfriendly[fastapi]``)::
 
-Supports FastAPI, Django, Flask, and any ASGI/WSGI framework.
-
-Quick start:
-    pip install agentfriendly[fastapi]
-
-FastAPI:
     from fastapi import FastAPI
-    from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
     from agentfriendly import AgentFriendlyConfig
+    from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
 
     app = FastAPI()
     app.add_middleware(AgentFriendlyMiddleware, config=AgentFriendlyConfig())
+
+See ``agentfriendly.adapters.django`` and ``agentfriendly.adapters.flask`` for the others.
 """
 
+from .access.robots_txt import generate_robots_txt_ai_section
+from .analytics import AnalyticsAdapter, AnalyticsEvent
 from .config import (
     AccessConfig,
     AgentFriendlyConfig,
     AnalyticsConfig,
     ContentConfig,
+    ContentSignalsConfig,
     DetectionConfig,
     DiscoveryConfig,
+    FacilitatorConfig,
+    LlmsTxtConfig,
     MonetizationConfig,
     MultiTenancyConfig,
     PrivacyConfig,
+    RateLimitConfig,
     ToolsConfig,
+    X402RouteConfig,
 )
-from .middleware import (
-    AgentFriendlyMiddleware,
-    ContentInstructions,
-    EarlyResponse,
-    OrchestratorResult,
-    get_agent_context,
+from .content.html_to_markdown import html_to_markdown
+from .context import get_agent_context
+from .middleware import AgentFriendlyMiddleware
+from .multitenancy.token_issuer import (
+    IssuedToken,
+    is_session_revoked,
+    issue_delegation_token,
+    revoke_session,
+    validate_delegation_token,
 )
-from .multitenancy import issue_delegation_token, revoke_session, validate_delegation_token
+from .request import AgentRequest
+from .response import ProcessResult, ResponseChanges, ResponseInstructions
+from .tools.registry import ToolDefinition
 from .types import (
-    TIER_ORDER,
     AgentContext,
     AgentEntry,
     DetectionSignal,
+    EarlyResponse,
     TenantContext,
     TrustTier,
     VerifiedIdentity,
@@ -49,34 +57,43 @@ from .types import (
 )
 
 __all__ = [
-    # Config
-    "AgentFriendlyConfig",
-    "DetectionConfig",
-    "DiscoveryConfig",
-    "ContentConfig",
-    "AnalyticsConfig",
     "AccessConfig",
-    "PrivacyConfig",
-    "ToolsConfig",
-    "MonetizationConfig",
-    "MultiTenancyConfig",
-    # Middleware
-    "AgentFriendlyMiddleware",
-    "get_agent_context",
-    "OrchestratorResult",
-    "EarlyResponse",
-    "ContentInstructions",
-    # Types
-    "TrustTier",
-    "DetectionSignal",
     "AgentContext",
     "AgentEntry",
-    "VerifiedIdentity",
+    "AgentFriendlyConfig",
+    "AgentFriendlyMiddleware",
+    "AgentRequest",
+    "AnalyticsAdapter",
+    "AnalyticsConfig",
+    "AnalyticsEvent",
+    "ContentConfig",
+    "ContentSignalsConfig",
+    "DetectionConfig",
+    "DetectionSignal",
+    "DiscoveryConfig",
+    "EarlyResponse",
+    "FacilitatorConfig",
+    "IssuedToken",
+    "LlmsTxtConfig",
+    "MonetizationConfig",
+    "MultiTenancyConfig",
+    "PrivacyConfig",
+    "ProcessResult",
+    "RateLimitConfig",
+    "ResponseChanges",
+    "ResponseInstructions",
     "TenantContext",
-    "TIER_ORDER",
-    "meets_minimum_tier",
-    # Multi-tenancy
+    "ToolDefinition",
+    "ToolsConfig",
+    "TrustTier",
+    "VerifiedIdentity",
+    "X402RouteConfig",
+    "generate_robots_txt_ai_section",
+    "get_agent_context",
+    "html_to_markdown",
+    "is_session_revoked",
     "issue_delegation_token",
-    "validate_delegation_token",
+    "meets_minimum_tier",
     "revoke_session",
+    "validate_delegation_token",
 ]

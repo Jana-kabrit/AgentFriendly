@@ -21,8 +21,9 @@ export interface MarkdownConversionResult {
 }
 
 /**
- * Longest HTML document the converter accepts, in characters. Conversion time grows faster
- * than linearly and blocks the event loop, so larger pages are served as HTML instead.
+ * Longest HTML document the converter accepts, in characters. Conversion blocks the event
+ * loop: for less than a second for an ordinary page of this size, but for longer if one list
+ * has tens of thousands of items. Larger pages are served as HTML instead.
  */
 export const MAX_HTML_LENGTH = 1_000_000;
 
@@ -72,6 +73,7 @@ function createMarkdownConverter(): TurndownService {
     headingStyle: "atx",
     bulletListMarker: "-",
     codeBlockStyle: "fenced",
+    emDelimiter: "*",
     hr: "---",
   });
   service.use(gfm);

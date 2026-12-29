@@ -1,15 +1,9 @@
-"""
-Central type definitions for the agentfriendly Python SDK.
-
-These types mirror the TypeScript types in @agentfriendly/core/src/types/
-to ensure behavioral consistency between the TS and Python SDKs.
-"""
+"""Types shared by all layers. They mirror the types of the TypeScript SDK."""
 
 from __future__ import annotations
 
-import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC
 from typing import Any, Literal
 
 # ---------------------------------------------------------------------------
@@ -18,21 +12,24 @@ from typing import Any, Literal
 
 TrustTier = Literal["human", "suspected-agent", "known-agent", "verified-agent"]
 """
-The central classification assigned to every incoming request.
+The classification of a request, in ascending order:
 
-Tier ordering (ascending trust/access):
-  human < suspected-agent < known-agent < verified-agent
+- ``human``: a browser, or a search or link-preview crawler that must be served like one
+- ``suspected-agent``: asks for markdown, or has headers that no browser sends
+- ``known-agent``: its User-Agent is in the database, or it has a valid delegation token
+- ``verified-agent``: its operator is proven by a signature
+
+A tier says who is asking, not what they may do.
 """
 
 DetectionSignal = Literal[
     "accept-header",
     "ua-database",
     "header-heuristics",
-    "request-pattern",
+    "delegation-token",
     "rfc9421-signature",
-    "clawdentity-ait",
 ]
-"""Signal source(s) that contributed to the trust tier decision."""
+"""What contributed to the trust tier."""
 
 TIER_ORDER: dict[TrustTier, int] = {
     "human": 0,
@@ -43,23 +40,27 @@ TIER_ORDER: dict[TrustTier, int] = {
 
 
 def meets_minimum_tier(actual: TrustTier, required: TrustTier) -> bool:
-    """Check whether actual tier satisfies the required minimum tier."""
+    """Whether a tier is at least as high as the required tier."""
     return TIER_ORDER[actual] >= TIER_ORDER[required]
 
 
 # ---------------------------------------------------------------------------
-# Agent Entry (mirroring @agentfriendly/ua-database AgentEntry)
+# Agent database
 # ---------------------------------------------------------------------------
 
 AgentCategory = Literal[
-    "training-crawler", "search-bot", "interactive-agent", "browser-agent"
+    "training-crawler",
+    "search-bot",
+    "interactive-agent",
+    "browser-agent",
+    "traditional-crawler",
 ]
-MatchType = Literal["exact", "prefix", "regex"]
+MatchType = Literal["token", "exact", "prefix", "regex"]
 
 
 @dataclass(frozen=True)
 class AgentEntry:
-    """A known AI agent in the UA database."""
+    """An agent in the User-Agent database."""
 
     pattern: str
     match_type: MatchType
@@ -69,122 +70,95 @@ class AgentEntry:
     category: AgentCategory
     description: str
     verification_support: bool
-    first_seen: str
+    first_seen: str | None
     sources: tuple[str, ...]
 
 
-@dataclass(frozen=True)
-class UaMatch:
-    """Result of matching a User-Agent string against the database."""
-
-    entry: AgentEntry
-    confidence: Literal["high", "medium"]
-
-
 # ---------------------------------------------------------------------------
-# Verified Identity & Tenant Context
+# Context of a request
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class VerifiedIdentity:
-    """Verified identity of an agent (RFC 9421 or Clawdentity)."""
+    """Identity of an agent that signed its request (Web Bot Auth, RFC 9421)."""
 
-    method: Literal["rfc9421", "clawdentity"]
     operator_domain: str
+    """Host of the operator's key directory."""
+
     agent_id: str
-    scopes: tuple[str, ...]
-    ait_claims: dict[str, Any] | None = None
+    """URL of the key directory. It stays the same when keys are rotated."""
 
 
 @dataclass(frozen=True)
 class TenantContext:
-    """Multi-tenant agent session context (RFC 8693 delegation token)."""
+    """The user that an agent acts for, from a delegation token."""
 
     tenant_id: str
     user_id: str
     session_id: str
     granted_scopes: tuple[str, ...]
     expires_at: str
+    """ISO 8601 timestamp."""
 
 
-# ---------------------------------------------------------------------------
-# Trace Entry
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class TraceEntry:
-    """A single trace entry from one layer of the processing pipeline."""
-
-    layer: str
-    action: str
-    duration_ms: float
-
-
-# ---------------------------------------------------------------------------
-# AgentContext
-# ---------------------------------------------------------------------------
-
-
-@dataclass
+@dataclass(frozen=True)
 class AgentContext:
-    """
-    Central object threaded through every layer of the middleware pipeline.
-    Created fresh for each request by Layer 0 (detection).
-    """
+    """Everything the pipeline knows about a request. Passed to all layers and tools."""
 
     request_id: str
     received_at: str
+    """ISO 8601 timestamp."""
+
     tier: TrustTier
-    signals: list[DetectionSignal]
-    is_agent: bool
+    tier_reason: str
+    """Why the request has this tier, in words."""
+
+    signals: tuple[DetectionSignal, ...]
     user_agent: str
     matched_agent: AgentEntry | None
-    agent_category: AgentCategory | None
     verified_identity: VerifiedIdentity | None
     tenant_context: TenantContext | None
     requested_markdown: bool
+    """Whether the client asked for markdown in its Accept header."""
+
     path: str
+    """
+    URL path, normalized: percent-decoded, without duplicate slashes, dot segments or a
+    trailing slash. Path rules match against this value.
+    """
+
     method: str
-    headers: dict[str, str]
-    trace: list[TraceEntry] = field(default_factory=list)
+    headers: Mapping[str, str] = field(repr=False)
+    """All request headers with lowercase names."""
+
+    ip: str | None
 
     @property
-    def tier_reason(self) -> str:
-        """Human-readable reason for the tier decision."""
-        signals_str = ", ".join(self.signals) if self.signals else "none"
-        return f"Resolved tier={self.tier!r} via signals=[{signals_str}]"
+    def is_agent(self) -> bool:
+        """Whether the request is classified as any kind of agent."""
+        return self.tier != "human"
 
-    @classmethod
-    def for_request(
-        cls,
-        *,
-        method: str,
-        path: str,
-        headers: dict[str, str],
-    ) -> AgentContext:
-        """Create a minimal human-classified AgentContext for a request."""
-        return cls(
-            request_id=str(uuid.uuid4()),
-            received_at=_now_iso(),
-            tier="human",
-            signals=[],
-            is_agent=False,
-            user_agent=headers.get("user-agent", ""),
-            matched_agent=None,
-            agent_category=None,
-            verified_identity=None,
-            tenant_context=None,
-            requested_markdown=False,
-            path=path,
-            method=method.upper(),
-            headers={k.lower(): v for k, v in headers.items()},
-        )
+    @property
+    def agent_category(self) -> AgentCategory | None:
+        """Category of the matched agent."""
+        return self.matched_agent.category if self.matched_agent else None
 
 
-def _now_iso() -> str:
-    """Return the current UTC time as an ISO 8601 string."""
-    from datetime import datetime
+# ---------------------------------------------------------------------------
+# Responses
+# ---------------------------------------------------------------------------
 
-    return datetime.now(UTC).isoformat()
+
+@dataclass(frozen=True)
+class EarlyResponse:
+    """A response that the pipeline sends itself, instead of the site's route handler."""
+
+    status: int
+    headers: dict[str, str]
+    """Response headers with lowercase names, including content-type if there is a body."""
+
+    body: bytes
+
+
+JsonObject = dict[str, Any]

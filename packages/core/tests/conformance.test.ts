@@ -2,13 +2,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { matchesAnyPattern } from "../src/access/path-patterns.js";
+import { htmlToMarkdown } from "../src/content/html-to-markdown.js";
 import { runDetectionPipeline } from "../src/detection/pipeline.js";
 import { analyzeAcceptHeader } from "../src/detection/signal-accept-header.js";
 import { clearSignatureDirectories } from "../src/detection/signature-directory.js";
 import { verifyWebBotAuth } from "../src/detection/verifier-web-bot-auth.js";
+import { AgentFriendlyMiddleware } from "../src/middleware.js";
+import { validateDelegationToken } from "../src/multitenancy/token-issuer.js";
 import { maskJsonText, maskTextContent } from "../src/privacy/masker.js";
 
-import { readFixture } from "./support.js";
+import { agentRequest, readFixture } from "./support.js";
+
+import type { LlmsTxtConfig } from "../src/types/config.js";
+import type { ToolDefinition } from "../src/types/tool-definition.js";
 
 interface AcceptHeaderFixture {
   cases: Array<{ label: string; accept: string | null; prefersMarkdown: boolean }>;
@@ -18,6 +24,21 @@ interface RequestFixture {
 }
 interface PathPatternFixture {
   cases: Array<{ pattern: string; path: string; matches: boolean }>;
+}
+interface DiscoveryFixture {
+  site: LlmsTxtConfig;
+  tools: Array<Omit<ToolDefinition, "tool" | "pricing"> & { name: string; price?: number }>;
+  files: Record<string, string>;
+}
+interface DelegationTokenFixture {
+  secret: string;
+  userId: string;
+  tenantId: string;
+  grantedScopes: string[];
+  tokens: Record<string, string>;
+}
+interface HtmlFixture {
+  cases: Array<{ label: string; html: string; markdown: string }>;
 }
 interface PiiFixture {
   text: Array<{ label: string; input: string; output: string }>;
@@ -62,6 +83,39 @@ describe("path patterns", () => {
   const { cases } = readFixture<PathPatternFixture>("path-patterns.json");
   it.each(cases)("$pattern against $path → $matches", ({ pattern, path, matches }) => {
     expect(matchesAnyPattern(path, [pattern])).toBe(matches);
+  });
+});
+
+describe("discovery files", () => {
+  const { site, tools, files } = readFixture<DiscoveryFixture>("discovery.json");
+  const agentFriendly = new AgentFriendlyMiddleware({ discovery: { llmsTxt: site } });
+  for (const { name, price, ...definition } of tools) {
+    const pricing = price ? { pricing: { model: "per-request", amount: price } as const } : {};
+    agentFriendly.registerTool({ tool: name, ...definition, ...pricing }, () => null);
+  }
+
+  it.each(Object.entries(files))("%s", async (path, content) => {
+    const { earlyResponse } = await agentFriendly.process(agentRequest(path));
+    expect(earlyResponse?.body).toBe(content);
+  });
+});
+
+describe("delegation tokens", () => {
+  const { tokens, secret, ...expected } =
+    readFixture<DelegationTokenFixture>("delegation-tokens.json");
+
+  it.each(Object.entries(tokens))("issued by the %s SDK", async (_sdk, token) => {
+    const config = { enabled: true, tokenSecret: secret };
+    const { userId, tenantId, grantedScopes } = expected;
+    const { tenantContext } = await validateDelegationToken(token, config);
+    expect(tenantContext).toMatchObject({ userId, tenantId, grantedScopes });
+  });
+});
+
+describe("HTML to markdown", () => {
+  const { cases } = readFixture<HtmlFixture>("html.json");
+  it.each(cases)("$label", ({ html, markdown }) => {
+    expect(htmlToMarkdown(html, "https://shop.example/docs/intro").markdown).toBe(markdown);
   });
 });
 

@@ -57,7 +57,8 @@ jobs:
         run: |
           pip install hatch twine
           hatch build
-          twine upload dist/*
+          # Runs on every push to main, but a version can only be published once.
+          twine upload --skip-existing dist/*
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}

@@ -1,0 +1,71 @@
+{
+  "description": "Tools of the site https://shop.example and the exact discovery files both SDKs must generate.",
+  "site": {
+    "title": "Example Shop",
+    "description": "Shoes for “every” occasion.",
+    "manualEntries": [
+      {
+        "url": "/docs",
+        "description": "Documentation",
+        "title": "Docs"
+      },
+      {
+        "url": "https://blog.example/",
+        "description": "Blog",
+        "section": "Elsewhere"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "searchProducts",
+      "description": "Search the catalog",
+      "version": "1.2.0",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to look for"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "price",
+              "name"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 50
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "price": 0.01,
+      "minTier": "verified-agent",
+      "tenantScoped": true,
+      "tags": [
+        "catalog"
+      ]
+    },
+    {
+      "name": "ping",
+      "description": "Check that the site is up"
+    }
+  ],
+  "files": {
+    "/llms.txt": "# Example Shop\n\n> Shoes for “every” occasion.\n\n## Pages\n\n- [Docs](https://shop.example/docs): Documentation\n\n## Elsewhere\n\n- [https://blog.example/](https://blog.example/): Blog\n\n## Tools\n\n- [searchProducts](https://shop.example/agent/tools/searchProducts): Search the catalog (POST)\n- [ping](https://shop.example/agent/tools/ping): Check that the site is up (POST)\n\n## Agent Discovery\n\n- [Agent Manifest](https://shop.example/.well-known/agent.json): Agent Handshake Protocol manifest\n- [Tool Definitions](https://shop.example/.well-known/agent-tools.json): JSON Schema definitions of all tools\n- [Tool Signatures](https://shop.example/webagents.md): Readable list of all tools\n",
+    "/.well-known/agent.json": "{\n  \"ahp\": \"0.1\",\n  \"modes\": [\n    \"MODE1\"\n  ],\n  \"name\": \"Example Shop\",\n  \"description\": \"Shoes for “every” occasion.\",\n  \"endpoints\": {\n    \"content\": \"https://shop.example/llms.txt\",\n    \"tools\": \"https://shop.example/.well-known/agent-tools.json\"\n  },\n  \"content_signals\": {\n    \"ai_train\": false,\n    \"ai_input\": true,\n    \"search\": true\n  },\n  \"tools\": [\n    {\n      \"name\": \"searchProducts\",\n      \"description\": \"Search the catalog\",\n      \"version\": \"1.2.0\",\n      \"tags\": [\n        \"catalog\"\n      ],\n      \"pricing\": {\n        \"model\": \"per-request\",\n        \"amount\": 0.01\n      }\n    },\n    {\n      \"name\": \"ping\",\n      \"description\": \"Check that the site is up\",\n      \"version\": \"1.0.0\",\n      \"tags\": []\n    }\n  ]\n}",
+    "/webagents.md": "# Agent Tools\n\nFunctions that AI agents can call on this site. Send the arguments as a JSON object in\na POST request to the endpoint of the function.\n\n## searchProducts\n\nSearch the catalog\n\nEndpoint: `POST https://shop.example/agent/tools/searchProducts`\nVersion: 1.2.0\n\n```typescript\nasync function searchProducts(input: { query: string; sort?: \"price\" | \"name\"; tags?: unknown[] | null; limit?: number }): Promise<unknown>\n```\n\n| Parameter | Type | Required | Description |\n| --- | --- | --- | --- |\n| `query` | `string` | Yes | What to look for |\n| `sort` | `\"price\" \\| \"name\"` | No |  |\n| `tags` | `unknown[] \\| null` | No |  |\n| `limit` | `number` | No |  |\n\n## ping\n\nCheck that the site is up\n\nEndpoint: `POST https://shop.example/agent/tools/ping`\nVersion: 1.0.0\n\n```typescript\nasync function ping(input: {  }): Promise<unknown>\n```\n",
+    "/.well-known/agent-tools.json": "{\n  \"$schema\": \"https://agentfriendly.dev/schemas/agent-tools.json\",\n  \"version\": \"1.0.0\",\n  \"site\": \"https://shop.example\",\n  \"tools\": {\n    \"searchProducts\": {\n      \"name\": \"searchProducts\",\n      \"description\": \"Search the catalog\",\n      \"version\": \"1.2.0\",\n      \"endpoint\": \"https://shop.example/agent/tools/searchProducts\",\n      \"method\": \"POST\",\n      \"inputSchema\": {\n        \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n        \"type\": \"object\",\n        \"properties\": {\n          \"query\": {\n            \"type\": \"string\",\n            \"description\": \"What to look for\"\n          },\n          \"sort\": {\n            \"type\": \"string\",\n            \"enum\": [\n              \"price\",\n              \"name\"\n            ]\n          },\n          \"tags\": {\n            \"type\": [\n              \"array\",\n              \"null\"\n            ]\n          },\n          \"limit\": {\n            \"type\": \"integer\",\n            \"maximum\": 50\n          }\n        },\n        \"required\": [\n          \"query\"\n        ]\n      },\n      \"pricing\": {\n        \"model\": \"per-request\",\n        \"amount\": 0.01\n      },\n      \"minTier\": \"verified-agent\",\n      \"tenantScoped\": true,\n      \"tags\": [\n        \"catalog\"\n      ]\n    },\n    \"ping\": {\n      \"name\": \"ping\",\n      \"description\": \"Check that the site is up\",\n      \"version\": \"1.0.0\",\n      \"endpoint\": \"https://shop.example/agent/tools/ping\",\n      \"method\": \"POST\",\n      \"inputSchema\": null,\n      \"pricing\": null,\n      \"minTier\": \"known-agent\",\n      \"tenantScoped\": false,\n      \"tags\": []\n    }\n  }\n}"
+  }
+}

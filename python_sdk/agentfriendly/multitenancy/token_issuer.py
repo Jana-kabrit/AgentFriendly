@@ -1,130 +1,118 @@
 """
-Layer 8 — RFC 8693-inspired JWT Token Issuer (Python)
+Delegation tokens for agents that act on behalf of a user, inspired by OAuth 2.0 Token
+Exchange (RFC 8693).
 
-Mirrors packages/core/src/multitenancy/token-issuer.ts
+1. A user of your application authorizes an agent, and you issue a token for that user
+2. The user gives the token to the agent, which sends it with every request:
+   ``Authorization: Bearer <token>`` or ``X-Agent-Session: <token>``
+3. The middleware validates the token and puts the user into ``AgentContext.tenant_context``
+
+Tokens are signed with HS256 and expire. The format is shared with the TypeScript SDK, so
+either one accepts tokens issued by the other when both use the same secret.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 import jwt
 
 from ..config import MultiTenancyConfig
 from ..types import TenantContext
 
-# In-memory CRL (Certificate Revocation List)
-_REVOKED_SESSION_IDS: set[str] = set()
+_CLOCK_TOLERANCE_SECONDS = 30
+
+_revoked_session_ids: set[str] = set()
 
 
-@dataclass
-class TokenIssueResult:
+@dataclass(frozen=True)
+class IssuedToken:
     token: str
     session_id: str
+    """Pass this to ``revoke_session`` to withdraw the token."""
+
     expires_at: str
+    """ISO 8601 timestamp."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class TokenValidationResult:
-    valid: bool
     tenant_context: TenantContext | None
-    error: str | None
+    error_reason: str | None
+    """Why the token was rejected, or None if it is valid."""
 
 
 def issue_delegation_token(
-    *,
-    tenant_id: str,
-    user_id: str,
-    scopes: list[str],
-    config: MultiTenancyConfig,
-) -> TokenIssueResult:
-    """
-    Issue a signed agent delegation token (JWT) for a specific user/tenant.
-    Follows RFC 8693 `act` claim for user delegation.
-    """
+    *, tenant_id: str, user_id: str, scopes: list[str], config: MultiTenancyConfig
+) -> IssuedToken:
+    """Issue a token that lets an agent act for a user. Call this when the user agrees."""
     if not config.token_secret:
-        raise ValueError("MultiTenancyConfig.token_secret must be set to issue tokens")
+        raise ValueError("multi_tenancy.token_secret is required to issue delegation tokens")
 
     session_id = str(uuid.uuid4())
-    now = datetime.now(UTC)
-    expires_at = now + timedelta(seconds=config.session_ttl_seconds)
-
-    payload: dict[str, Any] = {
+    issued_at = datetime.now(UTC)
+    expires_at = issued_at + timedelta(seconds=config.session_ttl_seconds)
+    claims = {
+        "uid": user_id,
+        "tid": tenant_id,
+        "sid": session_id,
+        "scopes": scopes,
+        "iat": issued_at,
+        "exp": expires_at,
         "jti": session_id,
-        "iat": int(now.timestamp()),
-        "exp": int(expires_at.timestamp()),
-        "sub": f"agent:{session_id}",
-        "scope": " ".join(scopes),
-        "act": {
-            "sub": user_id,
-            "tid": tenant_id,
-        },
     }
-
-    token = jwt.encode(payload, config.token_secret, algorithm="HS256")
-    return TokenIssueResult(
-        token=token,
-        session_id=session_id,
-        expires_at=expires_at.isoformat(),
-    )
+    token = jwt.encode(claims, config.token_secret, algorithm="HS256")
+    return IssuedToken(token, session_id, expires_at.isoformat())
 
 
-async def validate_delegation_token(
-    token_header: str,
-    config: MultiTenancyConfig,
-) -> TokenValidationResult:
-    """Validate an agent delegation token and extract tenant context."""
-    if not config.token_secret:
-        return TokenValidationResult(valid=False, tenant_context=None, error="No token secret configured")
+def validate_delegation_token(header: str, config: MultiTenancyConfig) -> TokenValidationResult:
+    """
+    Validate a token and extract the user it stands for.
 
-    # Strip scheme prefix if present
-    raw_token = token_header
-    for prefix in ("Bearer ", "AgentSession ", "AgentToken "):
-        if raw_token.startswith(prefix):
-            raw_token = raw_token[len(prefix):]
-            break
-
+    :param header: The token, with or without the scheme "Bearer" or "AgentSession"
+    """
+    if not config.enabled or not config.token_secret:
+        return TokenValidationResult(None, "multi-tenancy-disabled")
+    token = re.sub(r"^(bearer|agentsession)\s+", "", header.strip(), flags=re.IGNORECASE)
     try:
-        payload = jwt.decode(
-            raw_token,
+        claims = jwt.decode(
+            token,
             config.token_secret,
             algorithms=["HS256"],
+            leeway=_CLOCK_TOLERANCE_SECONDS,
+            options={"require": ["exp"]},
         )
-    except jwt.ExpiredSignatureError:
-        return TokenValidationResult(valid=False, tenant_context=None, error="Token expired")
-    except jwt.InvalidTokenError as e:
-        return TokenValidationResult(valid=False, tenant_context=None, error=str(e))
+    except jwt.InvalidTokenError as error:
+        return TokenValidationResult(None, f"jwt-invalid: {error}")
 
-    session_id = payload.get("jti", "")
-    if session_id in _REVOKED_SESSION_IDS:
-        return TokenValidationResult(valid=False, tenant_context=None, error="Session revoked")
-
-    act = payload.get("act", {})
-    tenant_id = act.get("tid", "")
-    user_id = act.get("sub", "")
-    scopes = payload.get("scope", "").split()
-    exp = payload.get("exp", 0)
-    expires_at = datetime.fromtimestamp(exp, tz=UTC).isoformat()
-
-    tenant_context = TenantContext(
-        tenant_id=tenant_id,
-        user_id=user_id,
-        session_id=session_id,
-        granted_scopes=tuple(scopes),
-        expires_at=expires_at,
+    user_id, tenant_id, session_id = (claims.get(name) for name in ("uid", "tid", "sid"))
+    if not user_id or not tenant_id or not session_id:
+        return TokenValidationResult(None, "missing-required-claims")
+    if session_id in _revoked_session_ids:
+        return TokenValidationResult(None, "session-revoked")
+    return TokenValidationResult(
+        TenantContext(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            session_id=session_id,
+            granted_scopes=tuple(claims.get("scopes") or ()),
+            expires_at=datetime.fromtimestamp(claims["exp"], tz=UTC).isoformat(),
+        ),
+        None,
     )
-
-    return TokenValidationResult(valid=True, tenant_context=tenant_context, error=None)
 
 
 def revoke_session(session_id: str) -> None:
-    """Add a session ID to the in-memory revocation list."""
-    _REVOKED_SESSION_IDS.add(session_id)
+    """
+    Reject a session's token from now on. Revocations are kept in the memory of this process:
+    store them in your database, and call this for each one when the application starts.
+    """
+    _revoked_session_ids.add(session_id)
 
 
-def is_revoked(session_id: str) -> bool:
-    """Check whether a session has been revoked."""
-    return session_id in _REVOKED_SESSION_IDS
+def is_session_revoked(session_id: str) -> bool:
+    """Whether a session has been revoked in this process."""
+    return session_id in _revoked_session_ids
