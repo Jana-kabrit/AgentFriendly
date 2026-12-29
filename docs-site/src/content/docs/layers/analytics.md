@@ -1,94 +1,101 @@
 ---
 title: "Layer 3: Analytics"
-description: Track AI agent traffic alongside human traffic with structured events.
+description: Events about what agents do on your site, sent to a webhook or your own backend.
 ---
 
-# Layer 3: Analytics
+Client-side analytics do not see agents, because agents do not run your JavaScript. The middleware sees every request, and reports it to a place of your choice. Nothing is collected until you configure one.
 
-Layer 3 emits structured analytics events for every agent interaction, enabling you to understand who is accessing your site, what they're doing, and when.
-
-## Event Types
-
-| Event               | When Emitted                                            |
-| ------------------- | ------------------------------------------------------- |
-| `page-view`         | Agent views a page (markdown or HTML)                   |
-| `tool-call`         | Agent calls a registered tool                           |
-| `access-denied`     | Agent is denied by access policy                        |
-| `payment-challenge` | Agent receives an x402 402 response                     |
-| `payment-received`  | Agent pays and accesses content                         |
-| `llm-referral`      | Visitor arrives from an LLM (ChatGPT, Perplexity, etc.) |
-
-## Configuration
+## Send events to a webhook
 
 ```typescript
 createAgentFriendlyMiddleware({
   analytics: {
-    enabled: true,
-    storage: "webhook", // "sqlite" | "postgres" | "clickhouse" | "webhook" | "none"
-    trackLlmReferrals: true,
-
-    // Webhook adapter
-    connectionString: "https://your-analytics-server.com/events",
-    webhookHeaders: {
-      Authorization: "Bearer your-token",
-    },
-
-    // Batching
-    batchSize: 50,
-    flushIntervalMs: 5000,
+    webhookUrl: "https://collector.example/events",
+    webhookHeaders: { Authorization: `Bearer ${process.env["COLLECTOR_TOKEN"]}` },
   },
 });
 ```
 
-## Custom Analytics Adapter
+The webhook receives `POST` requests with `{"events": [...]}`.
 
-Implement the `AnalyticsAdapter` interface for custom storage:
+## Store events yourself
 
 ```typescript
-import type { AnalyticsAdapter, AnalyticsEvent } from "@agent-friendly/core";
+import type { AnalyticsAdapter } from "@agent-friendly/core";
 
-class MyAdapter implements AnalyticsAdapter {
-  async flush(events: AnalyticsEvent[]): Promise<void> {
-    await myDb.analytics.insertMany(events);
-  }
+const databaseAdapter: AnalyticsAdapter = {
+  async writeBatch(events) {
+    await database.agentEvents.insertMany(events);
+  },
+};
 
-  async close(): Promise<void> {
-    await myDb.close();
-  }
-}
-
-const sdk = new AgentFriendlyMiddleware({
-  analytics: { enabled: true },
-});
-sdk.setAnalyticsAdapter(new MyAdapter());
+createAgentFriendlyMiddleware({ analytics: { adapter: databaseAdapter } });
 ```
 
-## LLM Referral Detection
+In Python, `write_batch` is a regular method that runs in a background thread:
 
-AgentFriendly detects when a human visitor arrives from an LLM-powered source by inspecting the `Referer` header:
+```python
+from agentfriendly import AgentFriendlyConfig, AnalyticsConfig
 
+
+class DatabaseAdapter:
+    def write_batch(self, events):
+        database.insert_many("agent_events", events)
+
+
+config = AgentFriendlyConfig(analytics=AnalyticsConfig(adapter=DatabaseAdapter()))
 ```
-Referer: https://chatgpt.com/...     → llm: "ChatGPT"
-Referer: https://perplexity.ai/...  → llm: "Perplexity"
-Referer: https://claude.ai/...      → llm: "Claude"
-```
 
-This data helps you understand which AI products are driving traffic to your site.
+## Events
 
-## Example Event Shape
+| Type                 | When                                        | Additional fields       |
+| -------------------- | ------------------------------------------- | ----------------------- |
+| `page-view`          | Your application answered a request         | `markdownTokens`        |
+| `llm-referral`       | A person followed a link from an AI product | `referrerPlatform`      |
+| `tool-call`          | An agent called a tool                      |                         |
+| `access-denied`      | A rule refused an agent                     | `reason`                |
+| `rate-limited`       | An agent sent too many requests             |                         |
+| `payment-challenged` | An agent was asked to pay                   | `amountUsdc`            |
+| `payment-completed`  | A payment was settled                       | `amountUsdc`, `network` |
+
+Page views are recorded for people as well, so that you can compare. The field `tier` tells them apart. Every event has the same basic fields, in both SDKs:
 
 ```json
 {
   "type": "page-view",
-  "timestamp": "2026-03-08T12:00:00.000Z",
-  "requestId": "6ba7b810-...",
+  "eventId": "0f5a1c1e-6d1b-4a55-9a43-0d1d1d3a8a11",
+  "timestamp": "2026-12-29T12:00:00.000Z",
+  "requestId": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
   "tier": "known-agent",
-  "agentName": "GPTBot",
-  "operator": "OpenAI",
-  "category": "training-crawler",
-  "path": "/blog/my-post",
+  "path": "/docs/intro",
   "method": "GET",
-  "contentType": "text/markdown",
-  "estimatedTokens": 1247
+  "statusCode": 200,
+  "responseTimeMs": 41,
+  "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.3; +https://openai.com/gptbot)",
+  "agentName": "GPTBot",
+  "agentOperator": "OpenAI",
+  "agentCategory": "training-crawler",
+  "signals": ["ua-database", "header-heuristics"],
+  "verifiedAgentId": null,
+  "tenantId": null,
+  "sessionId": null,
+  "markdownTokens": 512
 }
 ```
+
+Events contain neither IP addresses nor query strings.
+
+## How events are written
+
+Events are buffered and written in batches, so that no request waits for the backend. A batch that cannot be written is dropped and logged: losing analytics is acceptable, breaking your site is not. The Next.js and Hono adapters write the buffer before a serverless platform stops the process. Elsewhere, call `flush()` when your process shuts down; the Python SDK does so by itself.
+
+## Options
+
+| Option              | Default | Description                                                                   |
+| ------------------- | ------- | ----------------------------------------------------------------------------- |
+| `webhookUrl`        |         | Address that receives the events                                              |
+| `webhookHeaders`    | `{}`    | Headers for the webhook, such as a token                                      |
+| `adapter`           |         | Your own backend. Used instead of the webhook                                 |
+| `trackLlmReferrals` | `true`  | Whether to record visitors from ChatGPT, Claude, Perplexity and others        |
+| `batchSize`         | `50`    | Number of events that triggers a write                                        |
+| `flushIntervalMs`   | `5000`  | Longest time an event waits. In Python: `flush_interval_seconds`, default `5` |

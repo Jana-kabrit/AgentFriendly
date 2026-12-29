@@ -1,103 +1,49 @@
 ---
 title: ToolDefinition
-description: Schema for registering tools with the AgentFriendly tool registry.
+description: All fields of a tool.
 ---
-
-# ToolDefinition
-
-The `ToolDefinition` interface describes a callable tool exposed to AI agents.
-
-## TypeScript
 
 ```typescript
 import type { ToolDefinition } from "@agent-friendly/core";
 
-const searchTool: ToolDefinition = {
-  tool: "search-products",
-  version: "2.0.0",
-  description: "Search the product catalog by query and filters",
-  inputSchema: {
+const definition: ToolDefinition = {
+  tool: "searchOrders",
+  description: "Search the orders of the user. Returns their numbers, dates and totals.",
+  version: "1.2.0",
+  schema: {
     type: "object",
-    properties: {
-      query: {
-        type: "string",
-        description: "The search query",
-      },
-      category: {
-        type: "string",
-        description: "Product category filter",
-        enum: ["electronics", "clothing", "books"],
-      },
-      limit: {
-        type: "number",
-        description: "Maximum results to return (1-50)",
-        minimum: 1,
-        maximum: 50,
-        default: 10,
-      },
-    },
+    properties: { query: { type: "string", description: "Product name or order number" } },
     required: ["query"],
   },
-  requiredTier: "known-agent",
-  rateLimit: {
-    maxRequests: 20,
-    windowSeconds: 60,
-  },
-  pricing: {
-    price: "0.0001",
-    network: "base-mainnet",
-  },
+  minTier: "known-agent",
+  tenantScoped: true,
+  piiFields: ["shippingAddress"],
+  pricing: { model: "per-request", amount: 0.01 },
+  tags: ["orders"],
 };
 ```
 
-## Fields
+| Field          | Python          | Default         | Description                                                                                        |
+| -------------- | --------------- | --------------- | -------------------------------------------------------------------------------------------------- |
+| `tool`         | `name`          |                 | Required. Part of the address. Letters, digits, `_` and `-`                                        |
+| `description`  | `description`   |                 | Required. Written for a language model: say what goes in and what comes out                        |
+| `version`      | `version`       | `"1.0.0"`       | Version of the input. See [change a tool](/layers/tools#change-a-tool)                             |
+| `schema`       | `schema`        | Any JSON object | JSON Schema (draft 7) of the input                                                                 |
+| `minTier`      | `min_tier`      | `"known-agent"` | Lowest [tier](/reference/trust-tier) that may call it, or `"verified-agent"`                       |
+| `tenantScoped` | `tenant_scoped` | `false`         | Whether it needs a [delegation token](/layers/multi-tenancy)                                       |
+| `piiFields`    | `pii_fields`    | `[]`            | Fields of the result that are always [masked](/layers/privacy#mask-fields-of-a-tool-result)        |
+| `pricing`      | `price`         | Free            | Price per call in USDC. Needs [`monetization.enabled`](/layers/monetization). In Python: `"$0.01"` |
+| `tags`         | `tags`          | `[]`            | For your own use, shown in the discovery files                                                     |
 
-| Field          | Type             | Required | Description                                              |
-| -------------- | ---------------- | -------- | -------------------------------------------------------- |
-| `tool`         | `string`         | ✓        | Tool identifier in slug format (e.g., `search-products`) |
-| `version`      | `string`         |          | Semver version (default: `"1.0.0"`)                      |
-| `description`  | `string`         | ✓        | Description shown in tool manifest and to agents         |
-| `inputSchema`  | `JSON Schema v7` | ✓        | Defines expected input parameters                        |
-| `requiredTier` | `TrustTier`      |          | Minimum trust tier required (default: `"known-agent"`)   |
-| `rateLimit`    | `object`         |          | Per-tool rate limit (overrides global limit)             |
-| `pricing`      | `object`         |          | x402 pricing for this specific tool                      |
-| `tags`         | `string[]`       |          | Optional categorization tags                             |
+## The handler
 
-## Registering a Tool
+The function receives the validated input and the [AgentContext](/reference/agent-context). What it returns is sent as JSON.
 
 ```typescript
-const sdk = new AgentFriendlyMiddleware(config);
-
-sdk.registerTool(searchTool, async (input, context) => {
-  const {
-    query,
-    category,
-    limit = 10,
-  } = input as {
-    query: string;
-    category?: string;
-    limit?: number;
-  };
-
-  const results = await db.products.search({ query, category, limit });
-  return { results, total: results.length };
+agentFriendly.registerTool<{ query: string }>(definition, async ({ query }, context) => {
+  const userId = context.tenantContext?.userId;
+  return database.orders.search(userId, query);
 });
 ```
 
-## Accessing Tools from an Agent
-
-Once registered, tools are callable via:
-
-```http
-POST /agent/tools/search-products
-Content-Type: application/json
-User-Agent: GPTBot/1.0
-
-{
-  "query": "wireless headphones",
-  "category": "electronics",
-  "limit": 5
-}
-```
-
-The tool manifest at `/.well-known/agent-tools.json` describes all available tools in JSON Schema format, allowing agents to discover and call them automatically.
+An error in the handler becomes `500` with a general message, and is logged. To tell the agent what went wrong, return it: `return { error: "This order has been shipped already" }`.

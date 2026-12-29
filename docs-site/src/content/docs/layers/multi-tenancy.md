@@ -1,152 +1,93 @@
 ---
-title: "Layer 8: Multi-Tenancy"
-description: Issue scoped agent delegation tokens so agents act on behalf of specific users.
+title: "Layer 8: Multi-tenancy"
+description: Tokens that let an agent act for one of your users.
 ---
 
-# Layer 8: Multi-Tenancy
+A user of your application wants an assistant to work with their data. Your application has to know whose data that is, and what the assistant may do with it. A delegation token answers both.
 
-Multi-tenancy enables agents to act _on behalf of_ specific users within a SaaS platform. This is critical when users authorize an AI agent to access their account data — you need to know _whose_ data the agent is accessing and _what_ it's allowed to do.
-
-## The Problem
-
-Without multi-tenancy:
-
-- An agent accessing `/api/invoices` could receive _all_ invoices for _all_ tenants.
-- There is no way to scope the agent's access to a specific user's data.
-- You cannot audit which agent accessed which user's data.
-
-With multi-tenancy:
-
-- The user authorizes the agent via your app's OAuth flow.
-- Your server issues a scoped **delegation token** (JWT) to the agent.
-- The agent presents the token on every request.
-- AgentFriendly validates the token and injects the `TenantContext` into the request context.
-- Your route handlers read the `TenantContext` to scope database queries.
-
-## Setup
+## 1. Enable tokens
 
 ```typescript
 createAgentFriendlyMiddleware({
   multiTenancy: {
     enabled: true,
-    tokenSecret: process.env.AGENT_SESSION_SECRET!, // min 32 chars
-    sessionTtlSeconds: 3600, // 1 hour
-    authorizationPagePath: "/agent-access", // Where users grant access
+    tokenSecret: process.env["AGENT_TOKEN_SECRET"] ?? "",
   },
 });
 ```
 
-## Issuing Delegation Tokens
+The secret signs the tokens. It has to be at least 32 bytes long, which `openssl rand -base64 32` gives you.
 
-When a user authorizes an agent, issue a delegation token:
+## 2. Issue a token when the user agrees
 
 ```typescript
 import { issueDelegationToken } from "@agent-friendly/core";
 
-// In your OAuth callback or authorization endpoint
-const { token, sessionId, expiresAt } = await issueDelegationToken(
-  userId,
-  tenantId,
-  ["read:invoices", "read:profile", "write:notes"],
-  config.multiTenancy,
-);
-
-// Return the token to the agent
-return Response.json({ token, expiresAt });
+app.post("/connect-agent", async (request, response) => {
+  const { token, sessionId, expiresAt } = await issueDelegationToken(
+    request.user.id,
+    request.user.organizationId,
+    ["orders:read", "reveal:email"],
+    { enabled: true, tokenSecret: process.env["AGENT_TOKEN_SECRET"] ?? "" },
+  );
+  await database.agentSessions.insert({ sessionId, userId: request.user.id, expiresAt });
+  response.json({ token });
+});
 ```
 
-## Reading Tenant Context
+The user gives the token to their agent. How your page asks for consent is up to you.
 
-In route handlers, read the injected tenant context:
+## 3. Use it in your code
+
+The agent sends the token with every request, as `X-Agent-Session: <token>` or `Authorization: Bearer <token>`. The middleware validates it, and your code finds out for whom the agent acts:
 
 ```typescript
 import { getAgentContext } from "@agent-friendly/core";
 
-export async function GET(request: Request) {
-  const ctx = getAgentContext();
-  if (!ctx?.tenantContext) {
-    return new Response("No agent session", { status: 401 });
+app.get("/api/orders", async (_request, response) => {
+  const tenantContext = getAgentContext()?.tenantContext;
+  if (!tenantContext?.grantedScopes.includes("orders:read")) {
+    response.status(403).json({ error: "Needs the scope orders:read" });
+    return;
   }
-
-  const { tenantId, userId, grantedScopes } = ctx.tenantContext;
-
-  // Scope your database query to this user's data
-  const invoices = await db.invoices.findMany({
-    where: { userId, tenantId },
-  });
-
-  return Response.json({ invoices });
-}
+  response.json(await database.orders.findByUser(tenantContext.userId));
+});
 ```
 
-## Scoped PII Masking
+Scopes are names that you choose. The middleware itself only knows `reveal:<name>`, which [lifts masking](/layers/privacy#reveal-data-to-an-agent-of-the-user) for one kind of data. All others are for your code to check.
 
-Delegation tokens can carry `reveal:*` scopes to allow specific PII fields to be unmasked for an agent:
+A valid token makes the client a `known-agent`, even if it looks like a browser. An invalid one changes nothing: the request continues without a user.
 
-```typescript
-// Issue token with reveal scopes
-await issueDelegationToken(
-  userId,
-  tenantId,
-  [
-    "read:invoices",
-    "reveal:email", // Allow agent to see the email field
-    "reveal:phone", // Allow agent to see the phone field
-  ],
-  config.multiTenancy,
-);
-```
-
-```typescript
-import { maskJsonFields } from "@agent-friendly/core";
-import { getAgentContext } from "@agent-friendly/core";
-
-export async function GET() {
-  const ctx = getAgentContext();
-  const user = await db.users.findById(ctx!.tenantContext!.userId);
-
-  // mask PII fields unless the agent has reveal: scope
-  const safeUser = maskJsonFields(user, ["email", "phone", "ssn"], ctx!);
-
-  return Response.json(safeUser);
-}
-```
-
-## Session Revocation
-
-Revoke an agent session immediately:
+## 4. Revoke it
 
 ```typescript
 import { revokeSession } from "@agent-friendly/core";
 
-// On user logout, agent misbehavior, or token compromise
-await revokeSession(sessionId);
+revokeSession(sessionId);
 ```
 
-Revoked sessions are stored in an in-memory CRL (Certificate Revocation List). For multi-instance deployments, persist revocations to a shared store.
+:::caution
+Revocations are kept in the memory of the process. Store them in your database, and load them with `loadCrl` when the application starts. In Python, call `revoke_session` for each one. With several instances, tell all of them. Because of this gap, keep the lifetime of tokens short.
+:::
 
-## Token Format
+## The token
 
-Delegation tokens are signed JWTs with RFC 8693-style `act` (actor) claims:
+A JSON Web Token, signed with HS256. Both SDKs accept each other's tokens if they share the secret.
 
-```json
-{
-  "sub": "agent:6ba7b810-9dad-11d1-80b4-00c04fd430c8",
-  "jti": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
-  "iat": 1700000000,
-  "exp": 1700003600,
-  "scope": "read:invoices reveal:email",
-  "act": {
-    "sub": "user-123",
-    "tid": "tenant-456"
-  }
-}
-```
+| Claim        | Meaning                                 |
+| ------------ | --------------------------------------- |
+| `uid`        | The user                                |
+| `tid`        | The tenant, such as an organization     |
+| `sid`, `jti` | The session, for revoking it            |
+| `scopes`     | What the user allowed                   |
+| `iat`, `exp` | When it was issued, and when it expires |
 
-## Token Transport
+The exchange is inspired by OAuth 2.0 Token Exchange (RFC 8693), but does not implement its endpoint.
 
-Agents should present the token in one of:
+## Options
 
-- `X-Agent-Session: <token>` header (preferred)
-- `Authorization: Bearer <token>` header
-- `Authorization: AgentSession <token>` header
+| Option              | Default | Description                                   |
+| ------------------- | ------- | --------------------------------------------- |
+| `enabled`           | `false` | Whether to accept tokens                      |
+| `tokenSecret`       |         | Signs the tokens. Required, at least 32 bytes |
+| `sessionTtlSeconds` | `3600`  | Lifetime of a token                           |
