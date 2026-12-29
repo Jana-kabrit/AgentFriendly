@@ -277,6 +277,7 @@ def test_registering_a_version_again_replaces_it() -> None:
         ToolDefinition("../admin", "Path in the name"),
         ToolDefinition("tool", "Bad version", version="1"),
         ToolDefinition("tool", "Bad schema", schema={"type": "text"}),
+        ToolDefinition("tool", "Bad price", price="free"),
     ],
 )
 def test_unusable_definitions(definition: ToolDefinition) -> None:

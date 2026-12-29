@@ -28,7 +28,8 @@ from .content.negotiator import (
 from .context import agent_context_variable
 from .detection.pipeline import run_detection_pipeline
 from .discovery.router import serve_discovery_file
-from .monetization.x402 import check_monetization
+from .monetization.pricing import parse_price, units_to_usdc
+from .monetization.x402 import PaymentRefusal, X402PaymentGate
 from .multitenancy.token_issuer import validate_delegation_token
 from .privacy.masker import should_mask_pii
 from .request import AgentRequest
@@ -36,6 +37,7 @@ from .response import (
     ProcessResult,
     ResponseChanges,
     ResponseInstructions,
+    private_cache_control,
     rewrite_body,
 )
 from .threads import run_blocking
@@ -55,6 +57,7 @@ class AgentFriendlyMiddleware:
         self.config.validate()
         self.tool_registry = ToolRegistry()
         self._analytics = create_collector(self.config.analytics)
+        self._payment_gate = X402PaymentGate(self.config.monetization)
         rate_limit = self.config.access.rate_limit
         self._rate_limiter = (
             InMemoryRateLimiter(rate_limit.max_requests, rate_limit.window_seconds)
@@ -74,6 +77,8 @@ class AgentFriendlyMiddleware:
         Offer a tool to agents. It becomes callable at POST {base_path}/tools/{name} and is
         listed in the discovery files.
         """
+        if definition.price is not None:
+            parse_price(definition.price)
         self.tool_registry.register(definition, handler)
 
     # -----------------------------------------------------------------------
@@ -113,23 +118,32 @@ class AgentFriendlyMiddleware:
         if not context.is_agent and tool_call is None:
             return None, ResponseInstructions(varies_by_accept=has_markdown_version)
 
+        payment = None
         # Tools are only for agents, so their rules and prices apply whatever
         # `min_agent_tier` says.
         if tool_call or meets_minimum_tier(context.tier, config.min_agent_tier):
-            refusal = (
-                self._enforce_access(context)
-                or self._enforce_rate_limit(context)
-                or check_monetization(context, config.monetization)
-            )
+            refusal = self._enforce_access(context) or self._enforce_rate_limit(context)
             if refusal:
                 return refusal, nothing_to_do
+            decision = await self._payment_gate.check(
+                context, request.url, tool_call.pricing if tool_call else None
+            )
+            if isinstance(decision, PaymentRefusal):
+                self._track(
+                    context,
+                    decision.response.status,
+                    "payment-challenged",
+                    amountUsdc=decision.amount_usdc,
+                )
+                return decision.response, nothing_to_do
+            payment = decision
 
         mask_pii = should_mask_pii(context, config.privacy)
         if tool_call:
             result = ProcessResult(
                 context,
                 request.url,
-                instructions=ResponseInstructions(mask_pii=mask_pii),
+                instructions=ResponseInstructions(mask_pii=mask_pii, payment=payment),
             )
             return await self._respond_to_tool_call(tool_call, request, result), nothing_to_do
 
@@ -138,6 +152,7 @@ class AgentFriendlyMiddleware:
             and should_serve_markdown(context, config.detection.proactive_markdown),
             mask_pii=mask_pii,
             varies_by_accept=has_markdown_version,
+            payment=payment,
             headers=build_agent_response_headers(context, config.content, config.debug),
         )
 
@@ -201,7 +216,7 @@ class AgentFriendlyMiddleware:
     async def _respond_to_tool_call(
         self, tool_call: ToolCall, request: AgentRequest, result: ProcessResult
     ) -> EarlyResponse:
-        """Layer 6: run the tool. Its output still has to be masked."""
+        """Layer 6: run the tool. Its output still has to be masked and paid for."""
         variable_token = agent_context_variable.set(result.context)
         try:
             response = await run_tool_call(tool_call, request, result.context)
@@ -261,7 +276,34 @@ class AgentFriendlyMiddleware:
         response_headers: Mapping[str, str],
         body: bytes,
     ) -> ResponseChanges:
-        return await run_blocking(rewrite_body, result, status, response_headers, body, self.config)
+        changes = await run_blocking(
+            rewrite_body, result, status, response_headers, body, self.config
+        )
+        payment = result.instructions.payment
+        # Settled last, so that an agent does not pay for a request that failed.
+        if payment is None or not 200 <= status < 300:
+            return changes
+
+        settlement = await self._payment_gate.settle(payment, result.url)
+        if settlement.refusal:
+            refusal = settlement.refusal
+            return ResponseChanges(
+                refusal.status, refusal.body, refusal.headers, frozenset(response_headers)
+            )
+        self._track(
+            result.context,
+            status,
+            "payment-completed",
+            amountUsdc=units_to_usdc(payment.requirements["amount"]),
+            network=payment.requirements["network"],
+        )
+        # A shared cache would hand the paid content to the next agent for free.
+        headers = {
+            **changes.headers,
+            **settlement.receipt_headers,
+            "cache-control": private_cache_control({**response_headers, **changes.headers}),
+        }
+        return dataclasses.replace(changes, headers=headers)
 
     def record_response(
         self, result: ProcessResult, status: int, markdown_tokens: int | None = None
