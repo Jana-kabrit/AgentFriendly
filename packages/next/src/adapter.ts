@@ -1,225 +1,150 @@
 import {
-  AgentFriendlyMiddleware,
   agentContextStorage,
-  convertResponseToMarkdown,
+  AgentFriendlyMiddleware,
+  fromWebRequest,
+  needsBody,
+  toWebResponse,
 } from "@agent-friendly/core";
 import { NextResponse } from "next/server";
 
 import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
-import type { NextRequest, NextMiddleware } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
 
 /**
- * @agent-friendly/next — Next.js Middleware Adapter
+ * Marks a request that this adapter sends to the application itself.
  *
- * Creates a Next.js middleware function from the AgentFriendly config.
- * Designed to run in the Edge Runtime (no Node.js-only APIs in the middleware itself).
+ * A client can send this header too, and is then served like a browser. That gives it
+ * nothing it could not have by sending a browser's User-Agent.
+ */
+const INTERNAL_REQUEST_HEADER = "x-agentfriendly-internal";
+
+/**
+ * @agent-friendly/next — Next.js Adapter
  *
- * Usage (middleware.ts at the project root):
  * ```typescript
- * import { createAgentFriendlyMiddleware } from "@agent-friendly/next"
+ * // proxy.ts (Next.js 16) or middleware.ts (Next.js 14 and 15), next to the app directory
+ * import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
  *
- * export const middleware = createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true, signals: { "ai-train": false } },
- * })
+ * export default createAgentFriendlyMiddleware({ content: { markdown: true } });
  *
  * export const config = {
  *   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
- * }
+ * };
  * ```
  *
- * The middleware runs the full detection and access control pipeline on every
- * matching request. For human requests, it is a no-op (passthrough).
- * For agent requests, it may:
- * - Serve discovery files directly (llms.txt, agent.json, etc.)
- * - Deny access (403) based on policy rules
- * - Issue a payment challenge (402) for monetized routes
- * - Rate limit (429)
- * - Pass through with agent headers injected into the response
+ * People's requests continue to the page as usual. Next.js does not let middleware change
+ * the body of a page, so when an agent needs a different body, the adapter requests the
+ * page from the application, rewrites it, and answers with the result.
  *
- * HTML→Markdown conversion:
- * Next.js middleware runs on requests before routing, not on responses.
- * To convert HTML to markdown, the adapter intercepts the response from the
- * route handler by rewriting the request to a special /_agentfriendly/convert
- * route, or by using the middleware's response body modification capability.
- * In practice, markdown conversion is handled via a HOC on the route handler side.
- *
- * For the easiest integration, use `withAgentFriendly` on Route Handlers:
- * ```typescript
- * // app/docs/[slug]/route.ts
- * import { withAgentFriendly } from "@agent-friendly/next"
- *
- * export const GET = withAgentFriendly(async (request) => {
- *   const html = await renderPage(request)
- *   return new Response(html, { headers: { "Content-Type": "text/html" } })
- * })
- * ```
+ * To offer tools, pass an `AgentFriendlyMiddleware` instance with registered tools.
  */
+export function createAgentFriendlyMiddleware(
+  config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
+): (request: NextRequest, event: NextFetchEvent) => Promise<Response> {
+  const sdk = AgentFriendlyMiddleware.from(config);
 
-/**
- * Convert a Next.js NextRequest to the framework-agnostic AgentRequest shape.
- */
-function toAgentRequest(req: NextRequest): AgentRequest {
-  const headers: Record<string, string> = {};
-  for (const [key, value] of req.headers.entries()) {
-    headers[key.toLowerCase()] = value;
-  }
+  return async function agentFriendlyMiddleware(request, event): Promise<Response> {
+    if (request.headers.has(INTERNAL_REQUEST_HEADER)) return NextResponse.next();
 
-  const url = req.url;
-  const parsed = new URL(url);
-  const query: Record<string, string> = {};
-  for (const [key, value] of parsed.searchParams.entries()) {
-    query[key] = value;
-  }
-
-  // Normalize path: lowercase, strip trailing slash (except root)
-  const rawPath = parsed.pathname;
-  const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
-
-  return {
-    method: req.method,
-    url,
-    path,
-    headers,
-    body: null, // Next.js middleware does not read request bodies
-    query,
-    ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
-  };
-}
-
-/**
- * Convert a HandledResponse (from the orchestrator) to a NextResponse.
- */
-function toNextResponse(
-  status: number,
-  body: string | Buffer | null,
-  headers: Record<string, string>,
-): NextResponse {
-  const response = new NextResponse(body, { status });
-  for (const [key, value] of Object.entries(headers)) {
-    response.headers.set(key, value);
-  }
-  return response;
-}
-
-/**
- * Create a Next.js middleware function from an AgentFriendly configuration.
- * The returned middleware is compatible with Next.js 14+ (App Router and Pages Router).
- */
-export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}): NextMiddleware {
-  const sdk = new AgentFriendlyMiddleware(config);
-
-  return async function agentFriendlyMiddleware(
-    request: NextRequest,
-  ): Promise<NextResponse | undefined> {
-    const agentRequest = toAgentRequest(request);
-    const result = await sdk.process(agentRequest);
-
-    // Store context for downstream access via getAgentContext()
-    // Note: AsyncLocalStorage works in Node.js runtime but not Edge Runtime.
-    // For Edge Runtime, context is passed via request headers.
-    agentContextStorage.run(result.context, () => {});
-
-    // Pass context to route handlers via request headers (Edge Runtime compatible)
-    const contextHeader = JSON.stringify({
-      tier: result.context.tier,
-      isAgent: result.context.isAgent,
-      requestId: result.context.requestId,
-      agentName: result.context.matchedAgent?.agentName ?? null,
-    });
-
+    const result = await sdk.process(toAgentRequest(request));
+    let response: Response;
     if (result.earlyResponse) {
-      const { earlyResponse } = result;
-      if (earlyResponse.handled) {
-        return toNextResponse(earlyResponse.status, earlyResponse.body, {
-          ...earlyResponse.headers,
-          "x-agentfriendly-context": contextHeader,
-        });
-      }
+      response = toWebResponse(result.earlyResponse, request.method);
+    } else if (needsBody(result)) {
+      response = await sdk.finalize(result, await fetchFromApplication(request));
+    } else {
+      response = continueToPage(result.instructions);
+      sdk.recordResponse(result, response.status);
     }
-
-    // Passthrough: let the request reach the route handler
-    // Inject agent headers via NextResponse.next()
-    const response = NextResponse.next();
-
-    // Inject all agent response headers
-    for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
-      response.headers.set(key, value);
-    }
-
-    // Signal to route handlers that markdown conversion is desired
-    if (result.contentInstructions.convertToMarkdown) {
-      response.headers.set("x-agentfriendly-convert-markdown", "1");
-    }
-
-    response.headers.set("x-agentfriendly-context", contextHeader);
-
+    event.waitUntil(sdk.flush());
     return response;
   };
 }
 
 /**
- * Higher-Order Component for Next.js Route Handlers (App Router).
+ * Apply all layers to a single Route Handler, without a middleware file:
  *
- * Wraps a GET/POST/etc handler and:
- * 1. Reads the AgentContext injected by the middleware
- * 2. Intercepts the HTML response and converts it to markdown if requested
- * 3. Injects Content-Signal and debug headers
- *
- * This is the recommended way to use @agentfriendly with the App Router
- * alongside the middleware setup.
+ * ```typescript
+ * // app/reports/route.ts
+ * export const GET = withAgentFriendly(async (request) => {
+ *   const agent = getAgentContext();
+ *   return new Response("<html>...</html>", { headers: { "Content-Type": "text/html" } });
+ * }, { access: { agentTypes: { "training-crawler": "deny-all" } } });
+ * ```
  */
-export function withAgentFriendly(
-  handler: (request: NextRequest) => Promise<Response>,
-): (request: NextRequest) => Promise<Response> {
-  return async function wrappedHandler(request: NextRequest): Promise<Response> {
-    const shouldConvert = request.headers.get("x-agentfriendly-convert-markdown") === "1";
-    const agentHeaders = extractAgentHeaders(request.headers);
+export function withAgentFriendly<RouteContext>(
+  handler: (request: NextRequest, context: RouteContext) => Promise<Response> | Response,
+  config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
+): (request: NextRequest, context: RouteContext) => Promise<Response> {
+  const sdk = AgentFriendlyMiddleware.from(config);
 
-    const response = await handler(request);
-
-    // If the response is not HTML or conversion was not requested, inject headers and return
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!shouldConvert || !contentType.includes("text/html")) {
-      const mutableResponse = new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
-        headers: response.headers,
-      });
-      for (const [key, value] of Object.entries(agentHeaders)) {
-        mutableResponse.headers.set(key, value);
-      }
-      return mutableResponse;
+  return async function agentFriendlyHandler(request, context): Promise<Response> {
+    const agentRequest = toAgentRequest(request);
+    if (request.headers.has(INTERNAL_REQUEST_HEADER)) {
+      // The middleware has already applied its rules and will rewrite the response.
+      const agentContext = await sdk.identify(agentRequest);
+      return agentContextStorage.run(agentContext, () => handler(request, context));
     }
-
-    // Convert HTML to markdown
-    const htmlBody = await response.text();
-    const conversionResult = await convertResponseToMarkdown(
-      htmlBody,
-      request.url,
-      [], // additionalStripSelectors from SDK config would be passed here
-    );
-
-    const markdownResponse = new Response(conversionResult.markdown, {
-      status: response.status,
-      headers: {
-        "Content-Type": "text/markdown; charset=utf-8",
-        "x-markdown-tokens": String(conversionResult.estimatedTokens),
-        ...agentHeaders,
-      },
-    });
-
-    return markdownResponse;
+    return sdk.handle(agentRequest, () => handler(request, context));
   };
 }
 
-/** Extract all X-AgentFriendly-* headers from a request, to re-inject into the response. */
-function extractAgentHeaders(headers: Headers): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const [key, value] of headers.entries()) {
-    if (key.startsWith("x-agentfriendly-") || key === "content-signal") {
-      result[key] = value;
-    }
-  }
-  return result;
+function toAgentRequest(request: NextRequest): AgentRequest {
+  const { headers, nextUrl } = request;
+  // Behind a proxy or `next start`, request.url has the internal host name.
+  const publicUrl = new URL(nextUrl.href);
+  const host = headers.get("x-forwarded-host") ?? headers.get("host");
+  const protocol = headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const candidate = `${protocol ?? publicUrl.protocol.replace(":", "")}://${host}${nextUrl.pathname}${nextUrl.search}`;
+  return fromWebRequest(request, {
+    publicUrl: URL.canParse(candidate) ? candidate : publicUrl.href,
+  });
 }
+
+/** Let Next.js render the page, with the headers of the decision added to its response. */
+function continueToPage({
+  headers,
+  variesByAccept,
+}: {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly variesByAccept: boolean;
+}): NextResponse {
+  const response = NextResponse.next({ headers });
+  // The content type is not known yet, but the path is one that has a markdown version.
+  if (variesByAccept) response.headers.append("vary", "Accept");
+  return response;
+}
+
+/** Request the same page from this application, as a browser would receive it. */
+async function fetchFromApplication(request: NextRequest): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.set(INTERNAL_REQUEST_HEADER, "1");
+  headers.set("accept-encoding", "identity");
+  const host = request.headers.get("host");
+  if (host && !headers.has("x-forwarded-host")) headers.set("x-forwarded-host", host);
+  for (const name of CONNECTION_HEADERS) headers.delete(name);
+
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const response = await fetch(request.nextUrl, {
+    method: request.method,
+    headers,
+    redirect: "manual",
+    cache: "no-store",
+    ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+  } as RequestInit);
+
+  // `fetch` has already decoded the body, so these no longer describe it.
+  const responseHeaders = new Headers(response.headers);
+  for (const name of [...CONNECTION_HEADERS, "content-encoding"]) responseHeaders.delete(name);
+  return new Response(response.body, { status: response.status, headers: responseHeaders });
+}
+
+/** Headers that belong to one connection and must not be copied to another. */
+const CONNECTION_HEADERS = [
+  "connection",
+  "content-length",
+  "host",
+  "keep-alive",
+  "transfer-encoding",
+  "upgrade",
+];

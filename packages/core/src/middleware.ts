@@ -214,8 +214,8 @@ export class AgentFriendlyMiddleware {
     };
   }
 
-  /** Layers 0 and 8: work out who is asking, and on whose behalf. */
-  private async identify(request: AgentRequest): Promise<AgentContext> {
+  /** Layers 0 and 8: work out who is asking, and on whose behalf, without applying any rule. */
+  async identify(request: AgentRequest): Promise<AgentContext> {
     const context = await runDetectionPipeline(request, this.config.detection);
     if (!this.config.multiTenancy.enabled) return context;
 

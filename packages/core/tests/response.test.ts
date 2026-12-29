@@ -84,21 +84,16 @@ describe("markdown for agents", () => {
     expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"]);
   });
 
-  it("is private when it was not asked for, so that no cache serves it to people", async () => {
-    const response = await handleAsAgent({}, () =>
-      htmlResponse(PAGE, { "cache-control": "public, max-age=600" }),
-    );
-    expect(response.headers.get("cache-control")).toBe("private");
-  });
-
-  it("stays cacheable by Accept when it was asked for", async () => {
-    const response = await handleAsAgent(
-      {},
-      () => htmlResponse(PAGE, { "cache-control": "public, max-age=600", vary: "Cookie" }),
-      { accept: "text/markdown" },
-    );
-    expect(response.headers.get("cache-control")).toBe("public, max-age=600");
-    expect(response.headers.get("vary")).toBe("Cookie, Accept");
+  it("is private, because not every shared cache looks at Vary", async () => {
+    for (const accept of ["*/*", "text/markdown"]) {
+      const response = await handleAsAgent(
+        {},
+        () => htmlResponse(PAGE, { "cache-control": "public, max-age=600", vary: "Cookie" }),
+        { accept },
+      );
+      expect(response.headers.get("cache-control")).toBe("private");
+      expect(response.headers.get("vary")).toBe("Cookie, Accept");
+    }
   });
 
   it("does not weaken no-store", async () => {

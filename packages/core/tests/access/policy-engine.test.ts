@@ -147,7 +147,7 @@ describe("allow-public", () => {
   };
 
   it("limits an agent type to the allowed paths", () => {
-    const decisionFor = (path: string) =>
+    const decisionFor = (path: string): string =>
       evaluatePolicy(makeContext({ path, agentCategory: "training-crawler" }), config).decision;
     expect(decisionFor("/docs/intro")).toBe("allow");
     expect(decisionFor("/pricing")).toBe("deny");
@@ -155,7 +155,7 @@ describe("allow-public", () => {
 
   it("means every path that is not denied when no path is listed as allowed", () => {
     const open: AccessConfig = { ...config, allow: [], deny: ["/admin/**"] };
-    const decisionFor = (path: string) =>
+    const decisionFor = (path: string): string =>
       evaluatePolicy(makeContext({ path, agentCategory: "training-crawler" }), open).decision;
     expect(decisionFor("/pricing")).toBe("allow");
     expect(decisionFor("/admin/users")).toBe("deny");

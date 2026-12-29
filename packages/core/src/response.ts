@@ -6,7 +6,7 @@ import type { HandledResponse } from "./types/agent-response.js";
 import type { ResolvedConfig } from "./types/config.js";
 
 /** Statuses that must not have a body. `Response` throws if one is given. */
-const BODILESS_STATUSES = new Set([101, 204, 205, 304]);
+export const BODILESS_STATUSES = new Set([101, 204, 205, 304]);
 
 /**
  * Headers that describe the original body byte for byte. Once the body changes they are
@@ -80,7 +80,7 @@ export async function rewriteResponse(
   const isTextual = isHtml(contentType) || isJson(contentType) || isText(contentType);
   const isRewritable =
     (instructions.convertToMarkdown && isHtml(contentType)) || (instructions.maskPii && isTextual);
-  if (!isRewritable || response.body === null) {
+  if (!isRewritable || response.body === null || context.method === "HEAD") {
     return { response: withHeaders(response, headers), markdownTokens: null };
   }
   if ((headers.get("content-encoding") ?? "identity") !== "identity") {
@@ -112,9 +112,9 @@ export async function rewriteResponse(
 
   if (body !== originalBody) {
     for (const name of BODY_SPECIFIC_HEADERS) headers.delete(name);
-    // Without `Accept: text/markdown`, the URL and all Vary fields equal those of a
-    // browser request, so only a private response is safe from being cached for people.
-    if (!context.requestedMarkdown || instructions.maskPii) makePrivate(headers);
+    // Several CDNs ignore `Vary: Accept` and cache by URL alone. A shared cache must never
+    // hold this version, or it would serve markdown to people.
+    makePrivate(headers);
   }
   return { response: withHeaders(response, headers, body), markdownTokens };
 }

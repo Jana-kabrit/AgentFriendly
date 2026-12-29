@@ -24,9 +24,9 @@ export { AgentFriendlyMiddleware, getAgentContext, agentContextStorage } from ".
 export type { ProcessResult, ResponseInstructions } from "./middleware.js";
 
 // Building blocks for framework adapters
-export { fromNodeRequest, fromWebRequest, normalizePath } from "./request.js";
-export { applyResponseHeaders, needsBody, toWebResponse } from "./response.js";
-export type { NodeRequestLike, WebRequestOptions } from "./request.js";
+export { fromWebRequest, normalizePath } from "./request.js";
+export { needsBody, toWebResponse } from "./response.js";
+export type { WebRequestOptions } from "./request.js";
 
 // Config
 export { resolveConfig } from "./config.js";
