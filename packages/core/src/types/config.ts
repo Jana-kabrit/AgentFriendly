@@ -127,60 +127,33 @@ export interface DiscoveryConfig {
 // Layer 2: Content
 // ---------------------------------------------------------------------------
 
+/** What AI systems may use the content for (https://contentsignals.org). */
 export interface ContentSignalsConfig {
-  /**
-   * May this site's content be used for LLM training/fine-tuning?
-   * Default: false (opt-out of training by default)
-   */
+  /** Training or fine-tuning models. Default: false */
   "ai-train"?: boolean;
-  /**
-   * May this site's content be used for real-time retrieval (RAG, context injection)?
-   * Default: true
-   */
+  /** Input to a model at request time, such as retrieval or grounding. Default: true */
   "ai-input"?: boolean;
-  /**
-   * May this site's content be used for traditional search indexing?
-   * Default: true
-   */
+  /** Building a search index. Default: true */
   search?: boolean;
 }
 
 export interface ContentConfig {
-  /**
-   * Whether to enable the HTML→markdown conversion pipeline.
-   * Default: true
-   */
+  /** Whether to convert HTML responses to markdown for agents. Default: true */
   markdown?: boolean;
 
-  /**
-   * Content-Signal HTTP response headers to include on all responses.
-   * Declares AI usage rights under EU Directive 2019/790.
-   */
+  /** Sent to agents in the `Content-Signal` response header. */
   signals?: ContentSignalsConfig;
 
   /**
-   * Routes to never convert to markdown, even for agent requests.
-   * Supports glob patterns. Useful for API endpoints that return JSON.
-   * Default: ["/api/**", "*.json"]
+   * Path patterns that are never converted. Paths with an `api` segment and paths ending
+   * in `.json` are always excluded.
    */
   excludeFromMarkdown?: string[];
 
-  /**
-   * Whether to include the x-markdown-tokens header in markdown responses.
-   * Default: true
-   */
+  /** Whether to send the estimated token count as `x-markdown-tokens`. Default: true */
   tokenHeader?: boolean;
 
-  /**
-   * Whether to serve markdown at <url>.md (e.g., /docs/intro.md → markdown version of /docs/intro).
-   * Default: true
-   */
-  mdUrlSuffix?: boolean;
-
-  /**
-   * Custom CSS selectors for elements to strip before markdown conversion.
-   * Added to the default list (nav, footer, aside, .ads, .cookie-banner, etc.).
-   */
+  /** CSS selectors to remove before conversion, in addition to the built-in list. */
   stripSelectors?: string[];
 }
 

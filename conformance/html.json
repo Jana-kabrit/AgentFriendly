@@ -1,0 +1,100 @@
+{
+  "description": "HTML pages at https://shop.example/docs/intro and the exact markdown both converters must produce.",
+  "cases": [
+    {
+      "label": "title and description become front matter",
+      "html": "<html><head><title>A: \"quoted\" title</title><meta name=\"description\" content=\"Crème & more\"></head><body><h1>Guide</h1><h2>Setup</h2></body></html>",
+      "markdown": "---\ntitle: \"A: \\\"quoted\\\" title\"\ndescription: \"Crème & more\"\n---\n\n# Guide\n\n## Setup\n"
+    },
+    {
+      "label": "title of an inline SVG is not the page title",
+      "html": "<body><svg><title>Icon</title></svg><p>Text</p></body>",
+      "markdown": "Text\n"
+    },
+    {
+      "label": "emphasis, strikethrough and inline code",
+      "html": "<p>Some <b>bold</b>, <em>italic</em>, <del>old</del> and <code>code()</code>.</p>",
+      "markdown": "Some **bold**, *italic*, ~~old~~ and `code()`.\n"
+    },
+    {
+      "label": "relative links and images",
+      "html": "<p><a href=\"../pricing\">Pricing</a> <a href=\"#top\">Top</a> <a href=\"mailto:a@b.io\">Mail</a> <img src=\"/x.png\" alt=\"X\"></p>",
+      "markdown": "[Pricing](https://shop.example/pricing) [Top](https://shop.example/docs/intro#top) [Mail](mailto:a@b.io) ![X](https://shop.example/x.png)\n"
+    },
+    {
+      "label": "links relative to a base element",
+      "html": "<html><head><base href=\"/en/\"></head><body><p><a href=\"faq\">FAQ</a></p></body></html>",
+      "markdown": "[FAQ](https://shop.example/en/faq)\n"
+    },
+    {
+      "label": "nested and ordered lists",
+      "html": "<ul><li>one<ol start=\"9\"><li>ninth</li><li>tenth</li></ol></li><li><p>two</p><p>more</p></li></ul><p>After</p>",
+      "markdown": "- one\n  9. ninth\n  10. tenth\n- two\n\n  more\n\nAfter\n"
+    },
+    {
+      "label": "table with a pipe in a cell",
+      "html": "<table><thead><tr><th>Plan</th><th>Price</th></tr></thead><tbody><tr><td>Pro</td><td>$20 | month</td></tr></tbody></table>",
+      "markdown": "| Plan | Price |\n| --- | --- |\n| Pro | $20 \\| month |\n"
+    },
+    {
+      "label": "code block with a language",
+      "html": "<pre><code class=\"language-python\">def run():\n    return 1\n</code></pre>",
+      "markdown": "```python\ndef run():\n    return 1\n```\n"
+    },
+    {
+      "label": "preformatted text without a code element",
+      "html": "<pre>line one\n  line two</pre>",
+      "markdown": "```\nline one\n  line two\n```\n"
+    },
+    {
+      "label": "code that contains a fence",
+      "html": "<pre><code>```\ninner\n```</code></pre>",
+      "markdown": "````\n```\ninner\n```\n````\n"
+    },
+    {
+      "label": "entities are decoded once",
+      "html": "<p>Tom &amp; Jerry &copy; 2026</p>",
+      "markdown": "Tom & Jerry © 2026\n"
+    },
+    {
+      "label": "main element wins over everything around it",
+      "html": "<div>Outside</div><main><p>Inside</p></main><div>After</div>",
+      "markdown": "Inside\n"
+    },
+    {
+      "label": "a single article wins over everything around it",
+      "html": "<div>Outside</div><article><p>Inside</p></article>",
+      "markdown": "Inside\n"
+    },
+    {
+      "label": "all articles of a list page are kept",
+      "html": "<article><p>First</p></article><article><p>Second</p></article>",
+      "markdown": "First\n\nSecond\n"
+    },
+    {
+      "label": "page furniture is removed",
+      "html": "<nav>Menu</nav><aside><article>Related</article></aside><div class=\"cookie-banner\">Accept cookies</div><div class=\"social-links\">Follow us</div><script>alert(1)</script><style>p{}</style><div role=\"dialog\">Subscribe</div><span aria-hidden=\"true\">★</span><h1>Title</h1><footer>Imprint</footer>",
+      "markdown": "# Title\n"
+    },
+    {
+      "label": "the page itself is kept, whatever its class names are",
+      "html": "<html class=\"has-cookie-banner\"><body class=\"nav sidebar cookie-consent-open\"><div id=\"app\" class=\"social-theme\"><h1>Title</h1></div></body></html>",
+      "markdown": "# Title\n"
+    },
+    {
+      "label": "main content inside a noise element is kept",
+      "html": "<div class=\"sidebar\"><main><p>Inside</p></main></div>",
+      "markdown": "Inside\n"
+    },
+    {
+      "label": "unclosed elements",
+      "html": "<p>Unclosed <b>bold",
+      "markdown": "Unclosed **bold**\n"
+    },
+    {
+      "label": "empty document",
+      "html": "",
+      "markdown": "\n"
+    }
+  ]
+}

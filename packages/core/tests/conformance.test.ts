@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { matchesAnyPattern } from "../src/access/path-patterns.js";
+import { htmlToMarkdown } from "../src/content/html-to-markdown.js";
 import { runDetectionPipeline } from "../src/detection/pipeline.js";
 import { analyzeAcceptHeader } from "../src/detection/signal-accept-header.js";
 import { clearSignatureDirectories } from "../src/detection/signature-directory.js";
@@ -17,6 +18,9 @@ interface RequestFixture {
 }
 interface PathPatternFixture {
   cases: Array<{ pattern: string; path: string; matches: boolean }>;
+}
+interface HtmlFixture {
+  cases: Array<{ label: string; html: string; markdown: string }>;
 }
 interface SignatureFixture {
   signatureAgentHost: string;
@@ -57,6 +61,13 @@ describe("path patterns", () => {
   const { cases } = readFixture<PathPatternFixture>("path-patterns.json");
   it.each(cases)("$pattern against $path → $matches", ({ pattern, path, matches }) => {
     expect(matchesAnyPattern(path, [pattern])).toBe(matches);
+  });
+});
+
+describe("HTML to markdown", () => {
+  const { cases } = readFixture<HtmlFixture>("html.json");
+  it.each(cases)("$label", ({ html, markdown }) => {
+    expect(htmlToMarkdown(html, "https://shop.example/docs/intro").markdown).toBe(markdown);
   });
 });
 
