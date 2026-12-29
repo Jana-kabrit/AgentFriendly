@@ -1,5 +1,7 @@
 # webagents.md — In-Browser Tool Discovery
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 `webagents.md` is a proposed specification by browser-use that lets websites expose JavaScript functions to AI agents for direct in-browser invocation. It functions as "robots.txt for AI tools" — instead of telling crawlers which URLs to avoid, it tells agents which functions they can call.

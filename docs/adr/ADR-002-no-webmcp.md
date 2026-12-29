@@ -1,6 +1,6 @@
 # ADR-002: Exclude WebMCP from Core Scope
 
-**Status**: Accepted  
+**Status**: Accepted. Confirmed in December 2026: WebMCP is still an origin trial  
 **Date**: March 2026
 
 ## Context

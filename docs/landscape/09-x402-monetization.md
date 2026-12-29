@@ -1,5 +1,7 @@
 # x402 Protocol — Agent-Native Micropayments
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 x402 is an open internet-native payment protocol built on HTTP status code 402 ("Payment Required"), which had been reserved but unused since HTTP was created in 1997. It was launched by Coinbase in May 2025 and enables autonomous AI agents to pay for API access and content in milliseconds, without accounts, KYC, or human intervention.
