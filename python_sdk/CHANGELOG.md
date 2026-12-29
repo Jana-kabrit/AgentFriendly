@@ -55,6 +55,8 @@ All notable changes to the Python SDK. The format follows
 - `MonetizationConfig.exempt` accepts path patterns, and the domain or ID of a verified agent.
   A claimed name is not enough.
 - `MonetizationConfig.fallback` is replaced by `tollbit_paywall_subdomain`.
+- Django: an option in `settings.AGENTFRIENDLY` that does not exist is reported. The setting
+  can also be the dotted path of an `AgentFriendlyMiddleware` with registered tools.
 
 ### Fixed
 
@@ -99,6 +101,7 @@ All notable changes to the Python SDK. The format follows
 - Analytics events are recorded. The SDK described events, but created none.
 - Payments are verified. The fields of a payment were compared with the price, but nobody
   checked its signature or executed it, so a payment could be written by hand.
+- Django: streams and files no longer end in a server error for agents, and JSON is masked.
 
 ### Removed
 
