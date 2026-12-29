@@ -52,66 +52,43 @@ export interface DetectionConfig {
 // ---------------------------------------------------------------------------
 
 export interface LlmsTxtConfig {
-  /** The H1 title for the generated llms.txt. Default: the site's domain name. */
+  /** Title of the site. Default: its host name */
   title?: string;
-  /** The blockquote summary for the generated llms.txt. */
+  /** One-sentence summary of the site. */
   description?: string;
-  /**
-   * Manual page entries to include in the generated llms.txt
-   * (in addition to auto-discovered routes with agentMeta annotations).
-   */
+  /** Pages to list. URLs may be relative. */
   manualEntries?: Array<{
     url: string;
+    /** Link text. Default: the URL */
+    title?: string;
     description: string;
+    /** Heading to list the page under. Default: "Pages" */
     section?: string;
   }>;
-  /**
-   * Routes to exclude from the auto-generated llms.txt.
-   * Supports glob patterns (e.g., "/admin/**", "/internal/**").
-   */
-  excludeRoutes?: string[];
 }
 
 export interface DiscoveryConfig {
   /**
    * Public origin of the site, e.g. "https://example.com". Signed requests are only
-   * accepted for this origin, so agents cannot be verified without it.
+   * accepted for this origin, so agents cannot be verified without it. Generated links use
+   * it as well, and otherwise the origin of the request.
    */
   siteUrl?: string;
 
-  /**
-   * Configuration for the auto-generated /llms.txt.
-   * Set to false to disable the llms.txt endpoint entirely.
-   */
+  /** Content of /llms.txt, or false to not serve it. */
   llmsTxt?: LlmsTxtConfig | false;
 
-  /**
-   * Whether to serve the AHP manifest at /.well-known/agent.json.
-   * Default: true
-   */
+  /** Whether to serve the AHP manifest at /.well-known/agent.json. Default: true */
   agentJson?: boolean;
 
-  /**
-   * Whether to auto-generate and serve /webagents.md from registered tools.
-   * Default: true
-   */
+  /** Whether to serve /webagents.md. Default: true */
   webagentsMd?: boolean;
 
-  /**
-   * Whether to serve /.well-known/agent-tools.json with full JSON Schema v7 definitions.
-   * Default: true
-   */
+  /** Whether to serve /.well-known/agent-tools.json. Default: true */
   agentTools?: boolean;
 
-  /**
-   * AHP MODE2: configuration for the knowledge base used to answer agent questions
-   * at POST /agent/converse. If omitted, MODE2 is disabled.
-   */
+  /** Answers questions sent to POST {tools.basePath}/converse. Default: not available */
   converseEndpoint?: {
-    /**
-     * Custom handler for converse requests.
-     * Receives the agent's question and returns an answer.
-     */
     handler: (
       question: string,
       context?: Record<string, unknown>,

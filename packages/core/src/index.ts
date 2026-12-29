@@ -48,8 +48,6 @@ export {
   generateAgentJson,
   generateWebagentsMd,
   generateAgentToolsJson,
-  isDiscoveryPath,
-  serveDiscoveryFile,
 } from "./discovery/index.js";
 
 // Layer 2: Content
