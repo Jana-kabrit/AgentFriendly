@@ -1,122 +1,131 @@
+import { matchesAnyPattern } from "../access/path-patterns.js";
+
 import { BUILT_IN_PII_PATTERNS } from "./pii-patterns.js";
 
+import type { PiiPattern } from "./pii-patterns.js";
 import type { AgentContext } from "../types/agent-context.js";
 import type { PrivacyConfig } from "../types/config.js";
 
 /**
  * Layer 5 — PII Masker
  *
- * Masks or tokenizes PII in text content before it is sent to agents.
+ * Replaces personal data with placeholders such as [EMAIL] before a response is sent to an
+ * agent. Masking is one-way: the original value cannot be recovered from the output.
  *
- * Two modes:
- * 1. One-way masking (default): replaces PII with placeholder strings like [EMAIL].
- *    Simple, fast, irreversible. The agent cannot recover the original value.
- *
- * 2. Reversible tokenization: replaces PII with deterministic tokens like
- *    [EMAIL:tok_a1b2c3d4]. The original value can be recovered by the site's
- *    backend for "round-trip" agentic workflows (where the agent returns the
- *    token and the server looks up the real value).
- *
- * Field-level masking:
- * Tools can declare `piiFields: ["user.email", "address"]` in their `agentMeta`.
- * When a tool response is served to an agent, those JSON fields are masked in
- * the serialized response before transmission.
- *
- * Scope-awareness:
- * When `tenantContext` is present (Layer 8 multi-tenancy), the masker uses the
- * tenant's permission scopes to determine whether a field should be masked.
- * Fields declared in a scope like `read:user:email` are unmasked for agents
- * that have been granted that scope.
+ * A delegation token (Layer 8) can lift masking for one kind of data with a scope such as
+ * `reveal:email`, where the part after the colon is a pattern name or a JSON field path.
  */
 
-/**
- * Mask all PII in a plaintext/markdown string.
- * Used for the HTML→markdown layer output.
- */
-export function maskTextContent(text: string, config: PrivacyConfig): string {
-  if (!config.enabled) return text;
+const REVEAL_SCOPE_PREFIX = "reveal:";
+const REDACTED = "[REDACTED]";
 
-  const patterns = [
-    ...BUILT_IN_PII_PATTERNS,
-    ...(config.additionalPatterns ?? []).map((pattern, i) => ({
-      name: `custom-${i}`,
-      pattern,
-      placeholder: "[REDACTED]",
-    })),
-  ];
-
-  let masked = text;
-  for (const { pattern, placeholder } of patterns) {
-    // Reset lastIndex for global regexes
-    pattern.lastIndex = 0;
-    masked = masked.replace(pattern, placeholder);
-  }
-
-  return masked;
+/** Whether responses for this request have to be masked. */
+export function shouldMaskPii(context: AgentContext, config: PrivacyConfig): boolean {
+  return (
+    config.enabled === true &&
+    context.isAgent &&
+    matchesAnyPattern(context.path, config.applyToRoutes ?? ["**"]) &&
+    !matchesAnyPattern(context.path, config.excludeRoutes ?? [])
+  );
 }
 
 /**
- * Mask specific fields in a JSON object before serializing for the agent.
+ * Mask all PII in a text. Returns the text unchanged when masking is disabled.
  *
- * `piiFields` supports dot notation for nested fields:
- * - "email"           → obj.email
- * - "user.email"      → obj.user.email
- * - "addresses[].zip" → mask 'zip' in every element of obj.addresses array
- *
- * Fields that do not exist in the object are silently skipped.
+ * @param context - When given, data that the request's delegation token reveals is kept
  */
-export function maskJsonFields(
-  obj: Record<string, unknown>,
+export function maskTextContent(
+  text: string,
+  config: PrivacyConfig,
+  context?: AgentContext,
+): string {
+  if (!config.enabled) return text;
+  const revealed = revealedNames(context);
+
+  return allPatterns(config)
+    .filter(({ name }) => !revealed.has(name))
+    .reduce(
+      (masked, { pattern, placeholder, isPii }) =>
+        masked.replace(pattern, (match) => (isPii && !isPii(match) ? match : placeholder)),
+      text,
+    );
+}
+
+/** Built-in patterns plus the site's own, which are made global so that every match is masked. */
+function allPatterns(config: PrivacyConfig): readonly PiiPattern[] {
+  const customPatterns = (config.additionalPatterns ?? []).map((pattern, index) => ({
+    name: `custom-${index}`,
+    pattern: pattern.global ? pattern : new RegExp(pattern.source, `${pattern.flags}g`),
+    placeholder: REDACTED,
+  }));
+  return [...customPatterns, ...BUILT_IN_PII_PATTERNS];
+}
+
+/** A string literal in JSON text, with the colon that follows it if it is a key. */
+const JSON_STRING_LITERAL = /"(?:[^"\\]|\\.)*"(\s*:)?/g;
+
+/**
+ * Mask PII in the string values of a JSON document. Works on the text itself, so that
+ * keys, formatting and large numbers come out exactly as they went in.
+ */
+export function maskJsonText(json: string, config: PrivacyConfig, context?: AgentContext): string {
+  if (!config.enabled) return json;
+  if (!isJson(json)) return maskTextContent(json, config, context);
+  return json.replace(JSON_STRING_LITERAL, (literal, colon: string | undefined) => {
+    if (colon !== undefined) return literal;
+    const value = JSON.parse(literal) as string;
+    const masked = maskTextContent(value, config, context);
+    return masked === value ? literal : JSON.stringify(masked);
+  });
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Mask specific fields of a JSON value, whatever they contain. Used for the `piiFields` of
+ * a tool. Does not change the original.
+ *
+ * Field paths use dots, and reach into arrays without extra syntax:
+ * - "email"      → value.email
+ * - "users.email" → the email of every element of value.users
+ */
+export function maskJsonFields<Value>(
+  value: Value,
   piiFields: readonly string[],
   context: AgentContext,
-): Record<string, unknown> {
-  if (piiFields.length === 0) return obj;
+): Value {
+  const revealed = revealedNames(context);
+  return piiFields
+    .filter((fieldPath) => !revealed.has(fieldPath))
+    .reduce((masked, fieldPath) => maskFieldPath(masked, fieldPath.split(".")) as Value, value);
+}
 
-  // Determine which fields are allowed by the tenant's granted scopes
-  const grantedScopes = context.tenantContext?.grantedScopes ?? [];
-  const unmaskedFields = new Set(
-    grantedScopes.filter((s) => s.startsWith("reveal:")).map((s) => s.replace("reveal:", "")),
+function maskFieldPath(value: unknown, [fieldName, ...remainingPath]: string[]): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => maskFieldPath(item, [fieldName ?? "", ...remainingPath]));
+  }
+  if (value === null || typeof value !== "object" || !fieldName || !(fieldName in value)) {
+    return value;
+  }
+  const fieldValue = (value as Record<string, unknown>)[fieldName];
+  return {
+    ...value,
+    [fieldName]: remainingPath.length === 0 ? REDACTED : maskFieldPath(fieldValue, remainingPath),
+  };
+}
+
+function revealedNames(context: AgentContext | undefined): ReadonlySet<string> {
+  const scopes = context?.tenantContext?.grantedScopes ?? [];
+  return new Set(
+    scopes
+      .filter((scope) => scope.startsWith(REVEAL_SCOPE_PREFIX))
+      .map((scope) => scope.slice(REVEAL_SCOPE_PREFIX.length)),
   );
-
-  // Deep-clone the object so we do not mutate the original response
-  const result = deepClone(obj);
-
-  for (const fieldPath of piiFields) {
-    if (unmaskedFields.has(fieldPath)) continue;
-    maskFieldPath(result, fieldPath.split("."));
-  }
-
-  return result;
-}
-
-/** Recursively mask a field at a dot-notation path. */
-function maskFieldPath(obj: Record<string, unknown>, pathParts: string[]): void {
-  if (pathParts.length === 0 || typeof obj !== "object" || obj === null) return;
-
-  const [head, ...rest] = pathParts;
-  if (!head) return;
-
-  if (rest.length === 0) {
-    // Terminal node — mask the value
-    if (head in obj) {
-      obj[head] = "[REDACTED]";
-    }
-    return;
-  }
-
-  const child = obj[head];
-  if (Array.isArray(child)) {
-    for (const item of child) {
-      if (typeof item === "object" && item !== null) {
-        maskFieldPath(item as Record<string, unknown>, rest);
-      }
-    }
-  } else if (typeof child === "object" && child !== null) {
-    maskFieldPath(child as Record<string, unknown>, rest);
-  }
-}
-
-/** Simple recursive deep clone for plain JSON objects. */
-function deepClone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
 }

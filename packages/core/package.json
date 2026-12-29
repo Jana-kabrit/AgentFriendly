@@ -64,20 +64,23 @@
   },
   "dependencies": {
     "@agent-friendly/ua-database": "workspace:*",
-    "@noble/ed25519": "^2.1.0",
+    "@cfworker/json-schema": "^4.2.0",
+    "@joplin/turndown-plugin-gfm": "^1.0.73",
+    "@mixmark-io/domino": "^2.3.0",
     "jose": "^5.9.0",
-    "micromatch": "^4.0.8"
+    "picomatch": "^4.0.7",
+    "web-bot-auth": "^0.3.0"
   },
   "devDependencies": {
-    "@mozilla/readability": "^0.5.0",
-    "@types/jsdom": "^28.0.0",
-    "@types/micromatch": "^4.0.9",
     "@types/node": "^22.19.15",
+    "@types/picomatch": "^4.0.3",
     "@types/turndown": "^5.0.4",
     "@vitest/coverage-v8": "^2.0.0",
-    "jsdom": "^28.1.0",
+    "@x402/core": "^2.35.0",
+    "@x402/evm": "^2.35.0",
     "turndown": "^7.2.0",
     "typescript": "^5.5.0",
+    "viem": "^2.58.16",
     "vitest": "^2.0.0"
   },
   "peerDependencies": {

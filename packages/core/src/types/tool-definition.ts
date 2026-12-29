@@ -38,97 +38,62 @@ export interface ToolInputSchema {
   readonly additionalProperties?: boolean;
 }
 
-/**
- * Pricing policy for an individual tool.
- * If omitted, the tool is free to call.
- */
+/** Price of a tool. A tool without a price is free to call. */
 export interface ToolPricingPolicy {
-  /** The billing model for this tool. */
-  readonly model: "per-request" | "per-token" | "free";
-  /**
-   * The amount charged per unit.
-   * For "per-request": USDC per call.
-   * For "per-token": USDC per 1,000 output tokens.
-   * Omit for "free".
-   */
+  readonly model: "per-request" | "free";
+  /** USDC per call, e.g. 0.01. Required for "per-request". */
   readonly amount?: number;
-  /** Currency: always "USDC" for x402. Omit for free tools. */
-  readonly currency?: "USDC";
 }
 
 /**
- * A tool definition registered on a route via `agentMeta`.
+ * Describes a tool: a function of the site that agents can call.
  *
- * This single object drives multiple SDK behaviors:
- * - Tool manifest generation (`/agent-tools/v{n}.json`, `/webagents.md`, `agent.json`)
- * - Route-level access control (which trust tiers can call this tool)
- * - Monetization (price and billing model per call)
- * - PII field masking (which response fields are masked for agent responses)
- * - Multi-tenant scoping (whether this tool is scoped to the acting user/tenant)
- * - Tool versioning (schema changelog for backward-compatible agent support)
+ * One definition drives several layers: the discovery manifests, input validation, the
+ * trust tier check, the price, and the masking of personal data in the result.
  */
 export interface ToolDefinition {
   /**
-   * Stable machine-readable name for this tool.
-   * Used as the key in all manifests. Must be camelCase. No spaces or hyphens.
-   * Example: "searchProducts", "createWebhook", "exportTransactions"
+   * Stable machine-readable name, used in the endpoint URL and as the key in all manifests.
+   * Letters, digits, "_" and "-" only. Example: "searchProducts"
    */
   readonly tool: string;
 
   /**
-   * Human-readable description of what this tool does.
-   * This is the primary text shown to the LLM when deciding whether to call this tool.
-   * Write for an LLM audience: be specific about what input produces what output.
-   * Example: "Search the product catalog by keyword and optional filters.
-   *           Returns a list of matching products with name, price, and availability."
+   * What the tool does, written for a language model: be specific about which input
+   * produces which output.
    */
   readonly description: string;
 
   /**
-   * Semantic version of this tool's input schema.
-   * Increment the major version when making backward-incompatible schema changes.
-   * Old versions are retained in the manifest at /agent-tools/v{n}.json.
-   * Default: "1.0.0"
+   * Semantic version of the input schema. Increment the major version for incompatible
+   * changes; old versions stay callable. Default: "1.0.0"
    */
   readonly version?: string;
 
   /**
-   * JSON Schema v7 describing the tool's input parameters.
-   * If omitted, the tool accepts no input (e.g., a simple GET endpoint).
+   * JSON Schema (draft 7) of the input. Calls that do not match are rejected before the
+   * handler runs. Without a schema, any JSON object is accepted.
    */
   readonly schema?: ToolInputSchema;
 
   /**
-   * Whether this tool is scoped to the authenticated user/tenant.
-   * When true, Layer 8 injects the tenant context and the tool can access
-   * user-specific data. Requires a valid RFC 8693 delegation token.
-   * Default: false
+   * Whether the tool acts on data of a specific user. When true, calls need a valid
+   * delegation token (Layer 8). Default: false
    */
   readonly tenantScoped?: boolean;
 
   /**
-   * Fields in the tool's response that contain PII and should be masked
-   * for agent responses. Use dot notation for nested fields.
-   * Example: ["user.email", "billingAddress", "phoneNumber"]
+   * Fields of the result that are always masked, unless the delegation token reveals them.
+   * Use dots for nested fields. Example: ["user.email", "phoneNumber"]
    */
   readonly piiFields?: readonly string[];
 
-  /**
-   * Monetization policy for this tool.
-   * If omitted, the tool is free to call (no x402 challenge).
-   */
+  /** Price per call. Requires `monetization.enabled`. */
   readonly pricing?: ToolPricingPolicy;
 
-  /**
-   * Minimum trust tier required to call this tool.
-   * Default: "known-agent" (verified identity not required).
-   * Set to "verified-agent" for sensitive tools.
-   */
+  /** Lowest trust tier that may call this tool. Default: "known-agent" */
   readonly minTier?: "known-agent" | "verified-agent";
 
-  /**
-   * Tags for organizing tools in manifests and documentation.
-   * Example: ["catalog", "search", "public"]
-   */
+  /** Tags for organizing tools in manifests. Example: ["catalog", "public"] */
   readonly tags?: readonly string[];
 }

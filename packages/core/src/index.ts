@@ -21,18 +21,24 @@
 
 // Main middleware orchestrator
 export { AgentFriendlyMiddleware, getAgentContext, agentContextStorage } from "./middleware.js";
-export type { OrchestratorResult, ContentInstructions } from "./middleware.js";
+export type { ProcessResult, ResponseInstructions } from "./middleware.js";
+
+// Building blocks for framework adapters
+export { fromNodeRequest, fromWebRequest, normalizePath } from "./request.js";
+export { applyResponseHeaders, needsBody, toWebResponse } from "./response.js";
+export type { NodeRequestLike, WebRequestOptions } from "./request.js";
 
 // Config
 export { resolveConfig } from "./config.js";
 
 // Layer 0: Detection
 export {
+  DEFAULT_TRUSTED_SIGNATURE_AGENTS,
   runDetectionPipeline,
   analyzeAcceptHeader,
   checkUaDatabase,
   runHeaderHeuristics,
-  verifyRfc9421Signature,
+  verifyWebBotAuth,
   verifyClawdentityToken,
 } from "./detection/index.js";
 
@@ -42,8 +48,6 @@ export {
   generateAgentJson,
   generateWebagentsMd,
   generateAgentToolsJson,
-  isDiscoveryPath,
-  serveDiscoveryFile,
 } from "./discovery/index.js";
 
 // Layer 2: Content
@@ -53,20 +57,19 @@ export {
   buildContentSignalHeader,
   shouldServeMarkdown,
   isExcludedFromMarkdown,
-  convertResponseToMarkdown,
 } from "./content/index.js";
 
 // Layer 3: Analytics
 export {
   AnalyticsCollector,
   detectLlmReferral,
-  NullAnalyticsAdapter,
   WebhookAnalyticsAdapter,
 } from "./analytics/index.js";
 
 // Layer 4: Access Control
 export {
   evaluatePolicy,
+  matchesAnyPattern,
   meetsMinimumTier,
   generateRobotsTxtAiSection,
   InMemoryRateLimiter,
@@ -74,18 +77,18 @@ export {
 } from "./access/index.js";
 
 // Layer 5: Privacy
-export { maskTextContent, maskJsonFields, BUILT_IN_PII_PATTERNS } from "./privacy/index.js";
+export {
+  maskTextContent,
+  maskJsonFields,
+  maskJsonText,
+  BUILT_IN_PII_PATTERNS,
+} from "./privacy/index.js";
 
 // Layer 6: Tools
 export { ToolRegistry, InMemoryTaskQueue } from "./tools/index.js";
 
 // Layer 7: Monetization
-export {
-  checkMonetization,
-  findMatchingPricing,
-  generate402Response,
-  verifyPaymentProof,
-} from "./monetization/index.js";
+export { X402PaymentGate, findMatchingPricing, parsePrice } from "./monetization/index.js";
 
 // Layer 8: Multi-Tenancy
 export {
@@ -105,7 +108,6 @@ export type {
   TierResolution,
   // Agent Context
   AgentContext,
-  AgentContextBuilder,
   VerifiedIdentity,
   TenantContext,
   TraceEntry,
@@ -138,9 +140,7 @@ export type {
   AnalyticsAdapter,
   // Request/Response
   AgentRequest,
-  AgentResponse,
   HandledResponse,
-  PassthroughResponse,
   // UA Database
   AgentEntry,
   AgentCategory,

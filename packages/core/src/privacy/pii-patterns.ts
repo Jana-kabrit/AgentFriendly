@@ -1,92 +1,78 @@
 /**
  * Layer 5 — Built-in PII Detection Patterns
  *
- * Regular expressions for common PII types. These are applied by default
- * when privacy.enabled is true. Site owners can add additional patterns
- * via privacy.additionalPatterns in the config.
+ * Applied to text sent to agents when `privacy.enabled` is true. Each pattern needs some
+ * structure beyond "a number of this length": masking every 5-digit number or every date
+ * would destroy prices, order counts and publication dates.
  *
- * Each pattern has a name (for logging/audit) and a replacer function
- * that generates the masked/tokenized value.
+ * Site owners can add patterns with `privacy.additionalPatterns`.
  */
-
 export interface PiiPattern {
+  /** Used in `reveal:<name>` scopes to exempt a delegated agent from this pattern. */
   readonly name: string;
   readonly pattern: RegExp;
-  /** Placeholder used when one-way masking (reversibleTokenization: false). */
   readonly placeholder: string;
+  /** Extra check on each match, for rules a regular expression cannot express. */
+  readonly isPii?: (match: string) => boolean;
 }
 
-/** Regex for a valid email address (simplified, not RFC 5321 complete). */
-const EMAIL_REGEX = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
-
-/** US phone numbers in various formats: (555) 555-5555, 555-555-5555, +15555555555 */
-const PHONE_REGEX = /(\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/g;
-
-/** US Social Security Number: 123-45-6789 or 123456789 */
-const SSN_REGEX = /\b\d{3}-\d{2}-\d{4}\b|\b\d{9}\b/g;
-
-/**
- * Credit/debit card numbers (Luhn-valid patterns, major networks).
- * Matches 13-19 digit numbers with optional spaces or dashes.
- */
-const CREDIT_CARD_REGEX = /\b(?:\d[ -]?){13,19}\b/g;
-
-/**
- * IPv4 addresses. Note: internal IPs (10.x, 192.168.x) are also masked
- * as they may expose internal network topology.
- */
-const IPV4_REGEX =
-  /\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b/g;
-
-/** US ZIP codes: 12345 or 12345-6789 */
-const ZIP_CODE_REGEX = /\b\d{5}(?:-\d{4})?\b/g;
-
-/**
- * Date of birth patterns: MM/DD/YYYY, YYYY-MM-DD, DD.MM.YYYY
- * Note: only matches years 1900-2099 to reduce false positives.
- */
-const DOB_REGEX =
-  /\b(?:0?[1-9]|1[0-2])\/(?:0?[1-9]|[12][0-9]|3[01])\/(19|20)\d{2}\b|\b(19|20)\d{2}-(?:0?[1-9]|1[0-2])-(?:0?[1-9]|[12][0-9]|3[01])\b/g;
-
-/**
- * The built-in set of PII patterns applied when privacy.enabled is true.
- * Patterns are applied in order — more specific patterns first to avoid
- * double-masking (e.g., credit card numbers before generic digit sequences).
- */
-export const BUILT_IN_PII_PATTERNS: PiiPattern[] = [
+/** Order matters: longer digit sequences come first so that shorter patterns do not split them. */
+export const BUILT_IN_PII_PATTERNS: readonly PiiPattern[] = [
   {
+    // 13 to 19 digits with optional separators, and a valid check digit.
     name: "credit-card",
-    pattern: CREDIT_CARD_REGEX,
+    pattern: /\b\d(?:[ -]?\d){12,18}\b/g,
     placeholder: "[CREDIT_CARD]",
+    isPii: passesLuhnCheck,
   },
   {
+    // US Social Security Number in its written form, without the ranges that are never issued.
     name: "ssn",
-    pattern: SSN_REGEX,
+    pattern: /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
     placeholder: "[SSN]",
   },
   {
+    // The lookbehind lets a long run of characters be tried only once, not from every position.
     name: "email",
-    pattern: EMAIL_REGEX,
+    pattern:
+      /(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}/g,
     placeholder: "[EMAIL]",
   },
   {
+    // North American numbers with separators, and international numbers with a "+" prefix.
     name: "phone",
-    pattern: PHONE_REGEX,
+    pattern:
+      /(?<![\d+])(?:\+?1[-. ]?)?(?:\(\d{3}\) ?|\d{3}[-. ])\d{3}[-. ]\d{4}(?!\d)|(?<!\d)\+\d(?:[-. ]?\d){7,14}(?!\d)/g,
     placeholder: "[PHONE]",
   },
   {
     name: "ipv4",
-    pattern: IPV4_REGEX,
+    pattern:
+      /(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]*\d)/g,
     placeholder: "[IP_ADDRESS]",
   },
   {
+    // A date only counts as a date of birth when the text says so.
     name: "date-of-birth",
-    pattern: DOB_REGEX,
+    pattern:
+      /(?<=\b(?:born|dob|d\.o\.b\.|birth ?date|date of birth)(?: on|:| is)? ?)(?:\d{1,2}[/.-]\d{1,2}[/.-](?:19|20)\d{2}|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b/gi,
     placeholder: "[DATE_OF_BIRTH]",
   },
   {
+    // US ZIP code after a state abbreviation, as in a postal address.
     name: "zip-code",
-    pattern: ZIP_CODE_REGEX,
+    pattern: /(?<=\b[A-Z]{2} )\d{5}(?:-\d{4})?\b/g,
     placeholder: "[ZIP_CODE]",
   },
 ];
+
+/** The check digit test that every payment card number passes and 90% of other numbers fail. */
+function passesLuhnCheck(candidate: string): boolean {
+  const digits = candidate.replace(/\D/g, "");
+  let sum = 0;
+  for (const [position, digit] of [...digits].reverse().entries()) {
+    const value = Number(digit) * (position % 2 === 1 ? 2 : 1);
+    sum += value > 9 ? value - 9 : value;
+  }
+  return sum % 10 === 0;
+}

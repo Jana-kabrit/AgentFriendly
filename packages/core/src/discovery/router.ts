@@ -1,195 +1,143 @@
-import type { AgentContext } from "../types/agent-context.js";
+import { normalizePath } from "../request.js";
+
+import {
+  generateAgentJson,
+  generateAgentToolsJson,
+  generateLlmsTxt,
+  generateWebagentsMd,
+} from "./generators.js";
+
+import type { LinkedDiscoveryFile, SiteDescription } from "./generators.js";
+import type { ToolRegistry } from "../tools/registry.js";
+import type { AgentRequest } from "../types/agent-request.js";
 import type { HandledResponse } from "../types/agent-response.js";
+import type { ResolvedConfig } from "../types/config.js";
 
 /**
  * Layer 1 — Discovery Router
  *
- * Intercepts requests for discovery file paths and serves the pre-generated
- * static content. These endpoints are available to all requestors (no trust
- * tier requirement — even human visitors can see what tools an agent can call).
- *
- * Handled paths:
- * - GET /llms.txt                          — AI sitemap
- * - GET /.well-known/agent.json            — AHP manifest
- * - GET /webagents.md                      — in-browser tool manifest
- * - GET /.well-known/agent-tools.json      — full JSON Schema tool definitions
- * - GET /.well-known/agent-tools/v{n}.json — versioned tool schema snapshots
- *
- * Paths are case-sensitive and normalized (no trailing slash).
+ * Serves the discovery files. They are public: people may read what agents can do.
+ * A file that is switched off is left to the site, which may serve its own.
  */
 
-/** Pre-generated discovery file content. Built once at startup. */
-export interface DiscoveryFiles {
-  readonly llmsTxt: string;
-  readonly agentJson: string;
-  readonly webagentsMd: string;
-  readonly agentToolsJson: string;
-  /** Versioned snapshots of tool schemas: version → JSON string */
-  readonly agentToolVersions: ReadonlyMap<string, string>;
-}
+const LLMS_TXT_PATH = "/llms.txt";
+const AGENT_JSON_PATH = "/.well-known/agent.json";
+const WEBAGENTS_PATH = "/webagents.md";
+const AGENT_TOOLS_PATH = "/.well-known/agent-tools.json";
+/** Tool definitions of one major version, e.g. /.well-known/agent-tools/v2.json (ADR-006). */
+const VERSIONED_TOOLS_PATH = /^\/\.well-known\/agent-tools\/v(\d+)\.json$/;
 
-const DISCOVERY_PATHS = new Set([
-  "/llms.txt",
-  "/.well-known/agent.json",
-  "/webagents.md",
-  "/.well-known/agent-tools.json",
-  // Debug endpoint — only served when debug: true (gated in middleware.ts)
-  "/agent-debug",
-]);
+const CACHE_ONE_HOUR = "public, max-age=3600, stale-while-revalidate=86400";
+const CACHE_FIVE_MINUTES = "public, max-age=300, stale-while-revalidate=3600";
 
-/**
- * Check if a request path is a discovery endpoint.
- */
-export function isDiscoveryPath(path: string): boolean {
-  if (DISCOVERY_PATHS.has(path)) return true;
-  // Check versioned tool paths: /.well-known/agent-tools/v{n}.json
-  if (/^\/.well-known\/agent-tools\/v\d+\.json$/.test(path)) return true;
-  return false;
-}
-
-/**
- * Serve a discovery file response.
- * Returns null if the path is not a discovery endpoint.
- * Returns a 404 HandledResponse if the path is discovery-shaped but the file doesn't exist.
- */
+/** Serve a discovery file, or return null if the request is not for an enabled one. */
 export function serveDiscoveryFile(
-  path: string,
-  files: DiscoveryFiles,
-  context: AgentContext,
-  debugMode = false,
+  request: Pick<AgentRequest, "method" | "url" | "path">,
+  config: ResolvedConfig,
+  registry: ToolRegistry,
 ): HandledResponse | null {
-  if (!isDiscoveryPath(path)) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
 
-  // Debug endpoint: /agent-debug — returns pipeline trace JSON
-  if (path === "/agent-debug") {
-    if (!debugMode) {
-      return {
-        handled: true,
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          error: "Debug mode is not enabled. Set debug: true in AgentFriendlyConfig.",
-        }),
-        contentType: "application/json",
-      };
+  const { llmsTxt, agentJson, webagentsMd, agentTools, siteUrl } = config.discovery;
+  const site: SiteDescription = {
+    siteUrl: siteUrl ?? new URL(request.url).origin,
+    toolsBasePath: normalizePath(config.tools.basePath),
+    tools: config.tools.enabled ? registry.getAllTools() : [],
+  };
+
+  switch (request.path) {
+    case LLMS_TXT_PATH:
+      return llmsTxt === false
+        ? null
+        : textFile(
+            "text/markdown",
+            generateLlmsTxt(site, llmsTxt, linkedFiles(config)),
+            CACHE_ONE_HOUR,
+          );
+
+    case AGENT_JSON_PATH: {
+      if (!agentJson) return null;
+      const siteName = (llmsTxt || {}).title ?? new URL(site.siteUrl).host;
+      const manifest = generateAgentJson(site, {
+        name: siteName,
+        description:
+          (llmsTxt || {}).description ?? `${siteName} — an agent-friendly web application.`,
+        contentSignals: config.content.signals,
+        hasLlmsTxt: llmsTxt !== false,
+        hasToolDefinitions: agentTools,
+        hasConverseEndpoint:
+          config.tools.enabled && config.discovery.converseEndpoint !== undefined,
+        hasTaskHandlers: config.tools.enabled && registry.getAllTasks().length > 0,
+      });
+      return textFile("application/json", manifest, CACHE_ONE_HOUR);
     }
-    return {
-      handled: true,
-      status: 200,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Robots-Tag": "noindex",
-      },
-      body: JSON.stringify(
-        {
-          requestId: context.requestId,
-          receivedAt: context.receivedAt,
-          tier: context.tier,
-          isAgent: context.isAgent,
-          signals: context.signals,
-          detectionReason: context.tierResolution.reason,
-          userAgent: context.userAgent,
-          matchedAgent: context.matchedAgent
-            ? {
-                agentName: context.matchedAgent.agentName,
-                operator: context.matchedAgent.operator,
-                category: context.matchedAgent.category,
-                verificationSupport: context.matchedAgent.verificationSupport,
-              }
-            : null,
-          verifiedIdentity: context.verifiedIdentity ?? null,
-          tenantContext: context.tenantContext ?? null,
-          trace: context.trace,
-          sdkVersion: "0.1.0",
-        },
-        null,
-        2,
-      ),
-      contentType: "application/json",
-    };
-  }
 
-  switch (path) {
-    case "/llms.txt":
-      return {
-        handled: true,
-        status: 200,
-        headers: {
-          "Content-Type": "text/markdown; charset=utf-8",
-          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-          "X-Robots-Tag": "noindex",
-        },
-        body: files.llmsTxt,
-        contentType: "text/markdown",
-      };
+    case WEBAGENTS_PATH:
+      return webagentsMd
+        ? textFile("text/markdown", generateWebagentsMd(site), CACHE_ONE_HOUR)
+        : null;
 
-    case "/.well-known/agent.json":
-      return {
-        handled: true,
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-        },
-        body: files.agentJson,
-        contentType: "application/json",
-      };
-
-    case "/webagents.md":
-      return {
-        handled: true,
-        status: 200,
-        headers: {
-          "Content-Type": "text/markdown; charset=utf-8",
-          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
-        },
-        body: files.webagentsMd,
-        contentType: "text/markdown",
-      };
-
-    case "/.well-known/agent-tools.json":
-      return {
-        handled: true,
-        status: 200,
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Access-Control-Allow-Origin": "*",
-          "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
-        },
-        body: files.agentToolsJson,
-        contentType: "application/json",
-      };
+    case AGENT_TOOLS_PATH:
+      return agentTools
+        ? textFile("application/json", generateAgentToolsJson(site), CACHE_FIVE_MINUTES)
+        : null;
 
     default: {
-      // Handle versioned tool paths: /.well-known/agent-tools/v{n}.json
-      const versionMatch = /^\/.well-known\/agent-tools\/(v\d+)\.json$/.exec(path);
-      if (versionMatch?.[1]) {
-        const versionedContent = files.agentToolVersions.get(versionMatch[1]);
-        if (versionedContent) {
-          return {
-            handled: true,
-            status: 200,
-            headers: {
-              "Content-Type": "application/json; charset=utf-8",
-              "Access-Control-Allow-Origin": "*",
-              // Versioned tool schemas are immutable — long cache TTL
-              "Cache-Control": "public, max-age=86400",
-            },
-            body: versionedContent,
-            contentType: "application/json",
-          };
-        }
-      }
-
-      return {
-        handled: true,
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ error: "Discovery file not found", path }),
-        contentType: "application/json",
-      };
+      const majorVersion = VERSIONED_TOOLS_PATH.exec(request.path)?.[1];
+      if (majorVersion === undefined || !agentTools || !config.tools.enabled) return null;
+      const tools = registry.getToolsOfMajorVersion(Number(majorVersion));
+      return tools.length > 0
+        ? textFile(
+            "application/json",
+            generateAgentToolsJson({ ...site, tools }),
+            CACHE_FIVE_MINUTES,
+          )
+        : null;
     }
   }
+}
+
+function linkedFiles({ discovery }: ResolvedConfig): LinkedDiscoveryFile[] {
+  const files: LinkedDiscoveryFile[] = [];
+  if (discovery.agentJson) {
+    files.push({
+      title: "Agent Manifest",
+      path: AGENT_JSON_PATH,
+      description: "Agent Handshake Protocol manifest",
+    });
+  }
+  if (discovery.agentTools) {
+    files.push({
+      title: "Tool Definitions",
+      path: AGENT_TOOLS_PATH,
+      description: "JSON Schema definitions of all tools",
+    });
+  }
+  if (discovery.webagentsMd) {
+    files.push({
+      title: "Tool Signatures",
+      path: WEBAGENTS_PATH,
+      description: "Readable list of all tools",
+    });
+  }
+  return files;
+}
+
+function textFile(
+  contentType: "text/markdown" | "application/json",
+  body: string,
+  cacheControl: string,
+): HandledResponse {
+  return {
+    handled: true,
+    status: 200,
+    headers: {
+      "Content-Type": `${contentType}; charset=utf-8`,
+      "Cache-Control": cacheControl,
+      "Access-Control-Allow-Origin": "*",
+      "X-Robots-Tag": "noindex",
+    },
+    body,
+    contentType,
+  };
 }

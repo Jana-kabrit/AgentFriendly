@@ -88,10 +88,20 @@ describe("E2E: Discovery — /.well-known/agent-tools.json", () => {
 });
 
 describe("E2E: Discovery — debug endpoint /agent-debug", () => {
-  it("returns 404 when debug mode is disabled", async () => {
+  it("leaves the path to the site when debug mode is disabled", async () => {
     const debugOffSdk = new AgentFriendlyMiddleware({ debug: false });
     const result = await debugOffSdk.process(makeRequest("/agent-debug"));
-    expect((result.earlyResponse as HandledResponse).status).toBe(404);
+    expect(result.earlyResponse).toBeNull();
+  });
+
+  it("does not show request headers, which may contain credentials", async () => {
+    const request = makeRequest("/agent-debug");
+    const result = await new AgentFriendlyMiddleware({ debug: true }).process({
+      ...request,
+      headers: { ...request.headers, authorization: "Bearer secret-token", cookie: "id=1" },
+    });
+    expect(result.earlyResponse?.body).not.toContain("secret-token");
+    expect(result.earlyResponse?.body).not.toContain("id=1");
   });
 
   it("returns pipeline trace JSON when debug mode is enabled", async () => {

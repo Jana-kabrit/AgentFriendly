@@ -1,309 +1,226 @@
 import type { LlmsTxtConfig, ContentSignalsConfig } from "../types/config.js";
-import type { ToolDefinition } from "../types/tool-definition.js";
+import type { JsonSchemaProperty, ToolDefinition } from "../types/tool-definition.js";
 
 /**
  * Layer 1 — Discovery File Generators
  *
- * Generates all agent discovery files from the SDK configuration and registered tools:
- * - /llms.txt            — AI sitemap (llmstxt.org spec)
- * - /.well-known/agent.json — Agent Handshake Protocol manifest (AHP Draft 0.1)
- * - /webagents.md        — In-browser tool manifest (browser-use spec)
- * - /.well-known/agent-tools.json — Full JSON Schema v7 tool definitions
+ * Builds the files that tell agents what a site offers, from the configuration and the
+ * registered tools:
  *
- * All generators produce static strings computed once at startup.
- * The results are cached and served from memory by the discovery router.
+ * - /llms.txt                     — overview for language models (llmstxt.org)
+ * - /.well-known/agent.json       — Agent Handshake Protocol manifest (draft 0.1)
+ * - /webagents.md                 — tool signatures for browser agents
+ * - /.well-known/agent-tools.json — full JSON Schema tool definitions
  */
 
-// ---------------------------------------------------------------------------
-// llms.txt Generator
-// ---------------------------------------------------------------------------
-
-export interface LlmsTxtEntry {
-  readonly url: string;
-  readonly description: string;
-  readonly section?: string;
+/** What every generator needs to know about the site. */
+export interface SiteDescription {
+  /** Origin that links are built from, e.g. "https://example.com". */
+  readonly siteUrl: string;
+  /** Path below which tool endpoints live, e.g. "/agent". */
+  readonly toolsBasePath: string;
+  readonly tools: readonly ToolDefinition[];
 }
 
-export interface LlmsTxtGeneratorOptions {
-  readonly siteDomain: string;
-  readonly llmsTxtConfig: LlmsTxtConfig;
-  readonly toolEntries: LlmsTxtEntry[];
+// ---------------------------------------------------------------------------
+// llms.txt
+// ---------------------------------------------------------------------------
+
+/** The optional files that llms.txt can link to, with the path each is served at. */
+export interface LinkedDiscoveryFile {
+  readonly title: string;
+  readonly path: string;
+  readonly description: string;
 }
 
 /**
- * Generate the content of /llms.txt from configuration and registered routes.
- *
- * The generated file always follows the llmstxt.org spec:
- * - H1 = project name
- * - Blockquote = short summary
- * - Sections with linked pages
+ * Generate /llms.txt following the llmstxt.org format: a title, a summary, and sections
+ * of links in the form `- [title](url): description`.
  */
-export function generateLlmsTxt(options: LlmsTxtGeneratorOptions): string {
-  const { siteDomain, llmsTxtConfig, toolEntries } = options;
-  const title = llmsTxtConfig.title ?? siteDomain;
-  const description =
-    llmsTxtConfig.description ?? `${siteDomain} — an agent-friendly web application.`;
+export function generateLlmsTxt(
+  site: SiteDescription,
+  config: LlmsTxtConfig = {},
+  linkedFiles: readonly LinkedDiscoveryFile[] = [],
+): string {
+  const siteName = config.title ?? new URL(site.siteUrl).host;
+  const sections = new Map<string, string[]>();
+  const addLink = (section: string, title: string, url: string, description: string): void => {
+    const link = `- [${title}](${new URL(url, site.siteUrl).href}): ${description}`;
+    sections.set(section, [...(sections.get(section) ?? []), link]);
+  };
 
-  const lines: string[] = [`# ${title}`, ``, `> ${description}`, ``];
-
-  // Group manual entries and auto-discovered tool entries by section
-  const allEntries = [...(llmsTxtConfig.manualEntries ?? []), ...toolEntries];
-
-  const sections = new Map<string, LlmsTxtEntry[]>();
-  const defaultSection = "API & Tools";
-
-  for (const entry of allEntries) {
-    const section = entry.section ?? defaultSection;
-    const existing = sections.get(section) ?? [];
-    existing.push(entry);
-    sections.set(section, existing);
+  for (const entry of config.manualEntries ?? []) {
+    addLink(entry.section ?? "Pages", entry.title ?? entry.url, entry.url, entry.description);
+  }
+  for (const { tool, description } of site.tools) {
+    addLink("Tools", tool, `${site.toolsBasePath}/tools/${tool}`, `${description} (POST)`);
+  }
+  for (const { title, path, description } of linkedFiles) {
+    addLink("Agent Discovery", title, path, description);
   }
 
-  // Emit each section
-  for (const [section, entries] of sections) {
-    lines.push(`## ${section}`, ``);
-    for (const entry of entries) {
-      const url = entry.url.startsWith("http") ? entry.url : `https://${siteDomain}${entry.url}`;
-      lines.push(`- [${entry.description}](${url}): ${entry.description}`);
-    }
-    lines.push(``);
-  }
-
-  // Always include the discovery endpoints section
-  lines.push(
-    `## Agent Discovery`,
-    ``,
-    `- [Agent Manifest](https://${siteDomain}/.well-known/agent.json): Agent Handshake Protocol manifest`,
-    `- [Tool Definitions](https://${siteDomain}/.well-known/agent-tools.json): Full JSON Schema v7 tool definitions`,
-    `- [In-Browser Tools](https://${siteDomain}/webagents.md): JavaScript tool manifest for browser-based agents`,
-    ``,
+  const summary = config.description ?? `${siteName} — an agent-friendly web application.`;
+  const sectionTexts = [...sections].map(
+    ([section, links]) => `## ${section}\n\n${links.join("\n")}\n`,
   );
-
-  return lines.join("\n");
+  return [`# ${siteName}\n`, `> ${summary}\n`, ...sectionTexts].join("\n");
 }
 
 // ---------------------------------------------------------------------------
-// agent.json Generator (AHP Manifest)
+// agent.json (AHP manifest)
 // ---------------------------------------------------------------------------
 
 export interface AgentJsonOptions {
-  readonly siteDomain: string;
-  readonly siteName: string;
-  readonly siteDescription: string;
-  readonly tools: readonly ToolDefinition[];
+  readonly name: string;
+  readonly description: string;
   readonly contentSignals?: ContentSignalsConfig;
+  readonly hasLlmsTxt: boolean;
+  readonly hasToolDefinitions: boolean;
+  /** Whether POST {basePath}/converse is available (AHP MODE2). */
   readonly hasConverseEndpoint: boolean;
+  /** Whether any task handler is registered (AHP MODE3). */
   readonly hasTaskHandlers: boolean;
-  readonly toolsBasePath: string;
 }
 
-/**
- * Generate the AHP manifest at /.well-known/agent.json.
- *
- * The manifest declares what modes the site supports:
- * - MODE1: always present (static content + llms.txt reference)
- * - MODE2: present when converseEndpoint is configured
- * - MODE3: present when task handlers are registered
- */
-export function generateAgentJson(options: AgentJsonOptions): string {
-  const {
-    siteDomain,
-    siteName,
-    siteDescription,
-    tools,
-    contentSignals,
-    hasConverseEndpoint,
-    hasTaskHandlers,
-    toolsBasePath,
-  } = options;
+/** Generate the AHP manifest served at /.well-known/agent.json. */
+export function generateAgentJson(site: SiteDescription, options: AgentJsonOptions): string {
+  const absolute = (path: string): string => new URL(path, site.siteUrl).href;
+  const { contentSignals } = options;
 
-  const modes = ["MODE1"];
-  const endpoints: Record<string, string> = {
-    content: `https://${siteDomain}/llms.txt`,
-    tools: `https://${siteDomain}/.well-known/agent-tools.json`,
-  };
-
-  if (hasConverseEndpoint) {
-    modes.push("MODE2");
-    endpoints["converse"] = `https://${siteDomain}${toolsBasePath}/converse`;
-  }
-
-  if (hasTaskHandlers) {
-    modes.push("MODE3");
-    endpoints["task"] = `https://${siteDomain}${toolsBasePath}/task`;
-  }
-
-  const manifest: Record<string, unknown> = {
+  const manifest = {
     ahp: "0.1",
-    modes,
-    name: siteName,
-    description: siteDescription,
-    endpoints,
+    modes: [
+      "MODE1",
+      ...(options.hasConverseEndpoint ? ["MODE2"] : []),
+      ...(options.hasTaskHandlers ? ["MODE3"] : []),
+    ],
+    name: options.name,
+    description: options.description,
+    endpoints: {
+      ...(options.hasLlmsTxt ? { content: absolute("/llms.txt") } : {}),
+      ...(options.hasToolDefinitions ? { tools: absolute("/.well-known/agent-tools.json") } : {}),
+      ...(options.hasConverseEndpoint
+        ? { converse: absolute(`${site.toolsBasePath}/converse`) }
+        : {}),
+      ...(options.hasTaskHandlers ? { task: absolute(`${site.toolsBasePath}/tasks`) } : {}),
+    },
     content_signals: {
       ai_train: contentSignals?.["ai-train"] ?? false,
       ai_input: contentSignals?.["ai-input"] ?? true,
       search: contentSignals?.["search"] ?? true,
     },
+    ...(site.tools.length > 0 ? { tools: site.tools.map(summarizeTool) } : {}),
   };
-
-  // Include tool summaries in the manifest (full schemas are in agent-tools.json)
-  if (tools.length > 0) {
-    manifest["tools"] = tools.map((tool) => ({
-      name: tool.tool,
-      description: tool.description,
-      version: tool.version ?? "1.0.0",
-      tags: tool.tags ?? [],
-      ...(tool.pricing ? { pricing: tool.pricing } : {}),
-    }));
-  }
-
   return JSON.stringify(manifest, null, 2);
 }
 
+function summarizeTool(tool: ToolDefinition): Record<string, unknown> {
+  return {
+    name: tool.tool,
+    description: tool.description,
+    version: tool.version ?? "1.0.0",
+    tags: tool.tags ?? [],
+    ...(tool.pricing ? { pricing: tool.pricing } : {}),
+  };
+}
+
 // ---------------------------------------------------------------------------
-// webagents.md Generator
+// webagents.md
 // ---------------------------------------------------------------------------
 
-/**
- * Generate the /webagents.md manifest from registered tools.
- *
- * This is a markdown file listing TypeScript function signatures.
- * Browser-based agents (browser-use, Playwright frameworks) parse this
- * and generate TypeScript declarations that LLMs use to write calling code.
- */
-export function generateWebagentsMd(tools: readonly ToolDefinition[]): string {
-  if (tools.length === 0) {
-    return `# Agent Tools\n\nNo tools are currently registered.\n`;
-  }
+/** Generate /webagents.md: the signature and endpoint of every tool, for agents to read. */
+export function generateWebagentsMd(site: SiteDescription): string {
+  if (site.tools.length === 0) return "# Agent Tools\n\nNo tools are currently registered.\n";
 
-  const lines: string[] = [
-    `# Agent Tools`,
-    ``,
-    `This page lists all functions available to AI agents interacting with this site.`,
-    `To call a function, use: \`await global.<functionName>(args)\``,
-    ``,
+  const introduction = [
+    "# Agent Tools",
+    "",
+    "Functions that AI agents can call on this site. Send the arguments as a JSON object in",
+    "a POST request to the endpoint of the function.",
+    "",
   ];
-
-  for (const tool of tools) {
-    lines.push(`## ${tool.tool}`, ``);
-    lines.push(tool.description, ``);
-
-    // Generate TypeScript function signature from the JSON Schema
-    const params = tool.schema?.properties
-      ? buildTypescriptParams(tool.schema.properties, tool.schema.required)
-      : "";
-
-    const returnType = "Promise<unknown>";
-
-    lines.push("```typescript");
-    lines.push(`async function ${tool.tool}(${params}): ${returnType}`);
-    lines.push("```", ``);
-
-    // Add parameter descriptions as a table if there are parameters
-    if (tool.schema?.properties && Object.keys(tool.schema.properties).length > 0) {
-      lines.push("**Parameters:**", ``);
-      lines.push("| Parameter | Type | Required | Description |");
-      lines.push("|-----------|------|----------|-------------|");
-      for (const [name, prop] of Object.entries(tool.schema.properties)) {
-        const isRequired = tool.schema.required?.includes(name) ?? false;
-        const rawType = prop.type;
-        const type = Array.isArray(rawType) ? [...rawType].join(" | ") : (rawType ?? "unknown");
-        const description = prop.description ?? "";
-        lines.push(`| \`${name}\` | \`${type}\` | ${isRequired ? "Yes" : "No"} | ${description} |`);
-      }
-      lines.push(``);
-    }
-
-    if (tool.version) {
-      lines.push(`*Version: ${tool.version}*`, ``);
-    }
-  }
-
-  return lines.join("\n");
+  return [...introduction, ...site.tools.flatMap((tool) => describeTool(tool, site))].join("\n");
 }
 
-/**
- * Convert a JSON Schema properties object into a TypeScript parameter list string.
- */
-function buildTypescriptParams(
-  properties: Record<string, { type?: string | readonly string[]; description?: string }>,
-  required?: readonly string[],
-): string {
-  const params = Object.entries(properties).map(([name, prop]) => {
-    const isRequired = required?.includes(name) ?? false;
-    const tsType = jsonTypeToTs(
-      Array.isArray(prop.type) ? (prop.type[0] ?? "unknown") : (prop.type ?? "unknown"),
-    );
-    return `${name}${isRequired ? "" : "?"}: ${tsType}`;
-  });
+function describeTool(tool: ToolDefinition, site: SiteDescription): string[] {
+  const properties = Object.entries(tool.schema?.properties ?? {});
+  const isRequired = (name: string): boolean => tool.schema?.required?.includes(name) ?? false;
 
-  // If there are many parameters, wrap in an options object
-  if (params.length > 3) {
-    return `options: { ${params.join("; ")} }`;
-  }
-  return params.join(", ");
+  const signature = properties
+    .map(([name, property]) => `${name}${isRequired(name) ? "" : "?"}: ${typescriptType(property)}`)
+    .join("; ");
+  const parameterRows = properties.map(
+    ([name, property]) =>
+      `| \`${name}\` | \`${typescriptType(property).replaceAll("|", "\\|")}\` | ${isRequired(name) ? "Yes" : "No"} | ${property.description ?? ""} |`,
+  );
+
+  return [
+    `## ${tool.tool}`,
+    "",
+    tool.description,
+    "",
+    `Endpoint: \`POST ${new URL(`${site.toolsBasePath}/tools/${tool.tool}`, site.siteUrl).href}\``,
+    `Version: ${tool.version ?? "1.0.0"}`,
+    "",
+    "```typescript",
+    `async function ${tool.tool}(input: { ${signature} }): Promise<unknown>`,
+    "```",
+    "",
+    ...(parameterRows.length > 0
+      ? [
+          "| Parameter | Type | Required | Description |",
+          "| --- | --- | --- | --- |",
+          ...parameterRows,
+          "",
+        ]
+      : []),
+  ];
 }
 
-function jsonTypeToTs(jsonType: string): string {
-  switch (jsonType) {
-    case "string":
-      return "string";
-    case "number":
-    case "integer":
-      return "number";
-    case "boolean":
-      return "boolean";
-    case "array":
-      return "unknown[]";
-    case "object":
-      return "Record<string, unknown>";
-    case "null":
-      return "null";
-    default:
-      return "unknown";
-  }
+const TYPESCRIPT_TYPES: Readonly<Record<string, string>> = {
+  integer: "number",
+  array: "unknown[]",
+  object: "Record<string, unknown>",
+};
+
+function typescriptType(property: JsonSchemaProperty): string {
+  if (property.enum) return property.enum.map((value) => JSON.stringify(value)).join(" | ");
+  return [property.type]
+    .flat()
+    .map((type) => TYPESCRIPT_TYPES[type] ?? type)
+    .join(" | ");
 }
 
 // ---------------------------------------------------------------------------
-// agent-tools.json Generator (Full JSON Schema v7)
+// agent-tools.json
 // ---------------------------------------------------------------------------
 
-/**
- * Generate the /.well-known/agent-tools.json manifest.
- * This is the full JSON Schema v7 tool definitions file, parsed by AI systems
- * to understand exactly what tools are available and how to call them.
- */
-export function generateAgentToolsJson(
-  tools: readonly ToolDefinition[],
-  siteDomain: string,
-): string {
-  const toolsMap: Record<string, unknown> = {};
-
-  for (const tool of tools) {
-    toolsMap[tool.tool] = {
-      name: tool.tool,
-      description: tool.description,
-      version: tool.version ?? "1.0.0",
-      inputSchema: tool.schema
-        ? {
-            $schema: "http://json-schema.org/draft-07/schema#",
-            ...tool.schema,
-          }
-        : null,
-      pricing: tool.pricing ?? null,
-      minTier: tool.minTier ?? "known-agent",
-      tenantScoped: tool.tenantScoped ?? false,
-      tags: tool.tags ?? [],
-    };
-  }
-
+/** Generate /.well-known/agent-tools.json: everything an agent needs to call the tools. */
+export function generateAgentToolsJson(site: SiteDescription): string {
+  const tools = Object.fromEntries(
+    site.tools.map((tool) => [
+      tool.tool,
+      {
+        name: tool.tool,
+        description: tool.description,
+        version: tool.version ?? "1.0.0",
+        endpoint: new URL(`${site.toolsBasePath}/tools/${tool.tool}`, site.siteUrl).href,
+        method: "POST",
+        inputSchema: tool.schema
+          ? { $schema: "http://json-schema.org/draft-07/schema#", ...tool.schema }
+          : null,
+        pricing: tool.pricing ?? null,
+        minTier: tool.minTier ?? "known-agent",
+        tenantScoped: tool.tenantScoped ?? false,
+        tags: tool.tags ?? [],
+      },
+    ]),
+  );
   const manifest = {
     $schema: "https://agentfriendly.dev/schemas/agent-tools.json",
     version: "1.0.0",
-    generatedAt: new Date().toISOString(),
-    site: `https://${siteDomain}`,
-    tools: toolsMap,
+    site: site.siteUrl,
+    tools,
   };
-
   return JSON.stringify(manifest, null, 2);
 }

@@ -6,67 +6,49 @@ import type { UaMatch } from "@agent-friendly/ua-database";
 /**
  * SIGNAL 2: User-Agent Database Lookup
  *
- * Matches the incoming User-Agent string against the @agent-friendly/ua-database.
- * This is the highest-value signal: a match with high confidence almost certainly
- * means the request is from an AI agent.
- *
- * Coverage: As of March 2026, the database covers 30+ agents including all major
- * LLM providers (OpenAI, Anthropic, Google, Meta, ByteDance), search bots
- * (Perplexity, You.com, DuckDuckGo), and interactive agents (Claude Code, Windsurf).
+ * Matches the User-Agent string against @agent-friendly/ua-database and against the
+ * custom agents from the SDK configuration. A User-Agent is only a claim: anyone can send
+ * any value. Use signature verification where the identity has to be proven.
  */
 
 /** Result of checking the User-Agent against the database. */
 export interface UaDatabaseResult {
   /** Whether a match was found. */
   readonly matched: boolean;
-  /** The full match result if found, including the entry and confidence level. */
+  /** The match, including the entry and confidence level. */
   readonly match: UaMatch | null;
   /** The signals that fired as a result of this analysis. */
   readonly signals: readonly DetectionSignal[];
 }
 
-/**
- * Check the User-Agent string against the agent database.
- * Also checks a list of custom agent patterns provided in the SDK configuration.
- */
+const NO_MATCH: UaDatabaseResult = { matched: false, match: null, signals: [] };
+
+/** Check the User-Agent string against custom agents first, then the agent database. */
 export function checkUaDatabase(
   userAgent: string | undefined,
-  customAgents?: string[],
+  customAgents: readonly string[] = [],
 ): UaDatabaseResult {
-  if (!userAgent) {
-    return { matched: false, match: null, signals: [] };
-  }
+  if (!userAgent) return NO_MATCH;
 
-  // First check the official database
-  const dbMatch = matchUserAgent(userAgent);
-  if (dbMatch) {
-    return { matched: true, match: dbMatch, signals: ["ua-database"] };
-  }
+  const customAgent = customAgents.find((prefix) => userAgent.startsWith(prefix));
+  const match = customAgent ? customAgentMatch(customAgent) : matchUserAgent(userAgent);
+  return match ? { matched: true, match, signals: ["ua-database"] } : NO_MATCH;
+}
 
-  // Then check custom agent patterns from the SDK config
-  if (customAgents && customAgents.length > 0) {
-    for (const pattern of customAgents) {
-      if (userAgent.startsWith(pattern) || userAgent === pattern) {
-        // Create a synthetic UaMatch for custom agents
-        const syntheticMatch: UaMatch = {
-          entry: {
-            pattern,
-            matchType: "prefix",
-            agentName: pattern,
-            operator: "Custom",
-            operatorUrl: null,
-            category: "interactive-agent",
-            description: `Custom agent defined in agentfriendly.config.ts`,
-            verificationSupport: false,
-            firstSeen: new Date().toISOString().slice(0, 10),
-            sources: [],
-          },
-          confidence: "high",
-        };
-        return { matched: true, match: syntheticMatch, signals: ["ua-database"] };
-      }
-    }
-  }
-
-  return { matched: false, match: null, signals: [] };
+function customAgentMatch(prefix: string): UaMatch {
+  return {
+    entry: {
+      pattern: prefix,
+      matchType: "prefix",
+      agentName: prefix,
+      operator: "Custom",
+      operatorUrl: null,
+      category: "interactive-agent",
+      description: "Custom agent from detection.customAgents",
+      verificationSupport: false,
+      firstSeen: null,
+      sources: [],
+    },
+    confidence: "high",
+  };
 }

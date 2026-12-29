@@ -1,259 +1,142 @@
-import { randomUUID } from "node:crypto";
-
 import type { AnalyticsAdapter } from "./adapter.js";
 import type { AgentContext } from "../types/agent-context.js";
-import type {
-  AnalyticsEvent,
-  PageViewEvent,
-  ToolCallEvent,
-  AccessDeniedEvent,
-  PaymentChallengedEvent,
-  PaymentCompletedEvent,
-  LlmReferralEvent,
-  RateLimitedEvent,
-} from "../types/analytics-event.js";
-import type { AnalyticsConfig } from "../types/config.js";
-import type { TrustTier } from "../types/trust-tier.js";
+import type { AnalyticsEvent } from "../types/analytics-event.js";
+import type { ResolvedConfig } from "../types/config.js";
 
 /**
  * Layer 3 — Analytics Collector
  *
- * Collects analytics events from all layers and writes them to the configured
- * storage backend in batches. The batch flush is asynchronous and never blocks
- * the HTTP response.
- *
- * Key design decisions:
- * - Events are buffered in memory and flushed on a timer (default: 5 seconds)
- * - A flush is also triggered when the batch size exceeds the configured limit
- * - If the flush fails, events are not retried (analytics loss > blocking production)
- * - The collector is a singleton per SDK instance, shared across all requests
- *
- * LLM Referral Detection:
- * Tracks human visitors arriving from AI-generated citations. Detects via the
- * Referer header from known AI platforms (perplexity.ai, claude.ai, etc.).
+ * Buffers events and writes them in batches, so that no request waits for the storage
+ * backend. A batch that cannot be written is dropped: losing analytics is acceptable,
+ * slowing down or breaking the site is not.
  */
 
-/** Known LLM platforms that appear in Referer headers when they cite external links. */
-const LLM_REFERRER_DOMAINS = new Set([
-  "perplexity.ai",
-  "claude.ai",
-  "chat.openai.com",
+/** AI products that send visitors to the pages they cite. */
+const LLM_REFERRER_DOMAINS = [
   "chatgpt.com",
+  "chat.openai.com",
+  "claude.ai",
+  "perplexity.ai",
+  "gemini.google.com",
+  "copilot.microsoft.com",
   "you.com",
   "phind.com",
-  "bing.com", // Copilot grounded answers
-  "bard.google.com",
-  "gemini.google.com",
   "poe.com",
-]);
+  "chat.mistral.ai",
+  "grok.com",
+  "meta.ai",
+  "chat.deepseek.com",
+];
 
-/**
- * Extract the platform name from a Referer URL.
- * Returns null if the referrer is not from a known LLM platform.
- */
-export function detectLlmReferral(refererHeader: string | undefined): string | null {
-  if (!refererHeader) return null;
-
-  try {
-    const url = new URL(refererHeader);
-    const hostname = url.hostname.replace(/^www\./, "");
-    for (const domain of LLM_REFERRER_DOMAINS) {
-      if (hostname === domain || hostname.endsWith(`.${domain}`)) {
-        return domain;
-      }
-    }
-  } catch {
-    // Malformed referer — ignore
-  }
-
-  return null;
+/** The AI product a visitor came from, or null. */
+export function detectLlmReferral(referer: string | undefined): string | null {
+  if (!referer || !URL.canParse(referer)) return null;
+  const { hostname } = new URL(referer);
+  return (
+    LLM_REFERRER_DOMAINS.find((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ??
+    null
+  );
 }
 
-/** Helper to build the base fields common to all events from an AgentContext. */
-function baseFields(
+/** The part of an event that describes what happened, without the request it belongs to. */
+export type EventDetails = AnalyticsEvent extends infer Event
+  ? Event extends AnalyticsEvent
+    ? Omit<Event, keyof ReturnType<typeof requestFields>>
+    : never
+  : never;
+
+/** The fields that every event takes from the request. */
+function requestFields(
   context: AgentContext,
   statusCode: number,
-  responseTimeMs: number,
-): Omit<PageViewEvent, "type" | "servedMarkdown" | "markdownTokens" | "contentSignals"> {
+): Omit<AnalyticsEvent & { type: "tool-call" }, "type"> {
   return {
-    eventId: randomUUID(),
+    eventId: crypto.randomUUID(),
     timestamp: new Date().toISOString(),
-    tier: context.tier,
     requestId: context.requestId,
+    tier: context.tier,
     path: context.path,
     method: context.method,
+    statusCode,
+    responseTimeMs: Date.now() - Date.parse(context.receivedAt),
+    userAgent: context.userAgent,
     agentName: context.matchedAgent?.agentName ?? null,
     agentOperator: context.matchedAgent?.operator ?? null,
     agentCategory: context.agentCategory,
-    userAgent: context.userAgent,
     signals: context.signals,
     verifiedAgentId: context.verifiedIdentity?.agentId ?? null,
     tenantId: context.tenantContext?.tenantId ?? null,
     sessionId: context.tenantContext?.sessionId ?? null,
-    statusCode,
-    responseTimeMs,
   };
 }
 
 export class AnalyticsCollector {
-  private readonly adapter: AnalyticsAdapter;
-  private readonly config: Required<
-    Pick<AnalyticsConfig, "batchSize" | "flushIntervalMs" | "trackLlmReferrals">
-  >;
-  private buffer: AnalyticsEvent[] = [];
+  private bufferedEvents: AnalyticsEvent[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(adapter: AnalyticsAdapter, config: AnalyticsConfig) {
-    this.adapter = adapter;
-    this.config = {
-      batchSize: config.batchSize ?? 50,
-      flushIntervalMs: config.flushIntervalMs ?? 5000,
-      trackLlmReferrals: config.trackLlmReferrals ?? true,
-    };
-    this.scheduleFlush();
+  constructor(
+    private readonly adapter: AnalyticsAdapter,
+    private readonly config: Pick<
+      ResolvedConfig["analytics"],
+      "batchSize" | "flushIntervalMs" | "trackLlmReferrals"
+    >,
+  ) {}
+
+  /** Record an event. */
+  track(context: AgentContext, statusCode: number, details: EventDetails): void {
+    this.bufferedEvents.push({
+      ...requestFields(context, statusCode),
+      ...details,
+    } as AnalyticsEvent);
+    if (this.bufferedEvents.length >= this.config.batchSize) void this.flush();
+    else this.scheduleFlush();
   }
 
-  /** Push an event into the buffer. Triggers an immediate flush if buffer is full. */
-  private push(event: AnalyticsEvent): void {
-    this.buffer.push(event);
-    if (this.buffer.length >= this.config.batchSize) {
-      void this.flush();
-    }
+  /** Record a response served by the site, as a referral if an AI product sent the visitor. */
+  trackResponse(context: AgentContext, statusCode: number, markdownTokens: number | null): void {
+    const referrerPlatform =
+      context.isAgent || !this.config.trackLlmReferrals
+        ? null
+        : detectLlmReferral(context.headers["referer"]);
+    this.track(
+      context,
+      statusCode,
+      referrerPlatform
+        ? { type: "llm-referral", referrerPlatform }
+        : { type: "page-view", markdownTokens },
+    );
   }
 
-  /** Flush the current buffer to the adapter. */
+  /**
+   * Write all buffered events now. On platforms that stop the process after a response
+   * (Workers, Edge), adapters pass the returned promise to `waitUntil`.
+   */
   async flush(): Promise<void> {
-    if (this.buffer.length === 0) return;
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+    if (this.bufferedEvents.length === 0) return;
 
-    const toWrite = this.buffer;
-    this.buffer = [];
-
+    const events = this.bufferedEvents;
+    this.bufferedEvents = [];
     try {
-      await this.adapter.writeBatch(toWrite);
+      await this.adapter.writeBatch(events);
     } catch (error) {
-      // Log but do not rethrow — analytics loss is acceptable; breaking production is not
       console.warn(
-        `[@agent-friendly/analytics] Flush failed (${toWrite.length} events lost): ${error instanceof Error ? error.message : String(error)}`,
+        `[@agent-friendly/core] ${events.length} analytics events were lost: ${String(error)}`,
       );
     }
   }
 
-  private scheduleFlush(): void {
-    this.flushTimer = setTimeout(() => {
-      void this.flush();
-      this.scheduleFlush();
-    }, this.config.flushIntervalMs);
-
-    // Do not prevent the Node.js process from exiting due to this timer
-    if (this.flushTimer.unref) {
-      this.flushTimer.unref();
-    }
-  }
-
-  /** Track a page view (the most common event type). */
-  trackPageView(
-    context: AgentContext,
-    statusCode: number,
-    responseTimeMs: number,
-    servedMarkdown: boolean,
-    markdownTokens: number | null,
-  ): void {
-    // Also check for LLM referral on human requests
-    if (!context.isAgent && this.config.trackLlmReferrals) {
-      const referrerPlatform = detectLlmReferral(context.headers["referer"]);
-      if (referrerPlatform) {
-        this.push({
-          type: "llm-referral",
-          ...baseFields(context, statusCode, responseTimeMs),
-          referrerPlatform,
-          referrerUrl: context.headers["referer"] ?? "",
-        } satisfies LlmReferralEvent);
-        return; // Don't also emit a page-view for the same event
-      }
-    }
-
-    this.push({
-      type: "page-view",
-      ...baseFields(context, statusCode, responseTimeMs),
-      servedMarkdown,
-      markdownTokens,
-      contentSignals: null, // Populated by the caller if available
-    } satisfies PageViewEvent);
-  }
-
-  /** Track a tool invocation. */
-  trackToolCall(
-    context: AgentContext,
-    toolName: string,
-    toolVersion: string,
-    success: boolean,
-    handlerDurationMs: number,
-    errorMessage?: string,
-  ): void {
-    this.push({
-      type: "tool-call",
-      ...baseFields(context, success ? 200 : 500, handlerDurationMs),
-      toolName,
-      toolVersion,
-      success,
-      errorMessage: errorMessage ?? null,
-      handlerDurationMs,
-    } satisfies ToolCallEvent);
-  }
-
-  /** Track an access denial. */
-  trackAccessDenied(context: AgentContext, reason: string, requiredTier: TrustTier | null): void {
-    this.push({
-      type: "access-denied",
-      ...baseFields(context, 403, 0),
-      reason,
-      requiredTier,
-    } satisfies AccessDeniedEvent);
-  }
-
-  /** Track an x402 payment challenge being issued. */
-  trackPaymentChallenged(context: AgentContext, amountUsdc: number, network: string): void {
-    this.push({
-      type: "payment-challenged",
-      ...baseFields(context, 402, 0),
-      amountUsdc,
-      network,
-    } satisfies PaymentChallengedEvent);
-  }
-
-  /** Track a successful x402 payment. */
-  trackPaymentCompleted(
-    context: AgentContext,
-    amountUsdc: number,
-    network: string,
-    proofHash: string,
-  ): void {
-    this.push({
-      type: "payment-completed",
-      ...baseFields(context, 200, 0),
-      amountUsdc,
-      network,
-      proofHash,
-    } satisfies PaymentCompletedEvent);
-  }
-
-  /** Track a rate limit being hit. */
-  trackRateLimited(context: AgentContext, limitRule: string, requestCount: number): void {
-    this.push({
-      type: "rate-limited",
-      ...baseFields(context, 429, 0),
-      limitRule,
-      requestCount,
-    } satisfies RateLimitedEvent);
-  }
-
-  /** Flush and close the adapter. Call on server shutdown. */
+  /** Write the remaining events and close the adapter. */
   async close(): Promise<void> {
-    if (this.flushTimer) {
-      clearTimeout(this.flushTimer);
-      this.flushTimer = null;
-    }
     await this.flush();
-    await this.adapter.close();
+    await this.adapter.close?.();
+  }
+
+  private scheduleFlush(): void {
+    if (this.flushTimer) return;
+    this.flushTimer = setTimeout(() => void this.flush(), this.config.flushIntervalMs);
+    // In Node.js, do not keep the process alive for this. Elsewhere the timer is a number.
+    if (typeof this.flushTimer === "object") this.flushTimer.unref();
   }
 }

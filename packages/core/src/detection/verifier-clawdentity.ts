@@ -1,140 +1,67 @@
-import { jwtVerify, createRemoteJWKSet, type JWTVerifyResult } from "jose";
+import { jwtVerify, createRemoteJWKSet } from "jose";
 
-import type { VerifiedIdentity } from "../types/agent-context.js";
-
-/**
- * Clawdentity Agent Identity Token (AIT) Verifier
- *
- * Clawdentity is an IETF Internet-Draft (Feb 2026) that defines per-agent
- * cryptographic identities. A registry issues JWTs (Agent Identity Tokens)
- * that attest to an agent's identity, operator, and permission scopes.
- *
- * Agents present their AIT in the Authorization header:
- *   Authorization: AgentToken <jwt>
- *
- * The JWT contains:
- *   - iss: the Clawdentity registry URL
- *   - sub: the agent DID (e.g., "did:clawdentity:agent:anthropic:claude-code")
- *   - agent_id: human-readable agent name
- *   - operator: operator name
- *   - operator_url: operator website
- *   - capabilities: what the agent can do
- *   - scopes: permissions granted for this token
- *   - exp: expiry timestamp
- *
- * The JWT is signed by the Clawdentity registry's Ed25519 key, available
- * at the registry's JWKS endpoint.
- *
- * References:
- * - Draft: draft-ravikiran-clawdentity-protocol-00 (Feb 2026)
- * - GitHub: github.com/vrknetha/clawdentity
- */
-
-/** The default Clawdentity registry URL. Configurable for private registries. */
-const DEFAULT_REGISTRY_URL = "https://registry.clawdentity.org";
+import type { SignatureVerificationResult } from "./verifier-web-bot-auth.js";
+import type { JWTPayload } from "jose";
 
 /**
- * Expected JWT claim shape for a Clawdentity AIT.
- * The `jose` library returns claims as `Record<string, unknown>`, so we
- * validate the shape ourselves rather than relying on type safety.
+ * Clawdentity Agent Identity Token (AIT) verifier.
+ *
+ * Off unless `detection.clawdentityRegistryUrl` is set. Whoever controls the registry can
+ * vouch for any agent, so choosing one is a trust decision for the site owner.
+ *
+ * Agents present a registry-issued JWT: `Authorization: AgentToken <jwt>`. The registry's
+ * keys are read from its JWKS endpoint.
+ *
+ * Reference: draft-ravikiran-clawdentity-protocol-00
  */
-interface AitClaims {
-  iss?: string;
-  sub?: string;
-  exp?: number;
-  agent_id?: string;
+
+/** Claims the SDK reads from an Agent Identity Token. */
+interface AgentIdentityClaims extends JWTPayload {
   operator?: string;
   operator_url?: string;
-  capabilities?: string[];
   scopes?: string[];
 }
 
-/**
- * Cached JWKS sets by registry URL.
- * `createRemoteJWKSet` from `jose` handles JWKS caching and rotation internally.
- */
-const jwkSets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+/** Key sets by registry URL. `jose` caches and rotates the keys inside each set. */
+const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 
-function getJwkSet(registryUrl: string): ReturnType<typeof createRemoteJWKSet> {
-  const existing = jwkSets.get(registryUrl);
+function getKeySet(registryUrl: string): ReturnType<typeof createRemoteJWKSet> {
+  const existing = keySets.get(registryUrl);
   if (existing) return existing;
-
-  const jwksUrl = new URL("/.well-known/jwks.json", registryUrl);
-  const jwkSet = createRemoteJWKSet(jwksUrl);
-  jwkSets.set(registryUrl, jwkSet);
-  return jwkSet;
+  const keySet = createRemoteJWKSet(new URL("/.well-known/jwks.json", registryUrl));
+  keySets.set(registryUrl, keySet);
+  return keySet;
 }
 
-/** Result of Clawdentity AIT verification. */
-export interface ClawdentityVerificationResult {
-  readonly valid: boolean;
-  readonly identity: VerifiedIdentity | null;
-  readonly errorReason: string | null;
-}
-
-/**
- * Verify a Clawdentity Agent Identity Token from the Authorization header.
- * Expects `Authorization: AgentToken <jwt>` format.
- */
+/** Verify an `Authorization: AgentToken <jwt>` header against a registry. Never throws. */
 export async function verifyClawdentityToken(
   authorizationHeader: string | undefined,
-  registryUrl: string = DEFAULT_REGISTRY_URL,
-): Promise<ClawdentityVerificationResult> {
-  if (!authorizationHeader) {
-    return { valid: false, identity: null, errorReason: "no-authorization-header" };
-  }
+  registryUrl: string,
+): Promise<SignatureVerificationResult> {
+  const token = /^AgentToken\s+(\S+)$/i.exec(authorizationHeader?.trim() ?? "")?.[1];
+  if (!token) return { identity: null, errorReason: "no agent token in the Authorization header" };
 
-  // Extract the token from "AgentToken <jwt>"
-  const match = /^AgentToken\s+(.+)$/i.exec(authorizationHeader.trim());
-  if (!match?.[1]) {
-    return { valid: false, identity: null, errorReason: "not-agent-token-format" };
-  }
-  const token = match[1];
-
-  // Verify the JWT signature against the registry's JWKS
-  let verifyResult: JWTVerifyResult;
   try {
-    const jwkSet = getJwkSet(registryUrl);
-    verifyResult = await jwtVerify(token, jwkSet, {
+    const { payload } = await jwtVerify<AgentIdentityClaims>(token, getKeySet(registryUrl), {
       issuer: registryUrl,
-      // Allow 60 seconds of clock skew
+      requiredClaims: ["sub", "exp", "operator"],
       clockTolerance: 60,
     });
-  } catch (error) {
     return {
-      valid: false,
-      identity: null,
-      errorReason: `jwt-verification-failed: ${error instanceof Error ? error.message : String(error)}`,
+      identity: {
+        method: "clawdentity",
+        operatorDomain: hostnameOf(payload.operator_url) ?? String(payload.operator),
+        agentId: String(payload.sub),
+        scopes: payload.scopes ?? [],
+        aitClaims: payload,
+      },
+      errorReason: null,
     };
+  } catch (error) {
+    return { identity: null, errorReason: error instanceof Error ? error.message : String(error) };
   }
+}
 
-  const claims = verifyResult.payload as AitClaims;
-
-  // Validate required claims
-  if (!claims.sub) {
-    return { valid: false, identity: null, errorReason: "missing-sub-claim" };
-  }
-  if (!claims.operator) {
-    return { valid: false, identity: null, errorReason: "missing-operator-claim" };
-  }
-
-  // Extract operator domain from operator_url
-  let operatorDomain = claims.operator ?? "unknown";
-  if (claims.operator_url) {
-    try {
-      operatorDomain = new URL(claims.operator_url).hostname;
-    } catch {
-      // fallback to raw operator string
-    }
-  }
-
-  const identity: VerifiedIdentity = {
-    method: "clawdentity",
-    operatorDomain,
-    agentId: claims.sub,
-    scopes: claims.scopes ?? [],
-    aitClaims: claims as Record<string, unknown>,
-  };
-
-  return { valid: true, identity, errorReason: null };
+function hostnameOf(url: string | undefined): string | null {
+  return url && URL.canParse(url) ? new URL(url).hostname : null;
 }

@@ -6,13 +6,7 @@ export type { AgentEntry, AgentCategory, UaMatch } from "@agent-friendly/ua-data
 
 export type { TrustTier, DetectionSignal, TierResolution } from "./trust-tier.js";
 
-export type {
-  AgentContext,
-  AgentContextBuilder,
-  VerifiedIdentity,
-  TenantContext,
-  TraceEntry,
-} from "./agent-context.js";
+export type { AgentContext, VerifiedIdentity, TenantContext, TraceEntry } from "./agent-context.js";
 
 export type {
   AgentFriendlyConfig,
@@ -23,16 +17,15 @@ export type {
   ContentConfig,
   ContentSignalsConfig,
   AnalyticsConfig,
-  AnalyticsStorageDriver,
   AccessConfig,
   AgentTypePolicy,
   PrivacyConfig,
   ToolsConfig,
+  FacilitatorConfig,
   MonetizationConfig,
   MonetizationNetwork,
   X402RouteConfig,
   MultiTenancyConfig,
-  OrmAdapter,
 } from "./config.js";
 
 export type {
@@ -52,22 +45,15 @@ export type {
   PaymentChallengedEvent,
   PaymentCompletedEvent,
   LlmReferralEvent,
-  IdentityVerifiedEvent,
   RateLimitedEvent,
-  SessionCreatedEvent,
-  SessionRevokedEvent,
 } from "./analytics-event.js";
 
 export type { AgentRequest } from "./agent-request.js";
-export type { AgentResponse, HandledResponse, PassthroughResponse } from "./agent-response.js";
+export type { HandledResponse } from "./agent-response.js";
 
 // Tool implementation types (defined in tools layer, re-exported here for convenience)
 export type { ToolHandler, RegisteredTool, TaskHandlerDefinition } from "../tools/registry.js";
 export type { Task, TaskStatus } from "../tools/task-queue.js";
 
 // Analytics adapter interface
-export type {
-  AnalyticsAdapter,
-  AnalyticsQueryOptions,
-  AnalyticsQueryResult,
-} from "../analytics/adapter.js";
+export type { AnalyticsAdapter } from "../analytics/adapter.js";

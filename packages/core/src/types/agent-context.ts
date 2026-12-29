@@ -11,12 +11,12 @@ export interface VerifiedIdentity {
    * "rfc9421" = HTTP Message Signature; "clawdentity" = Agent Identity Token.
    */
   readonly method: "rfc9421" | "clawdentity";
-  /** The agent's operator domain (from the key ID URL in RFC 9421, or `operator_url` in AIT). */
+  /** The agent's operator domain (host of the key directory, or `operator_url` in AIT). */
   readonly operatorDomain: string;
   /**
    * The agent's stable identifier.
-   * For RFC 9421: the key ID URL (e.g., "https://anthropic.com/.well-known/agent-key/claude-code").
-   * For Clawdentity: the DID (e.g., "did:clawdentity:agent:anthropic:claude-code").
+   * For RFC 9421: the URL of the key directory. It stays the same when keys are rotated.
+   * For Clawdentity: the DID of the agent.
    */
   readonly agentId: string;
   /** Permission scopes declared by the agent (from AIT claims, if present). */
@@ -109,8 +109,7 @@ export interface AgentContext {
   readonly signals: readonly DetectionSignal[];
 
   /**
-   * Verified identity, populated when tier === "verified-agent".
-   * Null for all other tiers — do not read without checking tier first.
+   * Verified identity, populated when tier === "verified-agent". Null for all other tiers.
    */
   readonly verifiedIdentity: VerifiedIdentity | null;
 
@@ -128,8 +127,8 @@ export interface AgentContext {
   readonly requestedMarkdown: boolean;
 
   /**
-   * The URL path of the current request, normalized (no trailing slash, lowercase).
-   * Used by access control and tool routing layers.
+   * The URL path of the current request, normalized: percent-decoded, without duplicate
+   * slashes, dot segments or a trailing slash. Path rules match against this value.
    */
   readonly path: string;
 
@@ -142,11 +141,10 @@ export interface AgentContext {
    */
   readonly headers: Readonly<Record<string, string>>;
 
-  /**
-   * Debug trace entries, populated when `debug: true` is set in config.
-   * Each layer appends a trace entry describing what it did and why.
-   * Exposed via `X-AgentFriendly-Trace` response header in debug mode.
-   */
+  /** IP address of the client, or null if unknown. */
+  readonly ip: string | null;
+
+  /** What the layers did and why. Shown at /agent-debug when `debug: true` is set. */
   readonly trace: readonly TraceEntry[];
 }
 
@@ -158,29 +156,4 @@ export interface TraceEntry {
   readonly action: string;
   /** How long this layer took in milliseconds. */
   readonly durationMs: number;
-}
-
-/**
- * Mutable builder used internally to construct AgentContext.
- * The public AgentContext is always readonly — this type is only used
- * within the detection pipeline to build the object incrementally.
- * @internal
- */
-export interface AgentContextBuilder {
-  requestId: string;
-  receivedAt: string;
-  tier: TrustTier;
-  tierResolution: TierResolution;
-  isAgent: boolean;
-  userAgent: string;
-  matchedAgent: AgentEntry | null;
-  agentCategory: AgentCategory | null;
-  signals: DetectionSignal[];
-  verifiedIdentity: VerifiedIdentity | null;
-  tenantContext: TenantContext | null;
-  requestedMarkdown: boolean;
-  path: string;
-  method: string;
-  headers: Record<string, string>;
-  trace: TraceEntry[];
 }
