@@ -6,6 +6,14 @@ All notable changes to the Python SDK. The format follows
 
 ## Unreleased
 
+## 0.2.0
+
+The first version that can be installed and used. It behaves like the TypeScript SDK, which
+is checked with shared fixtures.
+
+**Do not rely on 0.1.0** for access rules, payments or privacy, not even from a source
+checkout: rules could be bypassed, payments could be written by hand, and masking had no effect.
+
 ### Added
 
 - `AgentFriendlyConfig.from_dict` creates a configuration from nested dictionaries and refuses

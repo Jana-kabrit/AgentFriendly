@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentfriendly"
-version = "0.1.0"
+version = "0.2.0"
 description = "Make your Python web app agent-friendly: agent detection, markdown, access rules, tools, x402 payments and delegation"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -59,6 +59,7 @@ dev = [
 Homepage = "https://agentfriendly.dev"
 Repository = "https://github.com/Jana-kabrit/AgentFriendly"
 Documentation = "https://docs.agentfriendly.dev"
+Changelog = "https://github.com/Jana-kabrit/AgentFriendly/blob/main/python_sdk/CHANGELOG.md"
 
 [tool.hatch.envs.default]
 features = ["dev"]
