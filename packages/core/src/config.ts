@@ -69,7 +69,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       enabled: true,
       basePath: "/agent",
       taskTimeoutMs: 300_000,
-      retainResults: true,
       resultRetentionSeconds: 86_400,
       ...withoutUndefined(config.tools),
     },

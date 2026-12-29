@@ -168,6 +168,9 @@ importers:
       '@agent-friendly/ua-database':
         specifier: workspace:*
         version: link:../ua-database
+      '@cfworker/json-schema':
+        specifier: ^4.2.0
+        version: 4.2.0
       '@joplin/turndown-plugin-gfm':
         specifier: ^1.0.73
         version: 1.0.73
@@ -537,6 +540,9 @@ packages:
   '@bramus/specificity@2.4.2':
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
     hasBin: true
+
+  '@cfworker/json-schema@4.2.0':
+    resolution: {integrity: sha512-k6JlpjyFdPKZt9C1FjL2DXIh8ntcPIaPOjlhjv/XvqF5usnJAFaHw3yXB8WOTO9OIjaw40S6Uzfhx7E0ILHzsw==}
 
   '@changesets/apply-release-plan@7.1.0':
     resolution: {integrity: sha512-yq8ML3YS7koKQ/9bk1PqO0HMzApIFNwjlwCnwFEXMzNe8NpzeeYYKCmnhWJGkN8g7E51MnWaSbqRcTcdIxUgnQ==}
@@ -7571,6 +7577,8 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
     optional: true
+
+  '@cfworker/json-schema@4.2.0': {}
 
   '@changesets/apply-release-plan@7.1.0':
     dependencies:

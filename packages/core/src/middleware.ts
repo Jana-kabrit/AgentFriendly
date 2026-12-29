@@ -21,10 +21,11 @@ import { checkMonetization } from "./monetization/x402.js";
 import { validateDelegationToken } from "./multitenancy/token-issuer.js";
 import { shouldMaskPii } from "./privacy/masker.js";
 import { rewriteResponse, toWebResponse } from "./response.js";
+import { ToolEndpoints } from "./tools/endpoints.js";
 import { ToolRegistry } from "./tools/registry.js";
-import { InMemoryTaskQueue } from "./tools/task-queue.js";
 
 import type { DiscoveryFiles } from "./discovery/router.js";
+import type { TaskHandlerDefinition, ToolHandler } from "./tools/registry.js";
 import type { AgentContext } from "./types/agent-context.js";
 import type { AgentRequest } from "./types/agent-request.js";
 import type { HandledResponse } from "./types/agent-response.js";
@@ -96,18 +97,18 @@ const NO_INSTRUCTIONS: ResponseInstructions = {
 export class AgentFriendlyMiddleware {
   readonly config: ResolvedConfig;
   readonly toolRegistry = new ToolRegistry();
-  readonly taskQueue: InMemoryTaskQueue;
 
   private readonly rateLimiter: InMemoryRateLimiter | null;
+  private readonly toolEndpoints: ToolEndpoints;
 
   constructor(userConfig: AgentFriendlyConfig = {}) {
     this.config = resolveConfig(userConfig);
-    const { access, tools } = this.config;
+    const { access, discovery, tools } = this.config;
 
     this.rateLimiter = access.rateLimit
       ? new InMemoryRateLimiter(access.rateLimit.maxRequests, access.rateLimit.windowSeconds)
       : null;
-    this.taskQueue = new InMemoryTaskQueue(tools.resultRetentionSeconds);
+    this.toolEndpoints = new ToolEndpoints(this.toolRegistry, tools, discovery.converseEndpoint);
   }
 
   /** Accept either a configuration or an existing instance, as adapters do. */
@@ -119,9 +120,20 @@ export class AgentFriendlyMiddleware {
       : new AgentFriendlyMiddleware(configOrInstance);
   }
 
-  /** Register a tool with its handler, so that it is listed in the discovery files. */
-  registerTool(definition: ToolDefinition, handler: Parameters<ToolRegistry["register"]>[1]): void {
+  /**
+   * Offer a tool to agents. It becomes callable at POST {basePath}/tools/{name} and is
+   * listed in the discovery files.
+   */
+  registerTool<Input extends Record<string, unknown>>(
+    definition: ToolDefinition,
+    handler: ToolHandler<Input>,
+  ): void {
     this.toolRegistry.register(definition, handler);
+  }
+
+  /** Offer a long-running operation to agents at POST {basePath}/tasks/{name}. */
+  registerTask(task: TaskHandlerDefinition): void {
+    this.toolRegistry.registerTask(task);
   }
 
   // -------------------------------------------------------------------------
@@ -136,7 +148,8 @@ export class AgentFriendlyMiddleware {
     const publicFile = this.serveDiscoveryFile(context);
     if (publicFile) return this.respond(request, context, publicFile);
 
-    if (!context.isAgent) {
+    const toolCall = this.toolEndpoints.resolve(request);
+    if (!context.isAgent && !toolCall) {
       const variesByAccept = this.isConvertible(context);
       return {
         ...this.passThrough(request, context),
@@ -144,12 +157,24 @@ export class AgentFriendlyMiddleware {
       };
     }
 
-    if (meetsMinimumTier(context.tier, config.minAgentTier)) {
+    // Tools are only for agents, so their rules and prices apply whatever `minAgentTier` says.
+    const isEnforced = toolCall !== null || meetsMinimumTier(context.tier, config.minAgentTier);
+    if (isEnforced) {
       const refusal =
         this.enforceAccess(context) ??
         this.enforceRateLimit(context) ??
         (await checkMonetization(context, config.monetization));
       if (refusal) return this.respond(request, context, refusal);
+    }
+
+    if (toolCall) {
+      const toolResponse = await agentContextStorage.run(context, () =>
+        this.toolEndpoints.handle(toolCall, request, context),
+      );
+      return this.respond(request, context, toolResponse, {
+        ...NO_INSTRUCTIONS,
+        maskPii: shouldMaskPii(context, config.privacy),
+      });
     }
 
     const variesByAccept = this.isConvertible(context);
@@ -278,13 +303,32 @@ export class AgentFriendlyMiddleware {
     return { context, url: request.url, earlyResponse: null, instructions: NO_INSTRUCTIONS };
   }
 
-  /** Answer the request here. */
-  private respond(
+  /** Answer the request here. A tool result still has to be masked. */
+  private async respond(
     request: AgentRequest,
     context: AgentContext,
-    earlyResponse: HandledResponse,
-  ): ProcessResult {
-    return { ...this.passThrough(request, context), earlyResponse };
+    response: HandledResponse,
+    instructions: ResponseInstructions = NO_INSTRUCTIONS,
+  ): Promise<ProcessResult> {
+    const result: ProcessResult = {
+      context,
+      url: request.url,
+      earlyResponse: response,
+      instructions,
+    };
+    if (!instructions.maskPii) return result;
+
+    const finished = await rewriteResponse(toWebResponse(response), result, this.config);
+    return {
+      ...result,
+      instructions: NO_INSTRUCTIONS,
+      earlyResponse: {
+        ...response,
+        status: finished.response.status,
+        headers: Object.fromEntries(finished.response.headers.entries()),
+        body: await finished.response.text(),
+      },
+    };
   }
 
   // -------------------------------------------------------------------------

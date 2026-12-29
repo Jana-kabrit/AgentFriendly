@@ -1,150 +1,128 @@
-import { randomUUID } from "node:crypto";
-
+import type { ToolHandler } from "./registry.js";
 import type { AgentContext } from "../types/agent-context.js";
 
 /**
- * Layer 6 — AHP MODE3 Task Queue
+ * Layer 6 — Task Queue
  *
- * Manages asynchronous task execution for AHP MODE3 (Agentic Desk).
- *
- * Flow:
- * 1. Agent POSTs to /agent/task with a task name, args, and optional webhook URL
- * 2. The task queue creates a task record with status "pending"
- * 3. The handler runs in the background (non-blocking)
- * 4. When complete, the status is updated to "completed" or "failed"
- * 5. If a webhook URL was provided, the result is POSTed to it
- * 6. The agent can poll GET /agent/task/:id to check the status at any time
- *
- * Storage: In-memory Map (suitable for development and single-instance production).
- * For distributed deployments, the Hono adapter uses Cloudflare Queues.
+ * Runs long operations in the background while the agent polls for the result. Tasks live
+ * in process memory: they are lost on restart and are only visible to the instance that
+ * started them.
  */
 
-export type TaskStatus = "pending" | "running" | "completed" | "failed";
+export type TaskStatus = "running" | "completed" | "failed";
 
 export interface Task {
   readonly id: string;
   readonly taskName: string;
-  readonly args: Record<string, unknown>;
-  readonly webhookUrl: string | null;
   readonly submittedAt: string;
-  readonly agentId: string | null;
-  readonly tenantId: string | null;
-  status: TaskStatus;
-  startedAt: string | null;
-  completedAt: string | null;
-  result: Record<string, unknown> | null;
-  error: string | null;
+  readonly status: TaskStatus;
+  readonly completedAt: string | null;
+  readonly result: unknown;
+  readonly error: string | null;
 }
 
+interface StoredTask {
+  task: Task;
+  readonly owner: string;
+  /** Unix time in milliseconds after which the task is forgotten. Set when it finishes. */
+  expiresAt: number;
+}
+
+/** Tasks kept at once. Agents choose how many they start, so the number has to be bounded. */
+const MAX_TASKS = 1000;
+
 export class InMemoryTaskQueue {
-  private readonly tasks = new Map<string, Task>();
-  private readonly retentionMs: number;
+  private readonly storedTasks = new Map<string, StoredTask>();
 
-  constructor(retentionSeconds: number = 86400) {
-    this.retentionMs = retentionSeconds * 1000;
-  }
+  constructor(
+    private readonly retentionSeconds: number = 86_400,
+    private readonly timeoutMs: number = 300_000,
+  ) {}
 
-  /**
-   * Enqueue a new task. Returns the task record immediately (202 Accepted).
-   * The handler runs in the background without blocking the HTTP response.
-   */
-  async enqueue(
+  /** Start a task. Returns its record immediately, or null if too many are running. */
+  enqueue(
     taskName: string,
-    args: Record<string, unknown>,
-    handler: (
-      args: Record<string, unknown>,
-      context: AgentContext,
-    ) => Promise<Record<string, unknown>>,
+    input: Record<string, unknown>,
+    handler: ToolHandler,
     context: AgentContext,
-    webhookUrl?: string,
-  ): Promise<Task> {
+  ): Task | null {
+    this.forgetExpiredTasks();
+    if (this.storedTasks.size >= MAX_TASKS && !this.forgetOldestFinishedTask()) return null;
+
     const task: Task = {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       taskName,
-      args,
-      webhookUrl: webhookUrl ?? null,
       submittedAt: new Date().toISOString(),
-      agentId: context.verifiedIdentity?.agentId ?? null,
-      tenantId: context.tenantContext?.tenantId ?? null,
-      status: "pending",
-      startedAt: null,
+      status: "running",
       completedAt: null,
       result: null,
       error: null,
     };
-
-    this.tasks.set(task.id, task);
-
-    // Run handler in background — do not await
-    this.runHandler(task, handler, context);
-
+    const storedTask: StoredTask = { task, owner: ownerOf(context), expiresAt: Infinity };
+    this.storedTasks.set(task.id, storedTask);
+    void this.run(storedTask, () => handler(input, context));
     return task;
   }
 
-  private async runHandler(
-    task: Task,
-    handler: (
-      args: Record<string, unknown>,
-      context: AgentContext,
-    ) => Promise<Record<string, unknown>>,
-    context: AgentContext,
-  ): Promise<void> {
-    task.status = "running";
-    task.startedAt = new Date().toISOString();
+  /** Get a task that was started by the same caller. */
+  getTask(id: string, context: AgentContext): Task | null {
+    this.forgetExpiredTasks();
+    const storedTask = this.storedTasks.get(id);
+    return storedTask?.owner === ownerOf(context) ? storedTask.task : null;
+  }
 
+  private async run(storedTask: StoredTask, start: () => unknown): Promise<void> {
+    let outcome: Pick<Task, "status" | "result" | "error">;
     try {
-      const result = await handler(task.args, context);
-      task.status = "completed";
-      task.completedAt = new Date().toISOString();
-      task.result = result;
-
-      if (task.webhookUrl) {
-        await this.callWebhook(task);
-      }
-
-      // Schedule cleanup after retention period
-      setTimeout(() => this.tasks.delete(task.id), this.retentionMs);
+      const result = await withTimeout(Promise.resolve().then(start), this.timeoutMs);
+      outcome = { status: "completed", result: result ?? null, error: null };
     } catch (error) {
-      task.status = "failed";
-      task.completedAt = new Date().toISOString();
-      task.error = error instanceof Error ? error.message : String(error);
+      console.error(`[@agent-friendly/core] Task "${storedTask.task.taskName}" failed:`, error);
+      const message = error instanceof TaskTimeoutError ? error.message : "The task failed.";
+      outcome = { status: "failed", result: null, error: message };
+    }
+    storedTask.task = { ...storedTask.task, ...outcome, completedAt: new Date().toISOString() };
+    storedTask.expiresAt = Date.now() + this.retentionSeconds * 1000;
+  }
 
-      if (task.webhookUrl) {
-        await this.callWebhook(task);
-      }
+  private forgetExpiredTasks(): void {
+    const now = Date.now();
+    for (const [id, { expiresAt }] of this.storedTasks) {
+      if (expiresAt <= now) this.storedTasks.delete(id);
     }
   }
 
-  private async callWebhook(task: Task): Promise<void> {
-    if (!task.webhookUrl) return;
-    try {
-      await fetch(task.webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskId: task.id,
-          taskName: task.taskName,
-          status: task.status,
-          result: task.result,
-          error: task.error,
-          completedAt: task.completedAt,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
-    } catch (error) {
-      console.warn(
-        `[@agent-friendly/tools] Webhook ${task.webhookUrl} failed for task ${task.id}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+  /** Make room for a new task. Returns false if all tasks are still running. */
+  private forgetOldestFinishedTask(): boolean {
+    for (const [id, { task }] of this.storedTasks) {
+      if (task.status !== "running") return this.storedTasks.delete(id);
     }
+    return false;
   }
+}
 
-  /** Get the current status and result of a task by ID. */
-  getTask(id: string): Task | null {
-    return this.tasks.get(id) ?? null;
-  }
+/** Identifies the caller, so that one tenant or agent cannot read another's results. */
+function ownerOf(context: AgentContext): string {
+  const { tenantContext, verifiedIdentity } = context;
+  return JSON.stringify([
+    tenantContext?.tenantId ?? null,
+    tenantContext?.userId ?? null,
+    verifiedIdentity?.agentId ?? null,
+  ]);
+}
 
-  /** Get all tasks (for admin/debug purposes). */
-  getAllTasks(): readonly Task[] {
-    return [...this.tasks.values()];
+class TaskTimeoutError extends Error {}
+
+async function withTimeout<Result>(work: Promise<Result>, timeoutMs: number): Promise<Result> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new TaskTimeoutError(`The task did not finish within ${timeoutMs / 1000} seconds.`));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
   }
 }
