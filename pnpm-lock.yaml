@@ -140,9 +140,6 @@ importers:
       '@agent-friendly/core':
         specifier: workspace:*
         version: link:../core
-      '@agent-friendly/ua-database':
-        specifier: workspace:*
-        version: link:../ua-database
       '@inquirer/prompts':
         specifier: ^7.0.0
         version: 7.10.1(@types/node@22.19.15)
