@@ -8,24 +8,22 @@ from agentfriendly.types import AgentContext
 def make_agent_context(
     tier="known-agent",
     path="/products",
-    category="search-bot",
-    operator="OpenAI",
 ) -> AgentContext:
     return AgentContext(
         request_id="test-req",
         received_at="2026-01-01T00:00:00+00:00",
         tier=tier,
-        signals=["ua-database"],
-        is_agent=True,
+        tier_reason="",
+        signals=("ua-database",),
         user_agent="GPTBot/1.0",
         matched_agent=None,
-        agent_category=category,
         verified_identity=None,
         tenant_context=None,
         requested_markdown=True,
         path=path,
         method="GET",
         headers={"user-agent": "GPTBot/1.0"},
+        ip=None,
     )
 
 
@@ -54,17 +52,17 @@ class TestEvaluatePolicy:
             request_id="test",
             received_at="2026-01-01T00:00:00+00:00",
             tier="human",
-            signals=[],
-            is_agent=False,
-            user_agent="Mozilla/5.0",
+            tier_reason="",
+        signals=(),
+                user_agent="Mozilla/5.0",
             matched_agent=None,
-            agent_category=None,
-            verified_identity=None,
+                verified_identity=None,
             tenant_context=None,
             requested_markdown=False,
             path="/admin",
             method="GET",
             headers={},
+        ip=None,
         )
         result = evaluate_policy(ctx, AccessConfig(deny=["/admin/**"]))
         assert result.decision == "allow"

@@ -1,29 +1,37 @@
-"""
-SDK configuration dataclasses for the agentfriendly Python SDK.
-Mirrors AgentFriendlyConfig in @agentfriendly/core/src/types/config.ts.
-"""
+"""Configuration of the SDK. Everything is optional."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from .types import AgentCategory, TrustTier
+from .types import TrustTier
 
 # ---------------------------------------------------------------------------
 # Layer 0: Detection
 # ---------------------------------------------------------------------------
 
-ProactiveMarkdown = Literal["known", "suspected", "verified"] | Literal[False]
-
 
 @dataclass
 class DetectionConfig:
-    proactive_markdown: ProactiveMarkdown = "known"
+    proactive_markdown: Literal["known", "suspected", "verified", False] = "known"
+    """
+    Which agents receive markdown without sending ``Accept: text/markdown``: agents in the
+    database ("known"), also unknown clients that do not look like a browser ("suspected"),
+    only agents that prove their identity ("verified"), or none (False).
+    """
+
     custom_agents: list[str] = field(default_factory=list)
+    """User-Agent prefixes to recognize as agents beyond the database."""
+
     header_heuristics: bool = True
-    request_pattern_analysis: bool = True
+    """
+    Whether to classify clients without browser-like headers as "suspected-agent". Disable
+    this if your own apps or services call the site and must not be affected by agent rules.
+    """
+
     agent_json_accept_header: bool = True
+    """Whether ``Accept: application/agent+json`` counts as an agent signal."""
 
 
 # ---------------------------------------------------------------------------
@@ -105,9 +113,7 @@ class RateLimitConfig:
 class AccessConfig:
     deny: list[str] = field(default_factory=list)
     allow: list[str] = field(default_factory=list)
-    agent_types: dict[AgentCategory | str, AgentTypePolicy] = field(
-        default_factory=dict
-    )
+    agent_types: dict[str, AgentTypePolicy] = field(default_factory=dict)
     operators: dict[str, AgentTypePolicy] = field(default_factory=dict)
     rate_limit: RateLimitConfig | None = None
 
@@ -191,12 +197,14 @@ class MultiTenancyConfig:
 @dataclass
 class AgentFriendlyConfig:
     """
-    Root configuration object for the agentfriendly Python SDK.
+    Root configuration object.
 
-    Example:
-        config = AgentFriendlyConfig(
-            detection=DetectionConfig(proactive_markdown="known"),
-            content=ContentConfig(markdown=True),
+    Example::
+
+        AgentFriendlyConfig(
+            access=AccessConfig(
+                deny=["/admin/**"], agent_types={"training-crawler": "deny-all"}
+            ),
         )
     """
 
@@ -209,5 +217,11 @@ class AgentFriendlyConfig:
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     monetization: MonetizationConfig = field(default_factory=MonetizationConfig)
     multi_tenancy: MultiTenancyConfig = field(default_factory=MultiTenancyConfig)
+
     debug: bool = False
+    """
+    Adds x-agentfriendly-* response headers and the /agent-debug endpoint, which show how a
+    request was classified. Never enable this in production.
+    """
+
     min_agent_tier: TrustTier = "known-agent"

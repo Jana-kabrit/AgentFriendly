@@ -20,6 +20,7 @@ from .content.negotiator import (
     should_serve_markdown,
 )
 from .detection.pipeline import run_detection_pipeline
+from .request import AgentRequest
 from .types import AgentContext
 
 # ---------------------------------------------------------------------------
@@ -125,12 +126,10 @@ class AgentFriendlyMiddleware:
         # ------------------------------------------------------------------
         # Layer 0: Detection
         # ------------------------------------------------------------------
-        context = await run_detection_pipeline(
-            method=method,
-            path=path,
-            headers=headers,
-            config=cfg.detection,
+        request = AgentRequest(
+            method=method.upper(), url=url or f"http://localhost{path}", headers=headers
         )
+        context = await run_detection_pipeline(request, cfg.detection)
 
         # Thread context via ContextVar
         _agent_context_var.set(context)

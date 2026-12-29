@@ -14,17 +14,17 @@ def base_context() -> AgentContext:
         request_id="test",
         received_at="2026-01-01T00:00:00+00:00",
         tier="known-agent",
-        signals=[],
-        is_agent=True,
+        tier_reason="",
+        signals=(),
         user_agent="GPTBot/1.0",
         matched_agent=None,
-        agent_category=None,
         verified_identity=None,
         tenant_context=None,
         requested_markdown=True,
         path="/",
         method="GET",
         headers={},
+        ip=None,
     )
 
 

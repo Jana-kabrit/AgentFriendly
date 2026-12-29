@@ -1,20 +1,16 @@
 """
-agentfriendly — Python SDK
+agentfriendly — make a Python web application agent-friendly.
 
-Make your Python web application agent-friendly.
+Quick start with FastAPI (``pip install agentfriendly[fastapi]``)::
 
-Supports FastAPI, Django, Flask, and any ASGI/WSGI framework.
-
-Quick start:
-    pip install agentfriendly[fastapi]
-
-FastAPI:
     from fastapi import FastAPI
-    from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
     from agentfriendly import AgentFriendlyConfig
+    from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
 
     app = FastAPI()
     app.add_middleware(AgentFriendlyMiddleware, config=AgentFriendlyConfig())
+
+See ``agentfriendly.adapters.django`` and ``agentfriendly.adapters.flask`` for the others.
 """
 
 from .config import (
@@ -22,13 +18,18 @@ from .config import (
     AgentFriendlyConfig,
     AnalyticsConfig,
     ContentConfig,
+    ContentSignalsConfig,
     DetectionConfig,
     DiscoveryConfig,
+    LlmsTxtConfig,
     MonetizationConfig,
     MultiTenancyConfig,
     PrivacyConfig,
+    RateLimitConfig,
     ToolsConfig,
+    X402RouteConfig,
 )
+from .content.html_to_markdown import html_to_markdown
 from .middleware import (
     AgentFriendlyMiddleware,
     ContentInstructions,
@@ -36,7 +37,12 @@ from .middleware import (
     OrchestratorResult,
     get_agent_context,
 )
-from .multitenancy import issue_delegation_token, revoke_session, validate_delegation_token
+from .multitenancy.token_issuer import (
+    issue_delegation_token,
+    revoke_session,
+    validate_delegation_token,
+)
+from .request import AgentRequest
 from .types import (
     TIER_ORDER,
     AgentContext,
@@ -49,34 +55,36 @@ from .types import (
 )
 
 __all__ = [
-    # Config
-    "AgentFriendlyConfig",
-    "DetectionConfig",
-    "DiscoveryConfig",
-    "ContentConfig",
-    "AnalyticsConfig",
     "AccessConfig",
-    "PrivacyConfig",
-    "ToolsConfig",
-    "MonetizationConfig",
-    "MultiTenancyConfig",
-    # Middleware
-    "AgentFriendlyMiddleware",
-    "get_agent_context",
-    "OrchestratorResult",
-    "EarlyResponse",
-    "ContentInstructions",
-    # Types
-    "TrustTier",
-    "DetectionSignal",
     "AgentContext",
     "AgentEntry",
-    "VerifiedIdentity",
-    "TenantContext",
+    "AgentFriendlyConfig",
+    "AgentFriendlyMiddleware",
+    "AgentRequest",
+    "AnalyticsConfig",
+    "ContentConfig",
+    "ContentInstructions",
+    "ContentSignalsConfig",
+    "DetectionConfig",
+    "DetectionSignal",
+    "DiscoveryConfig",
+    "EarlyResponse",
+    "LlmsTxtConfig",
+    "MonetizationConfig",
+    "MultiTenancyConfig",
+    "OrchestratorResult",
+    "PrivacyConfig",
+    "RateLimitConfig",
     "TIER_ORDER",
-    "meets_minimum_tier",
-    # Multi-tenancy
+    "TenantContext",
+    "ToolsConfig",
+    "TrustTier",
+    "VerifiedIdentity",
+    "X402RouteConfig",
+    "get_agent_context",
+    "html_to_markdown",
     "issue_delegation_token",
-    "validate_delegation_token",
+    "meets_minimum_tier",
     "revoke_session",
+    "validate_delegation_token",
 ]
