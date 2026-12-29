@@ -1,14 +1,20 @@
 """
-Core Middleware Orchestrator (Python)
+Composes the layers into two steps that every framework adapter calls:
 
-Composes all 8 layers into a single async function that processes each request.
-Mirrors packages/core/src/middleware.ts
+1. ``process()`` runs before the route handler and decides who is asking and whether the
+   request may proceed
+2. ``finalize()`` runs after the route handler and turns its response into what the agent
+   should receive
+
+Mirrors packages/core/src/middleware.ts in the TypeScript SDK.
 """
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-from dataclasses import dataclass, replace
+import dataclasses
+import json
+import re
+from collections.abc import Mapping
 
 from .access.policy_engine import find_denial
 from .access.rate_limiter import InMemoryRateLimiter, get_rate_limit_key
@@ -19,246 +25,192 @@ from .content.negotiator import (
     should_serve_markdown,
 )
 from .detection.pipeline import run_detection_pipeline
+from .discovery.router import serve_discovery_file
+from .monetization.x402 import check_monetization
 from .multitenancy.token_issuer import validate_delegation_token
+from .privacy.masker import should_mask_pii
 from .request import AgentRequest
-from .types import AgentContext
-
-# ---------------------------------------------------------------------------
-# Context variable for threading AgentContext through async call stacks
-# ---------------------------------------------------------------------------
-
-_agent_context_var: ContextVar[AgentContext | None] = ContextVar(
-    "agentfriendly_context", default=None
+from .response import (
+    ProcessResult,
+    ResponseChanges,
+    ResponseInstructions,
+    rewrite_body,
 )
-
-
-def get_agent_context() -> AgentContext | None:
-    """
-    Get the AgentContext for the current async execution context.
-    Returns None if called outside of a request handler.
-
-    Example (FastAPI):
-        from agentfriendly import get_agent_context
-
-        @app.get("/docs")
-        async def docs():
-            ctx = get_agent_context()
-            return {"is_agent": ctx.is_agent if ctx else False}
-    """
-    return _agent_context_var.get()
-
-
-# ---------------------------------------------------------------------------
-# Early Response
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class EarlyResponse:
-    """Signals that the middleware is serving a response directly."""
-    status: int
-    headers: dict[str, str]
-    body: str
-    content_type: str
-
-
-@dataclass
-class ContentInstructions:
-    """Instructions for the content layer after the route handler runs."""
-    convert_to_markdown: bool
-    request_url: str
-    additional_strip_selectors: list[str]
-    agent_headers: dict[str, str]
-
-
-@dataclass
-class OrchestratorResult:
-    context: AgentContext
-    early_response: EarlyResponse | None
-    content_instructions: ContentInstructions
-
-
-def _no_content_conversion(url: str) -> ContentInstructions:
-    return ContentInstructions(
-        convert_to_markdown=False,
-        request_url=url,
-        additional_strip_selectors=[],
-        agent_headers={},
-    )
-
-
-# ---------------------------------------------------------------------------
-# Main Middleware Class
-# ---------------------------------------------------------------------------
+from .threads import run_blocking
+from .types import AgentContext, EarlyResponse, meets_minimum_tier
 
 
 class AgentFriendlyMiddleware:
     """
-    Core middleware orchestrator. Instantiate once at app startup,
-    call process() on every request.
+    The framework-independent core. Create one per application, and pass it to the adapter
+    of your framework.
     """
 
     def __init__(self, config: AgentFriendlyConfig | None = None) -> None:
         self.config = config or AgentFriendlyConfig()
         self.config.validate()
-        self._rate_limiter: InMemoryRateLimiter | None = (
-            InMemoryRateLimiter(
-                self.config.access.rate_limit.max_requests,
-                self.config.access.rate_limit.window_seconds,
-            )
-            if self.config.access.rate_limit
+        rate_limit = self.config.access.rate_limit
+        self._rate_limiter = (
+            InMemoryRateLimiter(rate_limit.max_requests, rate_limit.window_seconds)
+            if rate_limit
             else None
         )
 
-    async def process(
-        self,
-        *,
-        method: str,
-        path: str,
-        headers: dict[str, str],
-        url: str = "",
-    ) -> OrchestratorResult:
-        """
-        Process a request through all 8 layers.
-        Returns an OrchestratorResult the framework adapter uses to respond.
-        """
-        cfg = self.config
+    @classmethod
+    def create(
+        cls, config: AgentFriendlyConfig | AgentFriendlyMiddleware | None = None
+    ) -> AgentFriendlyMiddleware:
+        """Accept either a configuration or an existing instance, as adapters do."""
+        return config if isinstance(config, AgentFriendlyMiddleware) else cls(config)
 
-        # ------------------------------------------------------------------
-        # Layer 0: Detection
-        # ------------------------------------------------------------------
-        request = AgentRequest(
-            method=method.upper(), url=url or f"http://localhost{path}", headers=headers
+    # -----------------------------------------------------------------------
+    # Before the route handler
+    # -----------------------------------------------------------------------
+
+    async def process(self, request: AgentRequest) -> ProcessResult:
+        """Decide what happens to a request."""
+        context = await self.identify(request)
+        early_response, instructions = await self._decide(request, context)
+        if early_response and request.method == "HEAD":
+            headers = {**early_response.headers, "content-length": str(len(early_response.body))}
+            early_response = dataclasses.replace(early_response, headers=headers, body=b"")
+        return ProcessResult(context, request.url, early_response, instructions)
+
+    async def _decide(
+        self, request: AgentRequest, context: AgentContext
+    ) -> tuple[EarlyResponse | None, ResponseInstructions]:
+        """The response to send now, if any, and what to do with the site's own response."""
+        config = self.config
+        nothing_to_do = ResponseInstructions()
+
+        public_file = self._debug_info(context) or serve_discovery_file(context.path, config)
+        if public_file:
+            return public_file, nothing_to_do
+
+        has_markdown_version = config.content.markdown and not is_excluded_from_markdown(
+            context.path, config.content.exclude_from_markdown
         )
-        context = await run_detection_pipeline(
-            request, cfg.detection, cfg.discovery.site_url
-        )
-
-        # Thread context via ContextVar
-        _agent_context_var.set(context)
-
-        # ------------------------------------------------------------------
-        # Layer 8 (pre-flight): Multi-Tenancy Token Validation
-        # ------------------------------------------------------------------
-        if cfg.multi_tenancy.enabled and cfg.multi_tenancy.token_secret:
-            token_header = headers.get("x-agent-session") or (
-                headers.get("authorization")
-                if (headers.get("authorization", "")).lower().startswith(
-                    ("bearer", "agentsession")
-                )
-                else None
-            )
-            if token_header:
-                validation = validate_delegation_token(token_header, cfg.multi_tenancy)
-                if validation.tenant_context:
-                    context = replace(context, tenant_context=validation.tenant_context)
-                    _agent_context_var.set(context)
-
-        # ------------------------------------------------------------------
-        # Layer 1: Discovery File Serving
-        # ------------------------------------------------------------------
-        # Discovery files are served for all requestors (no tier restriction)
-        discovery_paths = {
-            "/llms.txt",
-            "/.well-known/agent.json",
-            "/webagents.md",
-            "/.well-known/agent-tools.json",
-        }
-        if path in discovery_paths or path.startswith("/.well-known/agent-tools/"):
-            from .discovery import serve_discovery_file
-
-            response = serve_discovery_file(path, cfg)
-            if response:
-                return OrchestratorResult(
-                    context=context,
-                    early_response=response,
-                    content_instructions=_no_content_conversion(url),
-                )
-
-        # ------------------------------------------------------------------
-        # Non-agent: passthrough immediately
-        # ------------------------------------------------------------------
         if not context.is_agent:
-            return OrchestratorResult(
-                context=context,
-                early_response=None,
-                content_instructions=_no_content_conversion(url),
+            return None, ResponseInstructions(varies_by_accept=has_markdown_version)
+
+        if meets_minimum_tier(context.tier, config.min_agent_tier):
+            refusal = (
+                self._enforce_access(context)
+                or self._enforce_rate_limit(context)
+                or check_monetization(context, config.monetization)
             )
+            if refusal:
+                return refusal, nothing_to_do
 
-        # ------------------------------------------------------------------
-        # Layer 4: Access Control
-        # ------------------------------------------------------------------
-        denial_reason = find_denial(context, cfg.access)
-        if denial_reason is not None:
-            return OrchestratorResult(
-                context=context,
-                early_response=EarlyResponse(
-                    status=403,
-                    headers={"Content-Type": "text/markdown", "Cache-Control": "no-store"},
-                    body=f"# Access Denied\n\n{denial_reason}\n",
-                    content_type="text/markdown",
-                ),
-                content_instructions=_no_content_conversion(url),
-            )
-
-        # Rate limiting
-        rate_limit = cfg.access.rate_limit
-        if self._rate_limiter and rate_limit:
-            key = get_rate_limit_key(context, rate_limit.key_by)
-            seconds_to_wait = self._rate_limiter.seconds_until_allowed(key)
-            if seconds_to_wait > 0:
-                return OrchestratorResult(
-                    context=context,
-                    early_response=EarlyResponse(
-                        status=429,
-                        headers={
-                            "Content-Type": "text/markdown",
-                            "Cache-Control": "no-store",
-                            "Retry-After": str(seconds_to_wait),
-                        },
-                        body=(
-                            f"# Rate Limit Exceeded\n\n"
-                            f"The limit is {rate_limit.max_requests} requests per "
-                            f"{rate_limit.window_seconds} seconds. "
-                            f"Retry in {seconds_to_wait} seconds.\n"
-                        ),
-                        content_type="text/markdown",
-                    ),
-                    content_instructions=_no_content_conversion(url),
-                )
-
-        # ------------------------------------------------------------------
-        # Layer 7: Monetization (x402)
-        # ------------------------------------------------------------------
-        if cfg.monetization.enabled:
-            from .monetization import check_monetization
-
-            mon_response = check_monetization(context, cfg.monetization, headers)
-            if mon_response:
-                return OrchestratorResult(
-                    context=context,
-                    early_response=mon_response,
-                    content_instructions=_no_content_conversion(url),
-                )
-
-        # ------------------------------------------------------------------
-        # Layer 2: Content Negotiation Instructions
-        # ------------------------------------------------------------------
-        agent_headers = build_agent_response_headers(context, cfg.content, cfg.debug)
-
-        will_convert = (
-            cfg.content.markdown
-            and should_serve_markdown(context, cfg.detection.proactive_markdown)
-            and not is_excluded_from_markdown(context.path, cfg.content.exclude_from_markdown)
+        return None, ResponseInstructions(
+            convert_to_markdown=has_markdown_version
+            and should_serve_markdown(context, config.detection.proactive_markdown),
+            mask_pii=should_mask_pii(context, config.privacy),
+            varies_by_accept=has_markdown_version,
+            headers=build_agent_response_headers(context, config.content, config.debug),
         )
 
-        return OrchestratorResult(
-            context=context,
-            early_response=None,
-            content_instructions=ContentInstructions(
-                convert_to_markdown=will_convert,
-                request_url=url,
-                additional_strip_selectors=cfg.content.strip_selectors,
-                agent_headers=agent_headers,
-            ),
+    async def identify(self, request: AgentRequest) -> AgentContext:
+        """Layers 0 and 8: work out who is asking, and on whose behalf, without any rules."""
+        context = await run_detection_pipeline(
+            request, self.config.detection, self.config.discovery.site_url
         )
+        if not self.config.multi_tenancy.enabled:
+            return context
+
+        authorization = request.headers.get("authorization", "")
+        has_token = re.match(r"(bearer|agentsession)\s", authorization, re.IGNORECASE)
+        token = request.headers.get("x-agent-session") or (authorization if has_token else None)
+        if not token:
+            return context
+
+        validation = validate_delegation_token(token, self.config.multi_tenancy)
+        if validation.tenant_context is None:
+            reason = f"{context.tier_reason}. Token rejected: {validation.error_reason}"
+            return dataclasses.replace(context, tier_reason=reason)
+
+        context = dataclasses.replace(
+            context,
+            tenant_context=validation.tenant_context,
+            signals=(*context.signals, "delegation-token"),
+        )
+        if meets_minimum_tier(context.tier, "known-agent"):
+            return context
+        # The user has authorized this agent, which says more than any User-Agent string.
+        return dataclasses.replace(
+            context, tier="known-agent", tier_reason="Valid delegation token"
+        )
+
+    def _enforce_access(self, context: AgentContext) -> EarlyResponse | None:
+        """Layer 4: apply access policies."""
+        reason = find_denial(context, self.config.access)
+        if reason is None:
+            return None
+        return _refusal(403, "Access Denied", reason)
+
+    def _enforce_rate_limit(self, context: AgentContext) -> EarlyResponse | None:
+        """Layer 4: count the request against the rate limit."""
+        rate_limit = self.config.access.rate_limit
+        if self._rate_limiter is None or rate_limit is None:
+            return None
+        key = get_rate_limit_key(context, rate_limit.key_by)
+        seconds_to_wait = self._rate_limiter.seconds_until_allowed(key)
+        if seconds_to_wait == 0:
+            return None
+        explanation = (
+            f"The limit is {rate_limit.max_requests} requests per {rate_limit.window_seconds} "
+            f"seconds. Retry in {seconds_to_wait} seconds."
+        )
+        return _refusal(
+            429, "Rate Limit Exceeded", explanation, {"retry-after": str(seconds_to_wait)}
+        )
+
+    def _debug_info(self, context: AgentContext) -> EarlyResponse | None:
+        """In debug mode, GET /agent-debug shows how the request was classified."""
+        if not self.config.debug or context.path != "/agent-debug":
+            return None
+        details = dataclasses.asdict(context)
+        del details["headers"]  # They may contain credentials.
+        return EarlyResponse(
+            status=200,
+            headers={
+                "content-type": "application/json; charset=utf-8",
+                "cache-control": "no-store",
+                "x-robots-tag": "noindex",
+            },
+            body=json.dumps(details, indent=2, ensure_ascii=False).encode(),
+        )
+
+    # -----------------------------------------------------------------------
+    # After the route handler
+    # -----------------------------------------------------------------------
+
+    async def finalize(
+        self,
+        result: ProcessResult,
+        status: int,
+        response_headers: Mapping[str, str],
+        body: bytes,
+    ) -> ResponseChanges:
+        """
+        Turn the response of the route handler into what the agent should receive. Adapters
+        call this if ``needs_body()`` says so.
+
+        :param response_headers: Headers of the response, with lowercase names
+        """
+        return await run_blocking(rewrite_body, result, status, response_headers, body, self.config)
+
+
+def _refusal(
+    status: int, title: str, explanation: str, headers: Mapping[str, str] | None = None
+) -> EarlyResponse:
+    """A refusal in markdown, which must not be cached and served to somebody else."""
+    return EarlyResponse(
+        status=status,
+        headers={
+            "content-type": "text/markdown; charset=utf-8",
+            "cache-control": "no-store",
+            **(headers or {}),
+        },
+        body=f"# {title}\n\n{explanation}\n".encode(),
+    )

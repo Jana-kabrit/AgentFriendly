@@ -19,6 +19,8 @@ from agentfriendly import (
     X402RouteConfig,
 )
 
+FACILITATOR = {"url": "https://facilitator.example"}
+
 
 def test_defaults_are_valid_and_not_shared() -> None:
     first, second = AgentFriendlyConfig(), AgentFriendlyConfig()
@@ -116,3 +118,11 @@ def test_from_dict_keeps_objects() -> None:
 def test_from_dict_refuses_unknown_options(values: dict[str, Any], path: str) -> None:
     with pytest.raises(ValueError, match=f"{path} is not an option"):
         AgentFriendlyConfig.from_dict(values)
+
+
+def test_adapters_accept_a_configuration_or_an_instance() -> None:
+    instance = AgentFriendlyMiddleware()
+    assert AgentFriendlyMiddleware.create(instance) is instance
+    config = AgentFriendlyConfig(debug=True)
+    assert AgentFriendlyMiddleware.create(config).config is config
+    assert AgentFriendlyMiddleware.create().config == AgentFriendlyConfig()

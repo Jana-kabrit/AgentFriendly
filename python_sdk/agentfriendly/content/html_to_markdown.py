@@ -19,6 +19,12 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from markdownify import MarkdownConverter
 
+MAX_HTML_LENGTH = 1_000_000
+"""
+Longest HTML document that is converted, in characters. Conversion blocks the worker, so
+larger pages are served as HTML instead.
+"""
+
 _NOISE_SELECTORS = (
     "script",
     "style",

@@ -275,7 +275,11 @@ class AgentFriendlyConfig:
     request was classified. Never enable this in production.
     """
 
-    min_agent_tier: TrustTier = "known-agent"
+    min_agent_tier: TrustTier = "suspected-agent"
+    """
+    Lowest tier that access rules, rate limits and prices apply to. Requests below it pass
+    like those of people.
+    """
 
     def validate(self) -> None:
         """

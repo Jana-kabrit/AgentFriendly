@@ -11,8 +11,7 @@ import json
 from decimal import Decimal
 
 from ..config import MonetizationConfig, X402RouteConfig
-from ..middleware import EarlyResponse
-from ..types import AgentContext
+from ..types import AgentContext, EarlyResponse
 
 USDC_DECIMALS = 6
 
@@ -81,56 +80,52 @@ def generate_402_response(
         "error": "X-PAYMENT header is required to access this resource",
     }
 
-    human_amount = f"{amount_micro / 10 ** USDC_DECIMALS:.4f}"
-    body = "\n".join([
-        "# Payment Required",
-        "",
-        f"**Price**: ${human_amount} USDC per request",
-        f"**Network**: {network}",
-        "**Protocol**: [x402](https://x402.org) — open internet-native micropayments",
-        "",
-        "## How to Pay",
-        "",
-        "Retry this request with the `X-Payment` header set to your signed payment proof.",
-        "",
-    ])
+    human_amount = f"{amount_micro / 10**USDC_DECIMALS:.4f}"
+    body = "\n".join(
+        [
+            "# Payment Required",
+            "",
+            f"**Price**: ${human_amount} USDC per request",
+            f"**Network**: {network}",
+            "**Protocol**: [x402](https://x402.org) — open internet-native micropayments",
+            "",
+            "## How to Pay",
+            "",
+            "Retry this request with the `X-Payment` header set to your signed payment proof.",
+            "",
+        ]
+    )
 
     return EarlyResponse(
         status=402,
         headers={
-            "Content-Type": "text/markdown; charset=utf-8",
-            "Accept-Payment": "x402/v1",
-            "X-Payment-Required": json.dumps(payment_terms),
+            "content-type": "text/markdown; charset=utf-8",
+            "accept-payment": "x402/v1",
+            "x-payment-required": json.dumps(payment_terms),
         },
-        body=body,
-        content_type="text/markdown",
+        body=body.encode(),
     )
 
 
 def check_monetization(
     context: AgentContext,
     config: MonetizationConfig,
-    headers: dict[str, str],
 ) -> EarlyResponse | None:
     """Check monetization requirements. Returns 402 EarlyResponse or None."""
     if not config.enabled or not context.is_agent:
         return None
 
-    pricing = find_matching_pricing(
-        context.method, context.path, config.routes, config.exempt
-    )
+    pricing = find_matching_pricing(context.method, context.path, config.routes, config.exempt)
     if not pricing:
         return None
 
-    payment_header = headers.get("x-payment")
+    payment_header = context.headers.get("x-payment")
     if not payment_header:
         return generate_402_response(config, pricing, context.path)
 
     # Structural verification
     try:
-        decoded = json.loads(
-            __import__("base64").b64decode(payment_header).decode()
-        )
+        decoded = json.loads(__import__("base64").b64decode(payment_header).decode())
         amount = int(decoded.get("amount", 0))
         required = _parse_price(pricing.price)
         to = str(decoded.get("to", "")).lower()

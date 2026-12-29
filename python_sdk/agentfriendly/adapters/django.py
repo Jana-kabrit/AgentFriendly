@@ -32,7 +32,9 @@ from django.http import HttpRequest, HttpResponse  # type: ignore[import-untyped
 
 from ..config import AgentFriendlyConfig
 from ..content.html_to_markdown import html_to_markdown
+from ..context import agent_context_variable
 from ..middleware import AgentFriendlyMiddleware as CoreMiddleware
+from ..request import AgentRequest
 
 
 def _load_config_from_settings() -> AgentFriendlyConfig:
@@ -93,16 +95,19 @@ class AgentFriendlyMiddleware:
         try:
             result = loop.run_until_complete(
                 self._sdk.process(
-                    method=request.method,
-                    path=request.path,
-                    headers={k.lower(): v for k, v in request.META.items() if k.startswith("HTTP_")},
-                    url=request.build_absolute_uri(),
+                    AgentRequest(
+                        method=request.method,
+                        url=request.build_absolute_uri(),
+                        headers={name.lower(): value for name, value in request.headers.items()},
+                        ip=request.META.get("REMOTE_ADDR"),
+                    )
                 )
             )
         finally:
             loop.close()
 
         # Attach context to the request
+        agent_context_variable.set(result.context)
         request.agent_context = result.context  # type: ignore[attr-defined]
 
         # Serve early responses
@@ -111,7 +116,6 @@ class AgentFriendlyMiddleware:
             response = HttpResponse(
                 content=er.body,
                 status=er.status,
-                content_type=er.content_type,
             )
             for key, value in er.headers.items():
                 response[key] = value
@@ -121,18 +125,18 @@ class AgentFriendlyMiddleware:
         response = self.get_response(request)
 
         # Inject agent headers
-        for key, value in result.content_instructions.agent_headers.items():
+        for key, value in result.instructions.headers.items():
             response[key] = value
 
         # Convert HTML→Markdown for agent requests
-        if result.content_instructions.convert_to_markdown:
+        if result.instructions.convert_to_markdown:
             ct = response.get("Content-Type", "")
             if "text/html" in ct:
                 body = response.content.decode("utf-8", errors="replace")
                 md_result = html_to_markdown(
                     body,
                     request.build_absolute_uri(),
-                    result.content_instructions.additional_strip_selectors,
+                    self._sdk.config.content.strip_selectors,
                 )
                 response.content = md_result.markdown.encode("utf-8")
                 response["Content-Type"] = "text/markdown; charset=utf-8"

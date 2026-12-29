@@ -31,13 +31,8 @@ from .config import (
     X402RouteConfig,
 )
 from .content.html_to_markdown import html_to_markdown
-from .middleware import (
-    AgentFriendlyMiddleware,
-    ContentInstructions,
-    EarlyResponse,
-    OrchestratorResult,
-    get_agent_context,
-)
+from .context import get_agent_context
+from .middleware import AgentFriendlyMiddleware
 from .multitenancy.token_issuer import (
     IssuedToken,
     is_session_revoked,
@@ -46,11 +41,12 @@ from .multitenancy.token_issuer import (
     validate_delegation_token,
 )
 from .request import AgentRequest
+from .response import ProcessResult, ResponseChanges, ResponseInstructions
 from .types import (
-    TIER_ORDER,
     AgentContext,
     AgentEntry,
     DetectionSignal,
+    EarlyResponse,
     TenantContext,
     TrustTier,
     VerifiedIdentity,
@@ -66,7 +62,6 @@ __all__ = [
     "AgentRequest",
     "AnalyticsConfig",
     "ContentConfig",
-    "ContentInstructions",
     "ContentSignalsConfig",
     "DetectionConfig",
     "DetectionSignal",
@@ -76,10 +71,11 @@ __all__ = [
     "LlmsTxtConfig",
     "MonetizationConfig",
     "MultiTenancyConfig",
-    "OrchestratorResult",
     "PrivacyConfig",
+    "ProcessResult",
     "RateLimitConfig",
-    "TIER_ORDER",
+    "ResponseChanges",
+    "ResponseInstructions",
     "TenantContext",
     "ToolsConfig",
     "TrustTier",

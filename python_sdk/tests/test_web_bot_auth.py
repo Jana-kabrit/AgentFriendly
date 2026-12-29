@@ -14,7 +14,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from http_message_signatures import HTTPMessageSigner, HTTPSignatureKeyResolver, algorithms
 
-from agentfriendly import AgentFriendlyConfig, AgentRequest, DetectionConfig
+from agentfriendly import (
+    AgentFriendlyConfig,
+    AgentFriendlyMiddleware,
+    AgentRequest,
+    DetectionConfig,
+    DiscoveryConfig,
+)
 from agentfriendly.detection import signature_directory
 from agentfriendly.detection.pipeline import run_detection_pipeline
 from agentfriendly.detection.verifier_web_bot_auth import (
@@ -132,9 +138,12 @@ async def test_pipeline_classifies_a_signed_request_as_verified() -> None:
 async def test_signature_for_another_site_is_not_accepted_even_if_the_client_names_that_host(
     site_url: str | None, tier: str
 ) -> None:
-    config = DetectionConfig(trusted_signature_agents=["operator.example"])
+    config = AgentFriendlyConfig(
+        detection=DetectionConfig(trusted_signature_agents=["operator.example"]),
+        discovery=DiscoveryConfig(site_url=site_url),
+    )
     request = sign(url="https://attacker.example/catalog")
-    assert (await run_detection_pipeline(request, config, site_url)).tier == tier
+    assert (await AgentFriendlyMiddleware(config).identify(request)).tier == tier
 
 
 async def test_pipeline_explains_why_a_signature_was_not_accepted() -> None:

@@ -27,6 +27,7 @@ classifiers = [
 
 # Core dependencies — all lightweight, no heavy ML libraries
 dependencies = [
+    "asgiref>=3.7.0",                # Async pipeline in sync frameworks
     "beautifulsoup4>=4.12.0",        # HTML parsing
     "cryptography>=48.0.0",          # Public keys of agents
     "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)

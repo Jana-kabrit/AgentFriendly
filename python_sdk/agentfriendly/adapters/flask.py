@@ -35,7 +35,9 @@ from flask import request as flask_request
 
 from ..config import AgentFriendlyConfig
 from ..content.html_to_markdown import html_to_markdown
+from ..context import agent_context_variable
 from ..middleware import AgentFriendlyMiddleware as CoreMiddleware
+from ..request import AgentRequest
 
 
 def init_app(app: Flask, config: AgentFriendlyConfig | None = None) -> None:
@@ -49,10 +51,12 @@ def init_app(app: Flask, config: AgentFriendlyConfig | None = None) -> None:
         try:
             result = loop.run_until_complete(
                 sdk.process(
-                    method=flask_request.method,
-                    path=flask_request.path,
-                    headers=headers,
-                    url=flask_request.url,
+                    AgentRequest(
+                        method=flask_request.method,
+                        url=flask_request.url,
+                        headers=headers,
+                        ip=flask_request.remote_addr,
+                    )
                 )
             )
         finally:
@@ -60,12 +64,12 @@ def init_app(app: Flask, config: AgentFriendlyConfig | None = None) -> None:
 
         g.agent_result = result
         g.agent_context = result.context
+        agent_context_variable.set(result.context)
 
         # Serve early responses before the route handler
         if result.early_response:
             er = result.early_response
             resp = make_response(er.body, er.status)
-            resp.content_type = er.content_type
             for key, value in er.headers.items():
                 resp.headers[key] = value
             return resp
@@ -79,18 +83,18 @@ def init_app(app: Flask, config: AgentFriendlyConfig | None = None) -> None:
             return response
 
         # Inject agent headers
-        for key, value in result.content_instructions.agent_headers.items():
+        for key, value in result.instructions.headers.items():
             response.headers[key] = value
 
         # Convert HTML→Markdown for agent requests
-        if result.content_instructions.convert_to_markdown:
+        if result.instructions.convert_to_markdown:
             ct = response.content_type or ""
             if "text/html" in ct:
                 body = response.get_data(as_text=True)
                 md_result = html_to_markdown(
                     body,
                     flask_request.url,
-                    result.content_instructions.additional_strip_selectors,
+                    sdk.config.content.strip_selectors,
                 )
                 response.set_data(md_result.markdown)
                 response.content_type = "text/markdown; charset=utf-8"

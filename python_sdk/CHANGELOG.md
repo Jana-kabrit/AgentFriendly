@@ -18,6 +18,9 @@ All notable changes to the Python SDK. The format follows
   repeat a signed request that it has received.
 - `mask_json` masks a JSON document and keeps its formatting and large numbers.
   `should_mask_pii` applies `apply_to_routes` and `exclude_routes`.
+- `AgentFriendlyMiddleware.finalize` converts and masks the response of a route handler.
+  `process` takes an `AgentRequest`, and its result says in `instructions` what has to happen
+  to the response.
 
 ### Changed
 
@@ -61,6 +64,18 @@ All notable changes to the Python SDK. The format follows
 - Masking personal data leaves dates, prices and order numbers alone. A card number must have a
   valid check digit, a phone number must be written like one, and a date only counts if the
   text calls it a date of birth.
+- `PrivacyConfig.enabled` masks responses. It had no effect. Server-sent events pass through as
+  they come.
+- Markdown is sent with `Cache-Control: private` and pages with `Vary: Accept`, so that a
+  shared cache cannot give markdown to a browser.
+- A client with a valid delegation token has at least the tier `known-agent`, and `tier_reason`
+  says why a token was rejected.
+- `min_agent_tier` has an effect: access rules, rate limits and prices apply from this tier on.
+  The default is `suspected-agent`.
+- `/agent-debug` works in debug mode, and leaves out the request headers, which may contain
+  credentials.
+- Django: people are no longer classified as agents. The names of all headers had the prefix
+  `http_`, so nobody seemed to use a browser.
 
 ### Removed
 
