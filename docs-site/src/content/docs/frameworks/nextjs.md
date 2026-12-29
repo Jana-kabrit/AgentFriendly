@@ -1,103 +1,65 @@
 ---
 title: Next.js
-description: Add AgentFriendly to a Next.js app using Edge Middleware.
+description: Use AgentFriendly in a Next.js application.
 ---
 
-# Next.js
-
-`@agent-friendly/next` integrates with Next.js 14+ using the Edge Middleware API.
-
-## Installation
-
 ```bash
-pnpm add @agent-friendly/next
+npm install @agent-friendly/next
 ```
 
-## Middleware Setup
-
-Create or update `middleware.ts` in your project root (next to `package.json`):
+Create `proxy.ts` in Next.js 16, or `middleware.ts` in Next.js 14 and 15:
 
 ```typescript
-// middleware.ts
 import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 export default createAgentFriendlyMiddleware({
-  detection: {
-    proactiveMarkdown: "known",
-  },
-  content: {
-    markdown: true,
-    signals: { "ai-train": false, "ai-input": true, search: true },
-  },
-  access: {
-    // Block training crawlers
-    agentTypes: { "training-crawler": "deny-all" },
-  },
+  access: { deny: ["/admin/**"] },
 });
 
 export const config = {
-  // Run on all routes except static assets
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };
 ```
 
-## API Routes with Agent Context
+:::caution
+The file has to be next to the `app` directory. If your application is in `src/app`, it belongs into `src`. Next.js ignores it anywhere else, without a warning.
+:::
 
-Use `withAgentFriendly` HOC to access agent context in route handlers:
+It works for static and dynamic pages, and for route handlers.
 
-```typescript
-// app/api/products/route.ts
-import { withAgentFriendly } from "@agent-friendly/next";
-import { getAgentContext } from "@agent-friendly/core";
+## How pages become markdown
 
-export const GET = withAgentFriendly(async (request: Request) => {
-  const ctx = getAgentContext();
+Next.js does not let middleware change the body of a page. When an agent needs a different body, the middleware requests the page from your application a second time, converts the answer and returns it. People's requests go to the page as usual. The second request reaches your page as a normal one, so your own logs show it.
 
-  if (ctx?.isAgent) {
-    // Return agent-optimized JSON (less metadata, more content)
-    return Response.json({ products: await db.products.findAll() });
-  }
+## Who is asking, in a route handler
 
-  // Full response for humans
-  return Response.json({ products: await db.products.findAll(), meta: { total: 100 } });
+The middleware and your route handlers do not share memory, so `getAgentContext()` needs the handler to be wrapped:
+
+```typescript title="app/api/products/route.ts"
+import { getAgentContext, withAgentFriendly } from "@agent-friendly/next";
+
+export const GET = withAgentFriendly(() => {
+  return Response.json({ requestedBy: getAgentContext()?.tier });
 });
 ```
 
-## Accessing Context in Pages
+If you accept [delegation tokens](/layers/multi-tenancy) or use other options of detection, pass the same configuration as in the middleware as the second argument. Without a middleware file, `withAgentFriendly` applies all layers to this one handler.
 
-```typescript
-// app/blog/[slug]/page.tsx
-import { getAgentContext } from "@agent-friendly/core";
+## Tools
 
-export default function BlogPost({ params }: { params: { slug: string } }) {
-  // Note: getAgentContext() is only available in route handlers,
-  // not in React Server Components. Use request headers instead.
-  const ctx = getAgentContext();
+```typescript title="proxy.ts"
+import { AgentFriendlyMiddleware, createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
-  return (
-    <article>
-      <h1>Blog Post</h1>
-      {/* Your content */}
-    </article>
-  );
-}
+const agentFriendly = new AgentFriendlyMiddleware();
+agentFriendly.registerTool({ tool: "ping", description: "Check that the site is up" }, () => "ok");
+
+export default createAgentFriendlyMiddleware(agentFriendly);
 ```
 
-## Edge Runtime Compatibility
+In Next.js 14 and 15, middleware runs in the Edge Runtime by default, and so do the tools in it. Libraries that need Node.js, such as most database drivers, do not work there. Next.js 16 runs `proxy.ts` in Node.js.
 
-`@agent-friendly/next` is fully compatible with the Edge Runtime. The HTML→Markdown conversion uses a lightweight fallback when `jsdom` is not available (it's not supported in Edge Runtime).
+## Good to know
 
-For full conversion quality, ensure your route handlers are running in Node.js runtime:
+- Next.js replaces the `Vary` header of prerendered pages. Markdown is sent as `private`, so caches do not mix up the versions, but a CDN that has the HTML page in its cache gives it to agents as well. See [caching](/layers/content#caching).
 
-```typescript
-// app/api/content/route.ts
-export const runtime = "nodejs"; // Full HTML→Markdown conversion
-```
-
-## Discovery Files
-
-Discovery files (`/llms.txt`, `/.well-known/agent.json`, etc.) are served automatically by the middleware — no additional route handlers needed.
-
-## Full Example
-
-See the complete example at `examples/next/` in the repository.
+A complete application is in [`examples/next`](https://github.com/Jana-kabrit/AgentFriendly/tree/main/examples/next).

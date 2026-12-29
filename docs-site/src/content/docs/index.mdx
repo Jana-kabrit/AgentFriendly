@@ -1,13 +1,13 @@
 ---
 title: AgentFriendly
-description: Make your website readable, navigable, and monetizable for AI agents — with a single middleware.
+description: Middleware that serves AI agents well and keeps you in control of what they may do.
 template: splash
 hero:
   title: Make your website <em>agent-friendly</em>
-  tagline: A middleware SDK that detects AI agents, serves token-efficient Markdown, enforces access policies, registers callable tools, and handles micropayments — with zero changes to your existing routes.
+  tagline: One middleware that recognizes AI agents, gives them your pages as markdown, and applies your rules for access, privacy and payment. People get exactly the pages they got before.
   actions:
     - text: Get started
-      link: /AgentFriendly/guides/introduction
+      link: /AgentFriendly/guides/quick-start
       icon: right-arrow
       variant: primary
     - text: View on GitHub
@@ -18,22 +18,25 @@ hero:
 import { Card, CardGrid } from "@astrojs/starlight/components";
 
 <CardGrid stagger>
-  <Card title="8-layer pipeline" icon="puzzle">
-    Detection → Discovery → Content → Analytics → Access Control → Privacy → Tools → Monetization. Every layer is independently opt-in.
+  <Card title="Know who is asking" icon="approve-check-circle">
+    Every request is a person, a suspected, a known or a verified agent. Verified means signed,
+    following the IETF's Web Bot Auth.
   </Card>
-  <Card title="HTML → Markdown" icon="document">
-    Automatically converts your existing HTML pages to clean, token-efficient Markdown for agents. Up to 81% token reduction.
+  <Card title="Serve markdown" icon="document">
+    Your HTML pages become clean markdown for agents, without changes to your routes.
   </Card>
-  <Card title="Agent identity & trust tiers" icon="approve-check-circle">
-    Four trust tiers — human, suspected, known, verified — resolved from Accept headers, UA database, heuristics, and cryptographic signatures (RFC 9421).
+  <Card title="Set the rules" icon="setting">
+    Close routes to agents, refuse training crawlers, limit request rates, and mask personal data.
   </Card>
-  <Card title="x402 micropayments" icon="star">
-    Charge AI agents per-request using the open x402 protocol and USDC stablecoins. Humans are never affected.
+  <Card title="Offer tools" icon="puzzle">
+    Turn a function into an endpoint that agents can discover and call, with input validation.
   </Card>
-  <Card title="Multi-tenancy" icon="group">
-    RFC 8693 delegation tokens scope agent sessions to specific users and tenants — with per-scope PII unmasking.
+  <Card title="Charge per request" icon="star">
+    Ask agents for USDC with x402 version 2. They pay only for requests that succeed.
   </Card>
-  <Card title="TypeScript + Python" icon="laptop">
-    Full SDK for TypeScript (Next.js, Express, Hono, Nuxt, Astro) and Python (FastAPI, Django, Flask).
+  <Card title="Let agents act for a user" icon="group">
+    Issue tokens that limit an agent to one user, expire, and can be revoked.
   </Card>
 </CardGrid>
+
+Works with Next.js, Express, Hono, Nuxt and Astro in TypeScript, and with FastAPI, Django and Flask in Python. It runs in your own application: there is no service to sign up for.

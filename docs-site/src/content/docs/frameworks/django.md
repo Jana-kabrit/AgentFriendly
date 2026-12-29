@@ -1,72 +1,77 @@
 ---
-title: Python — Django
-description: Add AgentFriendly to a Django app.
+title: Django
+description: Use AgentFriendly in a Django project.
 ---
 
-# Django
-
-The Python SDK's Django adapter integrates as a standard Django middleware class.
-
-## Installation
-
 ```bash
-pip install agentfriendly[django]
+pip install "agentfriendly[django]"
 ```
 
-## Setup
-
-Add to `settings.py`:
-
-```python
-# settings.py
+```python title="settings.py"
 MIDDLEWARE = [
+    "django.middleware.gzip.GZipMiddleware",  # If you use it
     "agentfriendly.adapters.django.AgentFriendlyMiddleware",
-    # ... other middleware
-    "django.middleware.common.CommonMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
-    # ...
+    # ... everything else
 ]
 
 AGENTFRIENDLY = {
-    "detection": {"proactive_markdown": "known"},
-    "content": {"markdown": True},
     "access": {
-        "agent_types": {"training-crawler": "deny-all"},
         "deny": ["/admin/**"],
+        "agent_types": {"training-crawler": "deny-all"},
     },
+    "privacy": {"enabled": True},
 }
 ```
 
-## Accessing Context in Views
+It goes after compression and before everything else, so that it sees each request first and each finished page last. The names of the [options](/reference/config) are in `snake_case`. A name that does not exist is an error when Django starts.
+
+## Who is asking
 
 ```python
-from agentfriendly import get_agent_context
-from django.http import JsonResponse
-
-def products_view(request):
-    ctx = get_agent_context()
-    # or: ctx = getattr(request, "agent_context", None)
-
-    products = list(Product.objects.all().values())
-
-    if ctx and ctx.is_agent:
-        return JsonResponse({"products": products})
-
-    return JsonResponse({"products": products, "meta": {"total": len(products)}})
-```
-
-## Class-Based Views
-
-```python
-from django.views import View
+from django.http import HttpResponse
 from agentfriendly import get_agent_context
 
-class BlogPostView(View):
-    def get(self, request, slug):
-        ctx = get_agent_context()
-        post = get_object_or_404(Post, slug=slug)
 
-        # Django's TemplateResponse — agents receive markdown automatically
-        from django.template.response import TemplateResponse
-        return TemplateResponse(request, "blog/post.html", {"post": post})
+def docs_page(request):
+    context = get_agent_context()  # Or request.agent_context
+    reader = "agent" if context and context.is_agent else "person"
+    return HttpResponse(f"<html><body><h1>Docs</h1><p>Hello, {reader}.</p></body></html>")
 ```
+
+## Tools
+
+Create the middleware in a module, and name it in the settings:
+
+```python title="myproject/agents.py"
+from agentfriendly import (
+    AccessConfig,
+    AgentFriendlyConfig,
+    AgentFriendlyMiddleware,
+    ToolDefinition,
+)
+
+agent_friendly = AgentFriendlyMiddleware(
+    AgentFriendlyConfig(access=AccessConfig(deny=["/admin/**"]))
+)
+
+
+def count_orders(tool_input, context):
+    from shop.models import Order
+
+    return Order.objects.count()
+
+
+agent_friendly.register_tool(ToolDefinition("count_orders", "Count all orders"), count_orders)
+```
+
+```python title="settings.py"
+AGENTFRIENDLY = "myproject.agents.agent_friendly"
+```
+
+Regular functions run in the thread of the request, so the ORM works as usual. Import models inside the function, because the module is loaded before Django is ready. See [tools](/layers/tools).
+
+## Good to know
+
+- Works under WSGI and ASGI.
+- Agents that call a tool send no CSRF token. This is not a hole: tools do not look at session cookies.
+- The middleware runs an event loop for each request, which takes about a millisecond.

@@ -1,88 +1,52 @@
 ---
 title: Astro
-description: Add AgentFriendly to an Astro SSR app.
+description: Use AgentFriendly in an Astro application that renders on demand.
 ---
 
-# Astro
-
-`@agent-friendly/astro` integrates as Astro middleware or an Astro integration.
-
-## Installation
-
 ```bash
-pnpm add @agent-friendly/astro
+npm install @agent-friendly/astro
 ```
 
-## Method 1: Middleware (Recommended)
+## As an integration
 
-Create `src/middleware.ts`:
-
-```typescript
-// src/middleware.ts
-import { createAgentFriendlyMiddleware } from "@agent-friendly/astro";
-
-export const onRequest = createAgentFriendlyMiddleware({
-  detection: { proactiveMarkdown: "known" },
-  content: {
-    markdown: true,
-    signals: { "ai-train": false, "ai-input": true, search: true },
-  },
-});
-```
-
-## Method 2: Integration
-
-```javascript
-// astro.config.mjs
+```javascript title="astro.config.mjs"
 import { defineConfig } from "astro/config";
 import agentFriendly from "@agent-friendly/astro";
 
 export default defineConfig({
-  output: "server", // Required for SSR middleware
-  integrations: [
-    agentFriendly({
-      detection: { proactiveMarkdown: "known" },
-      content: { markdown: true },
-    }),
-  ],
+  output: "server",
+  integrations: [agentFriendly({ access: { deny: ["/admin/**"] } })],
 });
 ```
 
-## Accessing Context in Pages
+The configuration is written into the server bundle. It has to be plain data, and must not contain secrets.
+
+## As middleware
+
+For [tools](/layers/tools), secrets, functions and regular expressions, use `src/middleware.ts` instead of the integration:
+
+```typescript title="src/middleware.ts"
+import { AgentFriendlyMiddleware, createAgentFriendlyMiddleware } from "@agent-friendly/astro";
+
+const agentFriendly = new AgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } });
+agentFriendly.registerTool({ tool: "ping", description: "Check that the site is up" }, () => "ok");
+
+export const onRequest = createAgentFriendlyMiddleware(agentFriendly);
+```
+
+If you have other middleware, combine them with Astro's `sequence()`.
+
+## Who is asking
 
 ```astro
 ---
-// src/pages/blog/[slug].astro
-const ctx = Astro.locals.agentFriendly;
-const post = await fetchPost(Astro.params.slug);
+const { isAgent } = Astro.locals.agentFriendly;
 ---
 
-<!-- Agents receive markdown via automatic conversion -->
-<article>
-  <h1>{post.title}</h1>
-  <div set:html={post.html} />
-</article>
+<p>Hello, {isAgent ? "agent" : "person"}.</p>
 ```
 
-## API Routes
+## Good to know
 
-```typescript
-// src/pages/api/products.json.ts
-import type { APIRoute } from "astro";
-import { getAgentContext } from "@agent-friendly/astro";
-
-export const GET: APIRoute = async ({ request }) => {
-  const ctx = getAgentContext();
-
-  const products = await db.products.findAll();
-  return new Response(JSON.stringify({ products }), {
-    headers: { "Content-Type": "application/json" },
-  });
-};
-```
-
-## Notes
-
-- Only works with `output: "server"` or `output: "hybrid"`.
-- Static pages (`output: "static"`) are pre-rendered at build time and not affected by middleware.
-- For static sites, serve a pre-generated `llms.txt` manually.
+- **Only pages that are rendered on demand** can become markdown. A prerendered page is a file, which the web server sends to everyone without running any code.
+- **Host names.** Astro 5 and later ignore the `Host` header unless it is listed in `security.allowedDomains`, and use `localhost` instead. List your domain there or set `discovery.siteUrl`, or links are wrong.
