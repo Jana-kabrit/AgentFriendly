@@ -1,4 +1,5 @@
 import { DEFAULT_TRUSTED_SIGNATURE_AGENTS } from "./detection/verifier-web-bot-auth.js";
+import { parsePrice } from "./monetization/pricing.js";
 
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 
@@ -75,7 +76,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       enabled: false,
       network: "base-mainnet",
       routes: {},
-      fallback: false,
       exempt: [],
       ...withoutUndefined(config.monetization),
     },
@@ -96,7 +96,13 @@ function withoutUndefined<Section extends object>(section: Section | undefined):
   ) as Section;
 }
 
-function assertUsable({ access, detection, discovery, multiTenancy }: ResolvedConfig): void {
+function assertUsable({
+  access,
+  detection,
+  discovery,
+  monetization,
+  multiTenancy,
+}: ResolvedConfig): void {
   const require = (condition: boolean, message: string): void => {
     if (!condition) throw new Error(`[@agent-friendly/core] Invalid configuration: ${message}`);
   };
@@ -126,5 +132,15 @@ function assertUsable({ access, detection, discovery, multiTenancy }: ResolvedCo
     const secretLength = new TextEncoder().encode(multiTenancy.tokenSecret ?? "").length;
     require(secretLength >=
       MIN_TOKEN_SECRET_BYTES, `multiTenancy.tokenSecret has to be at least ${MIN_TOKEN_SECRET_BYTES} bytes long`);
+  }
+
+  if (monetization.enabled) {
+    for (const route of Object.values(monetization.routes)) parsePrice(route.price);
+    if (!monetization.tollbit) {
+      require(Boolean(monetization.walletAddress), "monetization.walletAddress is required");
+      require(Boolean(
+        monetization.facilitator?.url,
+      ), "monetization.facilitator is required: without it, payments cannot be verified");
+    }
   }
 }

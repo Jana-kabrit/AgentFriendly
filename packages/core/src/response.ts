@@ -51,7 +51,7 @@ export function applyResponseHeaders(
 
 /** Whether the body of the response may have to change, so that an adapter must collect it. */
 export function needsBody({ instructions }: ProcessResult): boolean {
-  return instructions.convertToMarkdown || instructions.maskPii;
+  return instructions.convertToMarkdown || instructions.maskPii || instructions.payment !== null;
 }
 
 /**

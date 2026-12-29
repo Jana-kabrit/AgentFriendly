@@ -1,6 +1,6 @@
 # ADR-003: x402 as Primary Monetization, TollBit as Fallback
 
-**Status**: Accepted  
+**Status**: Accepted. Amended by [ADR-010](./ADR-010-x402-facilitator.md): payments cannot be verified without a network call, as claimed below  
 **Date**: March 2026
 
 ## Context

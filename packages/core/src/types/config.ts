@@ -254,71 +254,54 @@ export interface ToolsConfig {
 export type MonetizationNetwork = "base-mainnet" | "base-sepolia" | "solana-mainnet";
 
 export interface X402RouteConfig {
-  /** Price per request (e.g., "$0.001" or 0.001 for USDC). */
+  /** Price per request in USDC, e.g. "$0.001" or 0.001. */
   price: string | number;
-  /** The blockchain network for payment. */
-  network: MonetizationNetwork;
-  /** Optional human-readable description shown in the 402 response body. */
+  /** Default: `monetization.network` */
+  network?: MonetizationNetwork;
+  /** Shown to the agent with the price. */
   description?: string;
-  /** Wallet address to receive payments. If omitted, uses the global address. */
+  /** Wallet that receives the payment. Default: `monetization.walletAddress` */
   to?: string;
 }
 
+/** The service that verifies and executes x402 payments. */
+export interface FacilitatorConfig {
+  /** Base URL, e.g. "https://x402.org/facilitator" (test networks only). */
+  url: string;
+  /** Creates authentication headers, if the facilitator needs them. */
+  createHeaders?: (endpoint: string) => Record<string, string> | Promise<Record<string, string>>;
+}
+
 export interface MonetizationConfig {
-  /**
-   * Whether to enable the monetization layer.
-   * Default: false (opt-in)
-   */
+  /** Whether agents have to pay for the routes below. Default: false */
   enabled?: boolean;
 
-  /**
-   * Your USDC wallet address to receive x402 payments.
-   * Required when enabled is true and using x402.
-   */
+  /** Wallet that receives x402 payments. Required for x402. */
   walletAddress?: string;
 
-  /**
-   * The blockchain network to use for x402 payments.
-   * Default: "base-mainnet"
-   */
+  /** Default: "base-mainnet" */
   network?: MonetizationNetwork;
 
+  /** Verifies and executes payments. Required for x402. */
+  facilitator?: FacilitatorConfig;
+
   /**
-   * Route-level pricing rules.
-   * Key is a glob pattern like "GET /api/premium/**".
-   * Value is the pricing config for matching routes.
-   * Example:
-   * ```typescript
-   * routes: {
-   *   "GET /api/reports/**": { price: "$0.001", network: "base-mainnet" },
-   *   "POST /agent/task": { price: "$0.01", network: "base-mainnet" },
-   * }
-   * ```
+   * Prices by route. The key is a path pattern with an optional method.
+   * Example: { "GET /reports/**": { price: "$0.001" } }
    */
   routes?: Record<string, X402RouteConfig>;
 
   /**
-   * Fallback monetization provider for publishers not using x402.
-   * When set to "tollbit", the SDK emits TollBit-compatible response headers
-   * and optionally redirects bot traffic to the TollBit paywall subdomain.
-   */
-  fallback?: "tollbit" | false;
-
-  /**
-   * TollBit configuration. Required when fallback is "tollbit".
-   */
-  tollbit?: {
-    /** Your TollBit paywall subdomain (e.g., "bot.yoursite.com"). */
-    paywallSubdomain: string;
-    /** Whether to redirect bot traffic to the paywall subdomain. Default: false. */
-    redirectBotTraffic?: boolean;
-  };
-
-  /**
-   * Agents in this list (matched against verifiedAgentId or agentName) are exempt
-   * from payment requirements. Useful for internal agents or partner integrations.
+   * Requests that do not have to pay. An entry that starts with "/" is a path pattern;
+   * any other entry is the domain or agent ID of a verified agent.
    */
   exempt?: string[];
+
+  /**
+   * Send agents to a TollBit paywall instead of asking for an x402 payment.
+   * Priced routes then redirect to the same path on this host, e.g. "tollbit.example.com".
+   */
+  tollbit?: { paywallSubdomain: string };
 }
 
 // ---------------------------------------------------------------------------
@@ -393,6 +376,6 @@ export interface ResolvedConfig {
   access: Resolved<AccessConfig, "rateLimit">;
   privacy: Resolved<PrivacyConfig>;
   tools: Resolved<ToolsConfig>;
-  monetization: Resolved<MonetizationConfig, "walletAddress" | "tollbit">;
+  monetization: Resolved<MonetizationConfig, "walletAddress" | "facilitator" | "tollbit">;
   multiTenancy: Resolved<MultiTenancyConfig, "tokenSecret">;
 }

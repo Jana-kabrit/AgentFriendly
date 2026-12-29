@@ -89,12 +89,7 @@ export {
 export { ToolRegistry, InMemoryTaskQueue } from "./tools/index.js";
 
 // Layer 7: Monetization
-export {
-  checkMonetization,
-  findMatchingPricing,
-  generate402Response,
-  verifyPaymentProof,
-} from "./monetization/index.js";
+export { X402PaymentGate, findMatchingPricing, parsePrice } from "./monetization/index.js";
 
 // Layer 8: Multi-Tenancy
 export {

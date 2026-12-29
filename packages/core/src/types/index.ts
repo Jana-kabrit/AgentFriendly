@@ -21,6 +21,7 @@ export type {
   AgentTypePolicy,
   PrivacyConfig,
   ToolsConfig,
+  FacilitatorConfig,
   MonetizationConfig,
   MonetizationNetwork,
   X402RouteConfig,

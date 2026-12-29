@@ -13,7 +13,7 @@ import type { Task } from "./task-queue.js";
 import type { AgentContext } from "../types/agent-context.js";
 import type { AgentRequest } from "../types/agent-request.js";
 import type { HandledResponse } from "../types/agent-response.js";
-import type { DiscoveryConfig, ToolsConfig } from "../types/config.js";
+import type { DiscoveryConfig, ToolsConfig, X402RouteConfig } from "../types/config.js";
 
 /**
  * Layer 6 — Tool Endpoints
@@ -80,6 +80,14 @@ export class ToolEndpoints {
       return { kind: "task-status", taskId: name };
     }
     return null;
+  }
+
+  /** The price of a call, for tools that have one. */
+  pricingFor(call: ToolCall | null): X402RouteConfig | null {
+    if (call?.kind !== "tool") return null;
+    const { pricing, description } = call.tool.definition;
+    if (pricing?.model !== "per-request") return null;
+    return { price: pricing.amount ?? 0, description };
   }
 
   /** Run a call and build the response. */

@@ -12,13 +12,15 @@ import {
 } from "./content/negotiator.js";
 import { runDetectionPipeline } from "./detection/pipeline.js";
 import { serveDiscoveryFile } from "./discovery/router.js";
-import { checkMonetization } from "./monetization/x402.js";
+import { parsePrice } from "./monetization/pricing.js";
+import { X402PaymentGate } from "./monetization/x402.js";
 import { validateDelegationToken } from "./multitenancy/token-issuer.js";
 import { shouldMaskPii } from "./privacy/masker.js";
-import { rewriteResponse, toWebResponse } from "./response.js";
+import { makePrivate, rewriteResponse, toWebResponse, withHeaders } from "./response.js";
 import { ToolEndpoints } from "./tools/endpoints.js";
 import { ToolRegistry } from "./tools/registry.js";
 
+import type { VerifiedPayment } from "./monetization/payment-types.js";
 import type { TaskHandlerDefinition, ToolHandler } from "./tools/registry.js";
 import type { AgentContext } from "./types/agent-context.js";
 import type { AgentRequest } from "./types/agent-request.js";
@@ -52,6 +54,8 @@ export interface ResponseInstructions {
   readonly maskPii: boolean;
   /** The page has a markdown version, so HTML responses need `Vary: Accept`. */
   readonly variesByAccept: boolean;
+  /** Settle this payment once the handler has succeeded. */
+  readonly payment: VerifiedPayment | null;
   /** Headers to add to the response. */
   readonly headers: Readonly<Record<string, string>>;
 }
@@ -60,7 +64,7 @@ export interface ResponseInstructions {
 export interface ProcessResult {
   /** Who is asking. Always present, also for people. */
   readonly context: AgentContext;
-  /** URL of the request, for links. */
+  /** URL of the request, for links and payment terms. */
   readonly url: string;
   /** If set, send this response and do not call the route handler. */
   readonly earlyResponse: HandledResponse | null;
@@ -73,6 +77,7 @@ const NO_INSTRUCTIONS: ResponseInstructions = {
   convertToMarkdown: false,
   maskPii: false,
   variesByAccept: false,
+  payment: null,
   headers: {},
 };
 
@@ -93,12 +98,13 @@ export class AgentFriendlyMiddleware {
   readonly toolRegistry = new ToolRegistry();
 
   private readonly analytics: AnalyticsCollector | null;
+  private readonly paymentGate: X402PaymentGate;
   private readonly rateLimiter: InMemoryRateLimiter | null;
   private readonly toolEndpoints: ToolEndpoints;
 
   constructor(userConfig: AgentFriendlyConfig = {}) {
     this.config = resolveConfig(userConfig);
-    const { access, analytics, discovery, tools } = this.config;
+    const { access, analytics, discovery, monetization, tools } = this.config;
 
     const analyticsAdapter =
       analytics.adapter ??
@@ -106,6 +112,7 @@ export class AgentFriendlyMiddleware {
         ? new WebhookAnalyticsAdapter(analytics.webhookUrl, analytics.webhookHeaders)
         : null);
     this.analytics = analyticsAdapter && new AnalyticsCollector(analyticsAdapter, analytics);
+    this.paymentGate = new X402PaymentGate(monetization);
     this.rateLimiter = access.rateLimit
       ? new InMemoryRateLimiter(access.rateLimit.maxRequests, access.rateLimit.windowSeconds)
       : null;
@@ -129,6 +136,7 @@ export class AgentFriendlyMiddleware {
     definition: ToolDefinition,
     handler: ToolHandler<Input>,
   ): void {
+    if (definition.pricing?.model === "per-request") parsePrice(definition.pricing.amount ?? 0);
     this.toolRegistry.register(definition, handler);
   }
 
@@ -161,12 +169,22 @@ export class AgentFriendlyMiddleware {
 
     // Tools are only for agents, so their rules and prices apply whatever `minAgentTier` says.
     const isEnforced = toolCall !== null || meetsMinimumTier(context.tier, config.minAgentTier);
+    let payment: VerifiedPayment | null = null;
     if (isEnforced) {
-      const refusal =
-        this.enforceAccess(context) ??
-        this.enforceRateLimit(context) ??
-        (await checkMonetization(context, config.monetization));
+      const refusal = this.enforceAccess(context) ?? this.enforceRateLimit(context);
       if (refusal) return this.respond(request, context, refusal);
+
+      const toolPricing = this.toolEndpoints.pricingFor(toolCall);
+      const decision = await this.paymentGate.check(context, request.url, toolPricing);
+      if (decision.outcome === "refused") {
+        const amountUsdc = parsePrice(decision.price.price) / 1_000_000;
+        this.analytics?.track(context, decision.response.status, {
+          type: "payment-challenged",
+          amountUsdc,
+        });
+        return this.respond(request, context, decision.response);
+      }
+      if (decision.outcome === "verified") payment = decision.payment;
     }
 
     if (toolCall) {
@@ -177,6 +195,7 @@ export class AgentFriendlyMiddleware {
       return this.respond(request, context, toolResponse, {
         ...NO_INSTRUCTIONS,
         maskPii: shouldMaskPii(context, config.privacy),
+        payment,
       });
     }
 
@@ -189,6 +208,7 @@ export class AgentFriendlyMiddleware {
           shouldServeMarkdown(context, config.content, config.detection.proactiveMarkdown),
         maskPii: shouldMaskPii(context, config.privacy),
         variesByAccept,
+        payment,
         headers: buildAgentResponseHeaders(context, config.content, config.debug),
       },
     };
@@ -286,7 +306,7 @@ export class AgentFriendlyMiddleware {
     return { context, url: request.url, earlyResponse: null, instructions: NO_INSTRUCTIONS };
   }
 
-  /** Answer the request here. A tool result still has to be masked. */
+  /** Answer the request here. A tool result still has to be masked and paid for. */
   private async respond(
     request: AgentRequest,
     context: AgentContext,
@@ -299,9 +319,9 @@ export class AgentFriendlyMiddleware {
       earlyResponse: response,
       instructions,
     };
-    if (!instructions.maskPii) return result;
+    if (!instructions.maskPii && !instructions.payment) return result;
 
-    const finished = await rewriteResponse(toWebResponse(response), result, this.config);
+    const finished = await this.finish(result, toWebResponse(response));
     return {
       ...result,
       instructions: NO_INSTRUCTIONS,
@@ -320,7 +340,7 @@ export class AgentFriendlyMiddleware {
 
   /** Turn the response of the route handler into what the agent should receive. */
   async finalize(result: ProcessResult, response: Response): Promise<Response> {
-    const finished = await rewriteResponse(response, result, this.config);
+    const finished = await this.finish(result, response);
     this.recordResponse(result, finished.response.status, finished.markdownTokens);
     return finished.response;
   }
@@ -335,6 +355,32 @@ export class AgentFriendlyMiddleware {
     markdownTokens: number | null = null,
   ): void {
     this.analytics?.trackResponse(result.context, statusCode, markdownTokens);
+  }
+
+  private async finish(
+    result: ProcessResult,
+    response: Response,
+  ): Promise<{ response: Response; markdownTokens: number | null }> {
+    const rewritten = await rewriteResponse(response, result, this.config);
+
+    // Settle last, so that an agent does not pay for a request that failed.
+    const { payment } = result.instructions;
+    if (!payment || !rewritten.response.ok) return rewritten;
+
+    const settlement = await this.paymentGate.settle(payment, result.url);
+    if (!settlement.settled) {
+      return { response: toWebResponse(settlement.response), markdownTokens: null };
+    }
+    const headers = new Headers(rewritten.response.headers);
+    for (const [name, value] of Object.entries(settlement.receiptHeaders)) headers.set(name, value);
+    // A shared cache would hand the paid content to the next agent for free.
+    makePrivate(headers);
+    this.analytics?.track(result.context, rewritten.response.status, {
+      type: "payment-completed",
+      amountUsdc: Number(payment.requirements.amount) / 1_000_000,
+      network: payment.requirements.network,
+    });
+    return { ...rewritten, response: withHeaders(rewritten.response, headers) };
   }
 
   /**
