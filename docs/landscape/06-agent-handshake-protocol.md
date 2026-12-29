@@ -1,5 +1,7 @@
 # Agent Handshake Protocol (AHP)
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 The Agent Handshake Protocol (AHP) is an open protocol that defines how AI agents discover and interact with websites through a machine-readable manifest. It was designed as the evolution beyond `llms.txt` — replacing passive document-throwing with a structured contract.

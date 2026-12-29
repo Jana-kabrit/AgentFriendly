@@ -1,5 +1,7 @@
 # Content Negotiation: `Accept: text/markdown`
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 HTTP content negotiation is a standard mechanism (part of HTTP/1.1 since 1997) that lets a client tell a server what format it prefers for a response. The server reads the `Accept` header and returns the best format it can provide.

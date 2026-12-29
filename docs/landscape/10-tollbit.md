@@ -1,5 +1,7 @@
 # TollBit — Per-Page AI Agent Paywall
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 TollBit is a SaaS platform that enables publishers and website owners to monetize AI bot and agent access to their content through per-page usage-based pricing.

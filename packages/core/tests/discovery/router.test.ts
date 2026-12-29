@@ -54,6 +54,27 @@ describe("switches", () => {
   });
 });
 
+describe("caching", () => {
+  const paths = ["/llms.txt", "/webagents.md", "/.well-known/agent.json"];
+
+  async function cacheControl(sdk: AgentFriendlyMiddleware, path: string): Promise<string> {
+    const { earlyResponse } = await sdk.process(agentRequest(path));
+    return earlyResponse?.headers["Cache-Control"] ?? "";
+  }
+
+  it.each(paths)(
+    "%s is private while its links depend on the host of the request",
+    async (path) => {
+      expect(await cacheControl(createSdk(), path)).toMatch(/^private, max-age=/);
+    },
+  );
+
+  it.each(paths)("%s is public with a configured address", async (path) => {
+    const sdk = createSdk({ discovery: { siteUrl: "https://shop.example" } });
+    expect(await cacheControl(sdk, path)).toMatch(/^public, max-age=/);
+  });
+});
+
 describe("links", () => {
   it("use the address of the request, or the configured one", async () => {
     expect(await read(createSdk(), "/llms.txt")).toContain("(https://shop.example/agent/tools/");

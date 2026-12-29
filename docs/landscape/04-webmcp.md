@@ -1,5 +1,7 @@
 # WebMCP — Chrome's Agent Tool Standard
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 WebMCP (Web Model Context Protocol) is a proposed web standard that enables websites to expose structured tools to AI agents running inside a browser. Instead of an agent scraping DOM elements and simulating clicks, it calls typed functions directly.

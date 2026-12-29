@@ -27,8 +27,8 @@ const AGENT_TOOLS_PATH = "/.well-known/agent-tools.json";
 /** Tool definitions of one major version, e.g. /.well-known/agent-tools/v2.json (ADR-006). */
 const VERSIONED_TOOLS_PATH = /^\/\.well-known\/agent-tools\/v(\d+)\.json$/;
 
-const CACHE_ONE_HOUR = "public, max-age=3600, stale-while-revalidate=86400";
-const CACHE_FIVE_MINUTES = "public, max-age=300, stale-while-revalidate=3600";
+const ONE_HOUR = "max-age=3600, stale-while-revalidate=86400";
+const FIVE_MINUTES = "max-age=300, stale-while-revalidate=3600";
 
 /** Serve a discovery file, or return null if the request is not for an enabled one. */
 export function serveDiscoveryFile(
@@ -45,15 +45,17 @@ export function serveDiscoveryFile(
     tools: config.tools.enabled ? registry.getAllTools() : [],
   };
 
+  // Without a configured address, links are built from the host that the client names. A
+  // shared cache must not keep them, or a forged host would reach everybody.
+  const cacheScope = siteUrl ? "public" : "private";
+  const textFile = (contentType: string, body: string, lifetime: string): HandledResponse =>
+    createFile(contentType, body, `${cacheScope}, ${lifetime}`);
+
   switch (request.path) {
     case LLMS_TXT_PATH:
       return llmsTxt === false
         ? null
-        : textFile(
-            "text/markdown",
-            generateLlmsTxt(site, llmsTxt, linkedFiles(config)),
-            CACHE_ONE_HOUR,
-          );
+        : textFile("text/markdown", generateLlmsTxt(site, llmsTxt, linkedFiles(config)), ONE_HOUR);
 
     case AGENT_JSON_PATH: {
       if (!agentJson) return null;
@@ -69,17 +71,15 @@ export function serveDiscoveryFile(
           config.tools.enabled && config.discovery.converseEndpoint !== undefined,
         hasTaskHandlers: config.tools.enabled && registry.getAllTasks().length > 0,
       });
-      return textFile("application/json", manifest, CACHE_ONE_HOUR);
+      return textFile("application/json", manifest, ONE_HOUR);
     }
 
     case WEBAGENTS_PATH:
-      return webagentsMd
-        ? textFile("text/markdown", generateWebagentsMd(site), CACHE_ONE_HOUR)
-        : null;
+      return webagentsMd ? textFile("text/markdown", generateWebagentsMd(site), ONE_HOUR) : null;
 
     case AGENT_TOOLS_PATH:
       return agentTools
-        ? textFile("application/json", generateAgentToolsJson(site), CACHE_FIVE_MINUTES)
+        ? textFile("application/json", generateAgentToolsJson(site), FIVE_MINUTES)
         : null;
 
     default: {
@@ -87,11 +87,7 @@ export function serveDiscoveryFile(
       if (majorVersion === undefined || !agentTools || !config.tools.enabled) return null;
       const tools = registry.getToolsOfMajorVersion(Number(majorVersion));
       return tools.length > 0
-        ? textFile(
-            "application/json",
-            generateAgentToolsJson({ ...site, tools }),
-            CACHE_FIVE_MINUTES,
-          )
+        ? textFile("application/json", generateAgentToolsJson({ ...site, tools }), FIVE_MINUTES)
         : null;
     }
   }
@@ -123,11 +119,7 @@ function linkedFiles({ discovery }: ResolvedConfig): LinkedDiscoveryFile[] {
   return files;
 }
 
-function textFile(
-  contentType: "text/markdown" | "application/json",
-  body: string,
-  cacheControl: string,
-): HandledResponse {
+function createFile(contentType: string, body: string, cacheControl: string): HandledResponse {
   return {
     handled: true,
     status: 200,

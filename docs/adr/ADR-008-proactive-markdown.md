@@ -1,6 +1,6 @@
 # ADR-008: Proactive Markdown with Configurable Trust Tier Threshold
 
-**Status**: Accepted  
+**Status**: Accepted. Complemented by [ADR-012](./ADR-012-markdown-conversion.md)  
 **Date**: March 2026
 
 ## Context

@@ -1,5 +1,7 @@
 # Firecrawl and Jina Reader — External Content Extraction
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What They Are
 
 Firecrawl and Jina Reader are external services that convert any URL into clean, LLM-ready content. They are used by **agent developers** who need to extract readable text from websites they do not own.

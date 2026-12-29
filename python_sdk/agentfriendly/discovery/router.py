@@ -28,8 +28,8 @@ _FIXED_PATHS = {_LLMS_TXT_PATH, _AGENT_JSON_PATH, _WEBAGENTS_PATH, _AGENT_TOOLS_
 _VERSIONED_TOOLS_PATH = re.compile(r"/\.well-known/agent-tools/v(\d+)\.json", re.ASCII)
 """Tool definitions of one major version, e.g. /.well-known/agent-tools/v2.json (ADR-006)."""
 
-_CACHE_ONE_HOUR = "public, max-age=3600, stale-while-revalidate=86400"
-_CACHE_FIVE_MINUTES = "public, max-age=300, stale-while-revalidate=3600"
+_ONE_HOUR = "max-age=3600, stale-while-revalidate=86400"
+_FIVE_MINUTES = "max-age=300, stale-while-revalidate=3600"
 
 
 def serve_discovery_file(
@@ -55,9 +55,16 @@ def serve_discovery_file(
         llms_txt,
     )
 
+    # Without a configured address, links are built from the host that the client names. A
+    # shared cache must not keep them, or a forged host would reach everybody.
+    cache_scope = "public" if discovery.site_url else "private"
+
+    def create_file(content_type: str, text: str, lifetime: str) -> EarlyResponse:
+        return _create_file(content_type, text, f"{cache_scope}, {lifetime}")
+
     if path == _LLMS_TXT_PATH and has_llms_txt:
         text = generate_llms_txt(site, llms_txt.manual_entries, _linked_files(discovery))
-        return _file("text/markdown", text, _CACHE_ONE_HOUR)
+        return create_file("text/markdown", text, _ONE_HOUR)
     if path == _AGENT_JSON_PATH and discovery.agent_json:
         text = generate_agent_json(
             site,
@@ -65,11 +72,11 @@ def serve_discovery_file(
             has_llms_txt=has_llms_txt,
             has_tool_definitions=discovery.agent_tools,
         )
-        return _file("application/json", text, _CACHE_ONE_HOUR)
+        return create_file("application/json", text, _ONE_HOUR)
     if path == _WEBAGENTS_PATH and discovery.webagents_md:
-        return _file("text/markdown", generate_webagents_md(site), _CACHE_ONE_HOUR)
+        return create_file("text/markdown", generate_webagents_md(site), _ONE_HOUR)
     if discovery.agent_tools and (path == _AGENT_TOOLS_PATH or (versioned_tools and site.tools)):
-        return _file("application/json", generate_agent_tools_json(site), _CACHE_FIVE_MINUTES)
+        return create_file("application/json", generate_agent_tools_json(site), _FIVE_MINUTES)
     return None
 
 
@@ -94,7 +101,7 @@ def _linked_files(discovery: DiscoveryConfig) -> list[LinkedDiscoveryFile]:
     return files
 
 
-def _file(content_type: str, text: str, cache_control: str) -> EarlyResponse:
+def _create_file(content_type: str, text: str, cache_control: str) -> EarlyResponse:
     return EarlyResponse(
         status=200,
         headers={

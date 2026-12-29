@@ -1,5 +1,7 @@
 # robots.txt for AI Crawlers
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 `robots.txt` is a text file at `https://yourdomain.com/robots.txt` that tells web crawlers which paths they can and cannot access. It has been part of the web since 1994 (the Robots Exclusion Standard).

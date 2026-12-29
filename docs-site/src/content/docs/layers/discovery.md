@@ -71,6 +71,10 @@ createAgentFriendlyMiddleware({
 });
 ```
 
+## Caching
+
+Without `siteUrl`, links are built from the host name in the request. A client can send any name, so these files are marked `private`: a shared cache must not store them. Set `siteUrl`, and CDNs may cache them for up to an hour.
+
 ## robots.txt
 
 The middleware does not serve `robots.txt`, because that would replace the rules you have for search engines. It can generate the part for AI agents from your [access rules](/layers/access-control#robotstxt).

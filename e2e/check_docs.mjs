@@ -98,7 +98,7 @@ function writeSamples() {
 rmSync(WORK_FOLDER, { recursive: true, force: true });
 mkdirSync(WORK_FOLDER, { recursive: true });
 try {
-  for (const name of ["core", "express", "hono", "next", "nuxt", "astro"]) {
+  for (const name of ["core", "express", "hono", "next", "nuxt", "astro", "ua-database"]) {
     link(`@agent-friendly/${name}`, join(REPOSITORY, "packages", name));
   }
   for (const [name, owner] of Object.entries(DEPENDENCIES)) {

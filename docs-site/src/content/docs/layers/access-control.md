@@ -89,7 +89,7 @@ Agents above the limit get `429` with a `Retry-After` header. `keyBy` decides wh
 | `"ua"`                 | The User-Agent. Anyone can use up the quota of somebody else       |
 
 :::note
-Requests are counted in the memory of each process. With several instances, each allows the full limit. Behind a proxy, make sure that your framework reports the address of the client and not that of the proxy, or all agents share one limit.
+Requests are counted in the memory of each process. With several instances, each allows the full limit. Behind a proxy, make sure that your framework reports the address of the client and not that of the proxy, or all agents share one limit. The adapters for Next.js, Nuxt and Hono read `X-Forwarded-For`: your proxy has to replace this header, not add to it, or clients can make up addresses.
 :::
 
 ## robots.txt

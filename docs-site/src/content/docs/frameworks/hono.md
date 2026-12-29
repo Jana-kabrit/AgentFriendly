@@ -49,4 +49,4 @@ honoApp.use("*", createAgentFriendlyMiddleware(agentFriendly));
 
 ## Client addresses
 
-Rate limits use the address in `CF-Connecting-IP`. On other platforms, Hono does not know the address of the client, and all agents that are not verified share one limit.
+Rate limits use the address in `CF-Connecting-IP`. On other platforms, they use `X-Forwarded-For`, which your proxy has to replace, or clients can make up addresses.

@@ -176,13 +176,22 @@ async def test_headers_and_methods() -> None:
     assert response.headers["content-type"] == "text/markdown; charset=utf-8"
     assert response.headers["access-control-allow-origin"] == "*"
     assert response.headers["x-robots-tag"] == "noindex"
-    assert response.headers["cache-control"].startswith("public, max-age=3600")
+    assert response.headers["cache-control"].startswith("private, max-age=3600")
 
     head_response = await fetch("/llms.txt", agent_friendly, "HEAD")
     assert head_response is not None
     assert head_response.body == b""
     assert head_response.headers["content-length"] == str(len(response.body))
     assert await fetch("/llms.txt", agent_friendly, "POST") is None
+
+
+async def test_shared_caches_only_store_files_whose_links_do_not_depend_on_the_client() -> None:
+    config = AgentFriendlyConfig(discovery=DiscoveryConfig(site_url="https://www.shop.example"))
+    agent_friendly = AgentFriendlyMiddleware(config)
+    for path in ("/llms.txt", "/webagents.md", "/.well-known/agent.json"):
+        response = await fetch(path, agent_friendly)
+        assert response is not None
+        assert response.headers["cache-control"].startswith("public, ")
 
 
 async def test_other_files_are_left_to_the_site() -> None:

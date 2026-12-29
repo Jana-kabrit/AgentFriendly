@@ -56,6 +56,17 @@ Maintainers will review for:
    pnpm build
    pnpm test
    pnpm typecheck
+   pnpm lint
+   node e2e/check_docs.mjs
+   ```
+   For changes to the Python SDK:
+   ```
+   cd python_sdk
+   pip install -e ".[dev]"
+   pytest
+   ruff check .
+   ruff format --check .
+   mypy agentfriendly
    ```
 5. **Commit** with clear, conventional messages:
    ```
@@ -70,14 +81,16 @@ Maintainers will review for:
 
 - **TypeScript**: ESLint + Prettier (config in repo root). Run `pnpm lint` and `pnpm format`.
 - **Python**: Ruff + type hints. Follow existing patterns in `python_sdk/`.
-- **Tests**: New behavior should have tests. For core logic, prefer unit tests in the relevant package. For integration, add E2E tests in `packages/core/tests/e2e/`.
+- **Tests**: New behavior should have tests. For core logic, prefer unit tests in the relevant package. See [how it is tested](./docs/architecture/README.md#how-it-is-tested) for where a test belongs.
+- **Both SDKs**: What a request leads to is written down in `conformance/`, and both SDKs have to agree. If you change it, change both.
+- **Adapters and packaging**: Run `pnpm test:e2e` or `python e2e/run_python.py`. They install the packages into real applications.
 - **Documentation**: Update `docs/` and/or `docs-site/` when you change behavior, config, or APIs.
 
 ### What we welcome
 
 - Bug fixes
 - Documentation improvements
-- New UA database entries (`packages/ua-database/data/agents.json`)
+- New UA database entries. See [how to add an agent](./packages/ua-database/AGENTS.md)
 - Performance optimizations that don’t change behavior
 - New framework adapters (discuss in an issue first)
 - Well-scoped feature additions that fit the existing architecture
@@ -103,7 +116,7 @@ Configure in **GitHub → Settings → Branches → Branch protection rules** fo
 | Dismiss stale pull request approvals when new commits are pushed | ✅ Yes                                |
 | Require status checks to pass before merging                     | ✅ Yes                                |
 | Require branches to be up to date before merging                 | ✅ Yes                                |
-| Status checks required                                           | `build` (or your CI job name), `test` |
+| Status checks required                                           | All jobs of the `CI` workflow         |
 | Do not allow bypassing the above settings                        | ✅ Yes (including admins)             |
 | Restrict who can push to matching branches                       | Optional: restrict to a specific team |
 
