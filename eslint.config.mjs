@@ -14,6 +14,7 @@ export default [
       "**/.astro/**",
       "**/.venv/**",
       "examples/**",
+      "e2e/.documentation-samples/**",
       "vitest.config.ts",
       "docs-site/src/env.d.ts",
       "docs-site/.astro/**",
