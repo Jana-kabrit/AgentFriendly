@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from agentfriendly import AgentFriendlyConfig, ContentConfig, ContentSignalsConfig, html_to_markdown
+from agentfriendly.content.html_to_markdown import MAX_HTML_LENGTH
 from agentfriendly.content.negotiator import (
     build_agent_response_headers,
     build_content_signal_header,
@@ -43,6 +44,11 @@ def test_invalid_url_is_left_alone() -> None:
 def test_token_estimate() -> None:
     result = html_to_markdown("<p>Hello world</p>", PAGE_URL)
     assert result.estimated_tokens == 3
+
+
+def test_document_beyond_the_limit_is_refused() -> None:
+    with pytest.raises(ValueError, match="longer than"):
+        convert("x" * (MAX_HTML_LENGTH + 1))
 
 
 def test_time_grows_linearly_with_the_length_of_a_list() -> None:

@@ -59,6 +59,8 @@ All notable changes to the Python SDK. The format follows
 - `MonetizationConfig.fallback` is replaced by `tollbit_paywall_subdomain`.
 - Django: an option in `settings.AGENTFRIENDLY` that does not exist is reported. The setting
   can also be the dotted path of an `AgentFriendlyMiddleware` with registered tools.
+- `html_to_markdown` refuses documents longer than 1,000,000 characters, because the conversion
+  would block the server. The adapters send such pages as HTML.
 
 ### Fixed
 
@@ -106,6 +108,7 @@ All notable changes to the Python SDK. The format follows
 - Django: streams and files no longer end in a server error for agents, and JSON is masked.
 - FastAPI and Starlette: a converted page keeps all its cookies, not only the first one, and
   JSON is masked.
+- Flask: files no longer end in a server error for agents, and JSON is masked.
 
 ### Removed
 
