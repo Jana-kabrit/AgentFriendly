@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizePath } from "../src/request.js";
+import { fromWebRequest, normalizePath } from "../src/request.js";
 
 describe("normalizePath", () => {
   it.each([
@@ -16,5 +16,15 @@ describe("normalizePath", () => {
     ["/docs/%ZZ/%61", "/docs/%ZZ/a"],
   ])("%s → %s", (rawPath, expected) => {
     expect(normalizePath(rawPath)).toBe(expected);
+  });
+});
+
+describe("fromWebRequest", () => {
+  it("leaves the original body readable for the route handler", async () => {
+    const original = new Request("https://internal/x", { method: "POST", body: "hello" });
+    const request = fromWebRequest(original, { publicUrl: "https://shop.example/x?y=1" });
+    expect(request.url).toBe("https://shop.example/x?y=1");
+    expect(await request.readBody?.()).toBe("hello");
+    expect(await original.text()).toBe("hello");
   });
 });

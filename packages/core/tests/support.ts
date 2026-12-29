@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { fromWebRequest } from "../src/request.js";
+
 import type { AgentContext } from "../src/types/agent-context.js";
 import type { AgentRequest } from "../src/types/agent-request.js";
 
@@ -21,22 +23,32 @@ export const BROWSER_HEADERS = {
   "sec-fetch-mode": "navigate",
 };
 
+const SITE = "https://shop.example";
+
+interface RequestOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+  ip?: string;
+}
+
 /** A request from GPTBot. */
-export function agentRequest(
-  path: string,
-  { headers, ip }: { headers?: Record<string, string>; ip?: string } = {},
-): AgentRequest {
-  return createRequest(path, { "user-agent": GPTBOT_USER_AGENT, ...headers }, ip ?? "198.51.100.1");
+export function agentRequest(path: string, options: RequestOptions = {}): AgentRequest {
+  const { method = options.body === undefined ? "GET" : "POST", headers, body, ip } = options;
+  const request = new Request(new URL(path, SITE), {
+    method,
+    headers: { "user-agent": GPTBOT_USER_AGENT, ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  return fromWebRequest(request, { ip: ip ?? "198.51.100.1" });
 }
 
 /** A request from a person using Chrome. */
 export function browserRequest(path: string, headers: Record<string, string> = {}): AgentRequest {
-  return createRequest(path, { ...BROWSER_HEADERS, ...headers }, "203.0.113.1");
-}
-
-function createRequest(path: string, headers: Record<string, string>, ip: string): AgentRequest {
-  const url = `https://shop.example${path}`;
-  return { method: "GET", url, path, headers, body: null, query: {}, ip };
+  return fromWebRequest(
+    new Request(new URL(path, SITE), { headers: { ...BROWSER_HEADERS, ...headers } }),
+    { ip: "203.0.113.1" },
+  );
 }
 
 /** A context for testing one layer on its own. Describes a known agent unless overridden. */
@@ -62,4 +74,10 @@ export function makeContext(overrides: Partial<AgentContext> = {}): AgentContext
     trace: [],
     ...overrides,
   };
+}
+
+export function htmlResponse(html: string, headers: Record<string, string> = {}): Response {
+  return new Response(html, {
+    headers: { "content-type": "text/html; charset=utf-8", ...headers },
+  });
 }

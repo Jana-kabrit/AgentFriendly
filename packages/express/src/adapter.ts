@@ -110,12 +110,12 @@ export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}):
       }
 
       // Inject agent headers into the response
-      for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
+      for (const [key, value] of Object.entries(result.instructions.headers)) {
         res.setHeader(key, value);
       }
 
       // Patch res.send to intercept HTML responses and convert to markdown for agents
-      if (result.contentInstructions.convertToMarkdown) {
+      if (result.instructions.convertToMarkdown) {
         const originalSend = res.send.bind(res);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         res.send = function patchedSend(body?: any): Response {
@@ -123,11 +123,7 @@ export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}):
           if (typeof body === "string" && contentType.includes("text/html")) {
             // Convert asynchronously — Express doesn't support async send natively,
             // so we convert and immediately call the original send
-            convertResponseToMarkdown(
-              body,
-              agentRequest.url,
-              result.contentInstructions.additionalStripSelectors,
-            )
+            convertResponseToMarkdown(body, agentRequest.url, sdk.config.content.stripSelectors)
               .then(({ markdown, estimatedTokens }) => {
                 res.setHeader("Content-Type", "text/markdown; charset=utf-8");
                 res.setHeader("x-markdown-tokens", String(estimatedTokens));

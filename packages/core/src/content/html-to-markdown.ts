@@ -20,6 +20,13 @@ export interface MarkdownConversionResult {
   readonly estimatedTokens: number;
 }
 
+/**
+ * Longest HTML document that is converted, in characters. Conversion blocks the event
+ * loop: for less than a second for an ordinary page of this size, but for longer if one list
+ * has tens of thousands of items. Larger pages are served as HTML instead.
+ */
+export const MAX_HTML_LENGTH = 1_000_000;
+
 /** Elements that are page furniture by definition or by a specific class name. */
 const NOISE_SELECTORS = [
   "script",

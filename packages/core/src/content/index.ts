@@ -1,4 +1,4 @@
-export { htmlToMarkdown, estimateTokenCount } from "./html-to-markdown.js";
+export { htmlToMarkdown, estimateTokenCount, MAX_HTML_LENGTH } from "./html-to-markdown.js";
 export {
   buildAgentResponseHeaders,
   buildContentSignalHeader,

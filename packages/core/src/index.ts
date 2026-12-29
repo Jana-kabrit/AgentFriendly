@@ -21,7 +21,12 @@
 
 // Main middleware orchestrator
 export { AgentFriendlyMiddleware, getAgentContext, agentContextStorage } from "./middleware.js";
-export type { OrchestratorResult, ContentInstructions } from "./middleware.js";
+export type { ProcessResult, ResponseInstructions } from "./middleware.js";
+
+// Building blocks for framework adapters
+export { fromWebRequest, normalizePath } from "./request.js";
+export { needsBody, toWebResponse } from "./response.js";
+export type { WebRequestOptions } from "./request.js";
 
 // Config
 export { resolveConfig } from "./config.js";

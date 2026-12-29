@@ -43,7 +43,7 @@ describe("E2E: Trust Tier — human", () => {
     expect(result.context.tier).toBe("human");
     expect(result.context.isAgent).toBe(false);
     expect(result.earlyResponse).toBeNull();
-    expect(result.contentInstructions.convertToMarkdown).toBe(false);
+    expect(result.instructions.convertToMarkdown).toBe(false);
   });
 
   it("injects no agent headers for human request", async () => {
@@ -63,7 +63,7 @@ describe("E2E: Trust Tier — human", () => {
     );
     expect(result.context.isAgent).toBe(false);
     // content-signal is only injected for agents
-    expect(result.contentInstructions.agentHeaders["content-signal"]).toBeUndefined();
+    expect(result.instructions.headers["content-signal"]).toBeUndefined();
   });
 });
 
@@ -126,11 +126,9 @@ describe("E2E: Trust Tier — known-agent", () => {
 
   it("injects debug headers in debug mode", async () => {
     const result = await sdk.process(makeRequest({ headers: { "user-agent": "GPTBot/1.0" } }));
-    expect(result.contentInstructions.agentHeaders["x-agentfriendly-tier"]).toBe("known-agent");
-    expect(result.contentInstructions.agentHeaders["x-agentfriendly-signals"]).toContain(
-      "ua-database",
-    );
-    expect(result.contentInstructions.agentHeaders["x-agentfriendly-request-id"]).toBeTruthy();
+    expect(result.instructions.headers["x-agentfriendly-tier"]).toBe("known-agent");
+    expect(result.instructions.headers["x-agentfriendly-signals"]).toContain("ua-database");
+    expect(result.instructions.headers["x-agentfriendly-request-id"]).toBeTruthy();
   });
 });
 
@@ -141,7 +139,7 @@ describe("E2E: Trust Tier — markdown serving decision", () => {
       content: { markdown: true },
     });
     const result = await sdk2.process(makeRequest({ headers: { "user-agent": "GPTBot/1.0" } }));
-    expect(result.contentInstructions.convertToMarkdown).toBe(true);
+    expect(result.instructions.convertToMarkdown).toBe(true);
   });
 
   it("does not serve markdown to humans even with proactiveMarkdown=suspected", async () => {
@@ -164,7 +162,7 @@ describe("E2E: Trust Tier — markdown serving decision", () => {
       }),
     );
     expect(result.context.tier).toBe("human");
-    expect(result.contentInstructions.convertToMarkdown).toBe(false);
+    expect(result.instructions.convertToMarkdown).toBe(false);
   });
 
   it("sets convertToMarkdown=true for explicit markdown accept header", async () => {
@@ -180,6 +178,6 @@ describe("E2E: Trust Tier — markdown serving decision", () => {
         },
       }),
     );
-    expect(result.contentInstructions.convertToMarkdown).toBe(true);
+    expect(result.instructions.convertToMarkdown).toBe(true);
   });
 });
