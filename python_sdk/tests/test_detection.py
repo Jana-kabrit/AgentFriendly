@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agentfriendly import DetectionConfig
+from agentfriendly import AgentFriendlyConfig, DetectionConfig
 from agentfriendly.detection.pipeline import run_detection_pipeline
 from agentfriendly.detection.signal_accept_header import parse_accept_header
 from agentfriendly.detection.signal_header_heuristics import run_header_heuristics
@@ -100,3 +100,10 @@ def test_heuristics_name_the_gaps() -> None:
 )
 def test_parse_accept_header(accept: str, expected: dict[str, float]) -> None:
     assert parse_accept_header(accept) == expected
+
+
+def test_default_configuration_trusts_known_signers() -> None:
+    assert AgentFriendlyConfig().detection.trusted_signature_agents == [
+        "chatgpt.com",
+        "agent.bot.goog",
+    ]

@@ -24,7 +24,9 @@ def test_defaults_are_valid_and_not_shared() -> None:
     first, second = AgentFriendlyConfig(), AgentFriendlyConfig()
     first.validate()
     first.access.deny.append("/admin")
+    first.detection.trusted_signature_agents.append("operator.example")
     assert second.access.deny == []
+    assert "operator.example" not in second.detection.trusted_signature_agents
 
 
 @pytest.mark.parametrize(
@@ -32,6 +34,13 @@ def test_defaults_are_valid_and_not_shared() -> None:
     [
         ({"access": {"rate_limit": {"max_requests": 0}}}, "max_requests has to be positive"),
         ({"access": {"rate_limit": {"window_seconds": 0}}}, "window_seconds has to be positive"),
+        (
+            {"detection": {"trusted_signature_agents": ["http://a.example"]}},
+            'has "http://a.example", which is not a host or https URL',
+        ),
+        ({"detection": {"trusted_signature_agents": [""]}}, "not a host or https URL"),
+        ({"detection": {"trusted_signature_agents": ["a b"]}}, "not a host or https URL"),
+        ({"discovery": {"site_url": "shop.example"}}, "which is not a URL like"),
     ],
 )
 def test_unusable_configuration(config: dict[str, Any], message: str) -> None:

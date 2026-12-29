@@ -10,6 +10,12 @@ All notable changes to the Python SDK. The format follows
 
 - `AgentFriendlyConfig.from_dict` creates a configuration from nested dictionaries and refuses
   options that do not exist.
+- Signatures of agents are verified (Web Bot Auth, RFC 9421). A valid signature from an
+  operator in `DetectionConfig.trusted_signature_agents`, by default ChatGPT agent and
+  Google-Agent, gives the tier `verified-agent`. The server only ever contacts these hosts.
+- `DiscoveryConfig.site_url`, the public address of your site. A signature only counts if it was
+  made for this address, so agents are not verified without it. Otherwise another site could
+  repeat a signed request that it has received.
 
 ### Changed
 

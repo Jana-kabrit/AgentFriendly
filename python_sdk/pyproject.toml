@@ -27,7 +27,8 @@ classifiers = [
 
 # Core dependencies — all lightweight, no heavy ML libraries
 dependencies = [
-    "cryptography>=42.0.0",   # Ed25519 signature verification
+    "cryptography>=48.0.0",          # Public keys of agents
+    "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)
     "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
     "pyjwt>=2.8.0",           # JWT signing/verification (Clawdentity + multi-tenancy)
 ]

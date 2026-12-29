@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 from typing import Any
 
+import http_message_signatures.signatures as signature_library
+import httpx
 import pytest
 
+from agentfriendly import (
+    AgentRequest,
+)
 from agentfriendly.access.path_patterns import matches_any_pattern
+from agentfriendly.detection import signature_directory
 from agentfriendly.detection.signal_accept_header import analyze_accept_header
 from agentfriendly.detection.signal_ua_database import match_user_agent
+from agentfriendly.detection.verifier_web_bot_auth import DIRECTORY_PATH, verify_web_bot_auth
 
 from .support import create_context, read_fixture
 
@@ -16,6 +24,7 @@ ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
 PATH_PATTERNS = read_fixture("path-patterns.json")["cases"]
 REQUESTS = read_fixture("requests.json")["cases"]
 USER_AGENTS = read_fixture("user-agents.json")
+WEB_BOT_AUTH = read_fixture("web-bot-auth.json")
 
 
 def by_label(cases: list[dict[str, Any]]) -> Any:
@@ -49,3 +58,57 @@ def test_user_agent(case: dict[str, str]) -> None:
 )
 def test_path_pattern(case: dict[str, Any]) -> None:
     assert matches_any_pattern(case["path"], [case["pattern"]]) is case["matches"]
+
+
+class TestWebBotAuthVectors:
+    """The official test vectors, one minute after they were created."""
+
+    host = WEB_BOT_AUTH["signatureAgentHost"]
+    signed_by_agent = [
+        case for case in WEB_BOT_AUTH["cases"] if "signature-agent" in case["headers"]
+    ]
+    without_agent = [
+        case for case in WEB_BOT_AUTH["cases"] if "signature-agent" not in case["headers"]
+    ]
+
+    @pytest.fixture(autouse=True)
+    def prepare(self, case: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+        signature_directory.clear_signature_directories()
+
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz: Any = None) -> datetime:
+                created = datetime.fromtimestamp(case["createdMs"] / 1000, tz)
+                return created + timedelta(minutes=1)
+
+        monkeypatch.setattr(signature_library.datetime, "datetime", FrozenDatetime)
+
+        async def serve_directory(
+            _client: httpx.AsyncClient, url: str, **_options: Any
+        ) -> httpx.Response:
+            assert url == f"https://{self.host}{DIRECTORY_PATH}"
+            return httpx.Response(200, json={"keys": [case["publicKey"]]})
+
+        monkeypatch.setattr(httpx.AsyncClient, "get", serve_directory)
+
+    @by_label(signed_by_agent)
+    async def test_accepts_signature(self, case: dict[str, Any]) -> None:
+        request = AgentRequest("GET", case["targetUrl"], case["headers"])
+        result = await verify_web_bot_auth(request, [self.host])
+        assert result.error_reason is None
+        assert result.identity is not None
+        assert result.identity.operator_domain == self.host
+        assert result.identity.agent_id == f"https://{self.host}{DIRECTORY_PATH}"
+
+    @by_label(signed_by_agent)
+    async def test_rejects_signature_on_another_host(self, case: dict[str, Any]) -> None:
+        request = AgentRequest("GET", "https://other.example/path/to/resource", case["headers"])
+        result = await verify_web_bot_auth(request, [self.host])
+        assert result.identity is None
+
+    @by_label(without_agent)
+    async def test_does_not_attribute_signature_to_anyone(self, case: dict[str, Any]) -> None:
+        request = AgentRequest("GET", case["targetUrl"], case["headers"])
+        result = await verify_web_bot_auth(request, [self.host])
+        assert result.identity is None
+        assert result.error_reason == "The Signature-Agent header is missing"
