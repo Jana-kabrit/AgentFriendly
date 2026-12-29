@@ -44,8 +44,7 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       },
     },
     analytics: {
-      enabled: true,
-      storage: "sqlite",
+      webhookHeaders: {},
       trackLlmReferrals: true,
       batchSize: 50,
       flushIntervalMs: 5000,

@@ -27,10 +27,6 @@ app.use(
       markdown: true,
       signals: { "ai-train": false, "ai-input": true, search: true },
     },
-    analytics: {
-      enabled: true,
-      storage: "sqlite",
-    },
     access: {
       agentTypes: {
         "training-crawler": "allow-public",

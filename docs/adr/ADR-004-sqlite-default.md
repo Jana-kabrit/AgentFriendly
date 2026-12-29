@@ -1,6 +1,6 @@
 # ADR-004: SQLite as Default Analytics Storage
 
-**Status**: Accepted  
+**Status**: Superseded by [ADR-011](./ADR-011-analytics-adapters.md)  
 **Date**: March 2026
 
 ## Context

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { resolveConfig } from "../../src/config.js";
 import { AgentFriendlyMiddleware } from "../../src/middleware.js";
@@ -109,4 +109,11 @@ describe("detection switches", () => {
     expect(await tierWith(true)).toBe("suspected-agent");
     expect(await tierWith(false)).toBe("human");
   });
+});
+
+it("has no side effects on import or construction that would break a Worker", () => {
+  const timer = vi.spyOn(globalThis, "setTimeout");
+  new AgentFriendlyMiddleware({ analytics: { webhookUrl: "https://analytics.example" } });
+  expect(timer).not.toHaveBeenCalled();
+  timer.mockRestore();
 });
