@@ -1,177 +1,136 @@
 /**
- * `agentfriendly validate` — Config and discovery file validator
- *
- * Checks the following for a given site URL:
- * - /.well-known/agent.json — AHP manifest reachable and valid JSON
- * - /llms.txt — reachable
- * - /robots.txt — present and AI agent directives
- * - Config file syntax (if run in project root)
+ * `agentfriendly validate <url>` — checks how a running site treats agents and people.
  */
+import { divider, error as printError, header, success, warn } from "../utils/output.js";
 
-import { header, success, warn, error, info, label, divider } from "../utils/output.js";
+import { AGENT_USER_AGENT, BROWSER_HEADERS, fetchPage, parseUrl } from "./agent-request.js";
 
-interface ValidateOptions {
-  url?: string | undefined;
+import type { FetchResult } from "./agent-request.js";
+
+export interface CheckResult {
+  readonly name: string;
+  /** "optional" marks something that is missing but not required. */
+  readonly outcome: "passed" | "failed" | "optional";
+  readonly detail: string;
 }
 
-type CheckResult = {
-  ok: boolean;
-  message: string;
-  detail?: string;
-};
+/** Returns whether all required checks passed. */
+export async function runValidate(options: { readonly url: string }): Promise<boolean> {
+  const url = parseUrl(options.url);
+  header(`Validating: ${url.href}`);
+  divider();
 
-async function fetchCheck(url: string, expectedContentType?: string): Promise<CheckResult> {
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "*/*", "User-Agent": "AgentFriendlyCLI/0.1.0" },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) {
-      return { ok: false, message: `HTTP ${res.status}`, detail: url };
-    }
-    if (expectedContentType) {
-      const ct = res.headers.get("content-type") ?? "";
-      if (!ct.includes(expectedContentType)) {
-        return {
-          ok: false,
-          message: `Wrong Content-Type: ${ct}`,
-          detail: `Expected: ${expectedContentType}`,
-        };
-      }
-    }
-    return { ok: true, message: `HTTP ${res.status}` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: "Network error",
-      detail: err instanceof Error ? err.message : String(err),
-    };
+  const results = await checkSite(url);
+  for (const { name, outcome, detail } of results) {
+    const print = { passed: success, failed: printError, optional: warn }[outcome];
+    print(`${name}: ${detail}`);
   }
+
+  const failures = results.filter(({ outcome }) => outcome === "failed").length;
+  divider();
+  if (failures === 0) success("All required checks passed.");
+  else printError(`${failures} of ${results.length} checks failed.`);
+  divider();
+  return failures === 0;
 }
 
-async function fetchJson(
-  url: string,
-): Promise<{ ok: boolean; data?: Record<string, unknown>; error?: string }> {
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json", "User-Agent": "AgentFriendlyCLI/0.1.0" },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-    const data = (await res.json()) as Record<string, unknown>;
-    return { ok: true, data };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
-  }
+/** Run all checks against a page. Discovery files are looked up at the root of its site. */
+export async function checkSite(pageUrl: URL): Promise<CheckResult[]> {
+  const agentHeaders = { "user-agent": AGENT_USER_AGENT, accept: "*/*" };
+  const fetchFile = (path: string): Promise<FetchResult> =>
+    fetchPage(new URL(path, pageUrl).href, agentHeaders);
+
+  const [forAgent, onRequest, forPerson, llmsTxt, manifest, tools, robotsTxt] = await Promise.all([
+    fetchPage(pageUrl.href, agentHeaders),
+    fetchPage(pageUrl.href, { ...BROWSER_HEADERS, accept: "text/markdown" }),
+    fetchPage(pageUrl.href, BROWSER_HEADERS),
+    fetchFile("/llms.txt"),
+    fetchFile("/.well-known/agent.json"),
+    fetchFile("/.well-known/agent-tools.json"),
+    fetchFile("/robots.txt"),
+  ]);
+
+  return [
+    checkContentType("Page for a person", forPerson, "text/html", "failed"),
+    checkContentType("Page for a known agent", forAgent, "text/markdown", "failed"),
+    checkContentType("Page for Accept: text/markdown", onRequest, "text/markdown", "failed"),
+    checkCaching(onRequest),
+    checkLlmsTxt(llmsTxt),
+    checkJson("/.well-known/agent.json", manifest, ["ahp", "modes", "name"]),
+    checkJson("/.well-known/agent-tools.json", tools, ["tools"]),
+    checkContentType("/robots.txt", robotsTxt, "text/plain", "optional"),
+  ];
 }
 
-export async function runValidate(options: ValidateOptions): Promise<void> {
-  const baseUrl = options.url ? options.url.replace(/\/$/, "") : "http://localhost:3000";
+function problemWith(result: FetchResult): string | null {
+  if ("error" in result) return result.error;
+  return result.response.ok ? null : `HTTP ${result.response.status}`;
+}
 
-  header(`Validating: ${baseUrl}`);
-  divider();
+function checkContentType(
+  name: string,
+  result: FetchResult,
+  expected: string,
+  outcomeIfWrong: "failed" | "optional",
+): CheckResult {
+  const problem = problemWith(result);
+  if (problem !== null) return { name, outcome: outcomeIfWrong, detail: problem };
+  const contentType = "response" in result ? result.response.headers.get("content-type") : null;
+  return contentType?.startsWith(expected)
+    ? { name, outcome: "passed", detail: contentType }
+    : {
+        name,
+        outcome: outcomeIfWrong,
+        detail: `${contentType ?? "no content type"}, expected ${expected}`,
+      };
+}
 
-  let passed = 0;
-  let failed = 0;
-
-  // -------------------------------------------------------------------------
-  // 1. Agent Manifest (/.well-known/agent.json)
-  // -------------------------------------------------------------------------
-  info("Checking agent manifest...");
-  const manifestResult = await fetchJson(`${baseUrl}/.well-known/agent.json`);
-  if (manifestResult.ok && manifestResult.data) {
-    success("/.well-known/agent.json  — valid JSON");
-    const d = manifestResult.data;
-    label("ahp version", String(d["ahp"] ?? "missing"));
-    label("modes", Array.isArray(d["modes"]) ? (d["modes"] as string[]).join(", ") : "missing");
-    label("name", String(d["name"] ?? "missing"));
-    passed++;
-  } else {
-    error("/.well-known/agent.json — FAILED");
-    warn(manifestResult.error ?? "Unknown error");
-    failed++;
+/** Markdown in a shared cache would be served to people, because many caches ignore Vary. */
+function checkCaching(result: FetchResult): CheckResult {
+  const name = "Markdown stays out of shared caches";
+  if (
+    "error" in result ||
+    !result.response.headers.get("content-type")?.startsWith("text/markdown")
+  ) {
+    return { name, outcome: "optional", detail: "no markdown to check" };
   }
-  divider();
+  const cacheControl = result.response.headers.get("cache-control") ?? "";
+  return /\b(?:private|no-store)\b/.test(cacheControl)
+    ? { name, outcome: "passed", detail: cacheControl }
+    : {
+        name,
+        outcome: "failed",
+        detail: `Cache-Control is "${cacheControl}", expected private or no-store`,
+      };
+}
 
-  // -------------------------------------------------------------------------
-  // 2. llms.txt
-  // -------------------------------------------------------------------------
-  info("Checking /llms.txt...");
-  const llmsTxtResult = await fetchCheck(`${baseUrl}/llms.txt`, "text/markdown");
-  if (llmsTxtResult.ok) {
-    success("/llms.txt — accessible");
-    passed++;
-  } else {
-    error(`/llms.txt — ${llmsTxtResult.message}`);
-    if (llmsTxtResult.detail) warn(llmsTxtResult.detail);
-    failed++;
+function checkLlmsTxt(result: FetchResult): CheckResult {
+  const name = "/llms.txt";
+  const problem = problemWith(result);
+  if (problem !== null || !("body" in result)) {
+    return { name, outcome: "optional", detail: problem ?? "not found" };
   }
-  divider();
+  return /^\uFEFF?# \S/.test(result.body)
+    ? { name, outcome: "passed", detail: "starts with a title" }
+    : { name, outcome: "failed", detail: 'has to start with a "# Title" line' };
+}
 
-  // -------------------------------------------------------------------------
-  // 3. Tool definitions (/.well-known/agent-tools.json)
-  // -------------------------------------------------------------------------
-  info("Checking agent tool definitions...");
-  const toolsResult = await fetchJson(`${baseUrl}/.well-known/agent-tools.json`);
-  if (toolsResult.ok) {
-    success("/.well-known/agent-tools.json — valid JSON");
-    passed++;
-  } else {
-    warn(`/.well-known/agent-tools.json — not found (optional)`);
+function checkJson(
+  name: string,
+  result: FetchResult,
+  requiredFields: readonly string[],
+): CheckResult {
+  const problem = problemWith(result);
+  if (problem !== null || !("body" in result)) {
+    return { name, outcome: "optional", detail: problem ?? "not found" };
   }
-  divider();
-
-  // -------------------------------------------------------------------------
-  // 4. robots.txt
-  // -------------------------------------------------------------------------
-  info("Checking /robots.txt...");
-  const robotsResult = await fetchCheck(`${baseUrl}/robots.txt`, "text/plain");
-  if (robotsResult.ok) {
-    success("/robots.txt — accessible");
-    passed++;
-  } else {
-    warn(`/robots.txt — ${robotsResult.message} (not required but recommended)`);
-  }
-  divider();
-
-  // -------------------------------------------------------------------------
-  // 5. Markdown content-type response for agent UA
-  // -------------------------------------------------------------------------
-  info("Checking markdown serving for agent UA...");
   try {
-    const mdRes = await fetch(`${baseUrl}/`, {
-      headers: {
-        Accept: "text/markdown, text/html;q=0.5",
-        "User-Agent": "GPTBot/1.0",
-      },
-      signal: AbortSignal.timeout(5000),
-    });
-    const ct = mdRes.headers.get("content-type") ?? "";
-    if (ct.includes("text/markdown")) {
-      success("/ responds with text/markdown for agent Accept header");
-      const tokens = mdRes.headers.get("x-markdown-tokens");
-      if (tokens) label("estimated tokens", tokens);
-      passed++;
-    } else {
-      warn(`/ responds with ${ct} — markdown serving may not be enabled`);
-    }
-  } catch (err) {
-    warn(`Could not check markdown serving: ${err instanceof Error ? err.message : String(err)}`);
+    const document = JSON.parse(result.body) as Record<string, unknown>;
+    const missing = requiredFields.filter((field) => !(field in document));
+    return missing.length === 0
+      ? { name, outcome: "passed", detail: "valid" }
+      : { name, outcome: "failed", detail: `missing ${missing.join(", ")}` };
+  } catch {
+    return { name, outcome: "failed", detail: "not valid JSON" };
   }
-  divider();
-
-  // -------------------------------------------------------------------------
-  // Summary
-  // -------------------------------------------------------------------------
-  const total = passed + failed;
-  const color = failed === 0 ? "green" : "yellow";
-  void color; // suppress unused variable
-
-  console.log(`  ${passed}/${total} checks passed`);
-  if (failed > 0) {
-    warn("Some checks failed — review the output above.");
-  } else {
-    success("All checks passed! Your site is agent-friendly.");
-  }
-  divider();
 }
