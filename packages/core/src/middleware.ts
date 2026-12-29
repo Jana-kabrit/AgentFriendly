@@ -172,7 +172,11 @@ export class AgentFriendlyMiddleware {
     // -----------------------------------------------------------------------
     // Layer 0: Detection Pipeline
     // -----------------------------------------------------------------------
-    const context = await runDetectionPipeline(request, this.config.detection);
+    const context = await runDetectionPipeline(
+      request,
+      this.config.detection,
+      this.config.discovery.siteUrl,
+    );
 
     // -----------------------------------------------------------------------
     // Layer 8 (pre-flight): Multi-Tenancy Token Validation

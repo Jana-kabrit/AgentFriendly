@@ -30,6 +30,21 @@ export interface DetectionConfig {
 
   /** Whether `Accept: application/agent+json` counts as an agent signal. Default: true */
   agentJsonAcceptHeader?: boolean;
+
+  /**
+   * Operators whose Web Bot Auth signatures (RFC 9421) are accepted, as a host name or as
+   * the https URL of a key directory. Agents signed by anyone else are not verified, and
+   * their key directory is never fetched. Setting this replaces the default list
+   * (`DEFAULT_TRUSTED_SIGNATURE_AGENTS`). Verification also needs `discovery.siteUrl`.
+   * Example: ["chatgpt.com", "agents.example.com"]
+   */
+  trustedSignatureAgents?: string[];
+
+  /**
+   * URL of a Clawdentity registry whose Agent Identity Tokens are accepted. The registry
+   * can vouch for any agent, so only set this to one you trust. Default: none
+   */
+  clawdentityRegistryUrl?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -58,6 +73,12 @@ export interface LlmsTxtConfig {
 }
 
 export interface DiscoveryConfig {
+  /**
+   * Public origin of the site, e.g. "https://example.com". Signed requests are only
+   * accepted for this origin, so agents cannot be verified without it.
+   */
+  siteUrl?: string;
+
   /**
    * Configuration for the auto-generated /llms.txt.
    * Set to false to disable the llms.txt endpoint entirely.
@@ -522,8 +543,8 @@ type Resolved<Section, OptionalKeys extends keyof Section = never> = Required<
 export interface ResolvedConfig {
   debug: boolean;
   minAgentTier: TrustTier;
-  detection: Resolved<DetectionConfig>;
-  discovery: Resolved<DiscoveryConfig, "converseEndpoint">;
+  detection: Resolved<DetectionConfig, "clawdentityRegistryUrl">;
+  discovery: Resolved<DiscoveryConfig, "siteUrl" | "converseEndpoint">;
   content: Resolved<ContentConfig>;
   analytics: Resolved<AnalyticsConfig, "connectionString" | "webhookHeaders">;
   access: Resolved<AccessConfig, "rateLimit">;

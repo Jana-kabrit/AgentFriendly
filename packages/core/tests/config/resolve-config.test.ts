@@ -40,6 +40,12 @@ describe("a configuration that cannot work is refused at startup", () => {
   it.each<[string, AgentFriendlyConfig]>([
     ["maxRequests", { access: { rateLimit: { maxRequests: 0 } } }],
     ["windowSeconds", { access: { rateLimit: { maxRequests: 1, windowSeconds: 0 } } }],
+    [
+      "trustedSignatureAgents",
+      { detection: { trustedSignatureAgents: ["http://insecure.example"] } },
+    ],
+    ["trustedSignatureAgents", { detection: { trustedSignatureAgents: ["not a host"] } }],
+    ["siteUrl", { discovery: { siteUrl: "shop.example" } }],
   ])("%s", (message, config) => {
     expect(() => new AgentFriendlyMiddleware(config)).toThrow(message);
   });
