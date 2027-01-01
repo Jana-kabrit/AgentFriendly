@@ -1,26 +1,9 @@
 /**
- * @agent-friendly/hono
- *
- * Hono adapter for the @agentfriendly SDK.
- * Optimized for Cloudflare Workers and edge environments.
- *
- * @example
- * ```typescript
- * import { Hono } from "hono"
- * import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/hono"
- *
- * const app = new Hono()
- *
- * app.use("*", createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- * }))
- *
- * export default app
- * ```
+ * Hono adapter for the AgentFriendly SDK. Works on Node.js, Cloudflare Workers, Deno and Bun.
  */
 export { createAgentFriendlyMiddleware, getAgentContext } from "./adapter.js";
 
-export { issueDelegationToken, revokeSession } from "@agent-friendly/core";
+export { AgentFriendlyMiddleware, issueDelegationToken, revokeSession } from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
