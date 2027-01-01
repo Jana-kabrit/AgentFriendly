@@ -58,8 +58,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
     privacy: {
       enabled: false,
       additionalPatterns: [],
-      nerEnabled: false,
-      reversibleTokenization: false,
       applyToRoutes: ["**"],
       excludeRoutes: [],
       ...withoutUndefined(config.privacy),

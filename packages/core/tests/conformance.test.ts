@@ -7,6 +7,7 @@ import { runDetectionPipeline } from "../src/detection/pipeline.js";
 import { analyzeAcceptHeader } from "../src/detection/signal-accept-header.js";
 import { clearSignatureDirectories } from "../src/detection/signature-directory.js";
 import { verifyWebBotAuth } from "../src/detection/verifier-web-bot-auth.js";
+import { maskJsonText, maskTextContent } from "../src/privacy/masker.js";
 
 import { readFixture } from "./support.js";
 
@@ -21,6 +22,10 @@ interface PathPatternFixture {
 }
 interface HtmlFixture {
   cases: Array<{ label: string; html: string; markdown: string }>;
+}
+interface PiiFixture {
+  text: Array<{ label: string; input: string; output: string }>;
+  json: Array<{ label: string; input: string; output: string }>;
 }
 interface SignatureFixture {
   signatureAgentHost: string;
@@ -68,6 +73,16 @@ describe("HTML to markdown", () => {
   const { cases } = readFixture<HtmlFixture>("html.json");
   it.each(cases)("$label", ({ html, markdown }) => {
     expect(htmlToMarkdown(html, "https://shop.example/docs/intro").markdown).toBe(markdown);
+  });
+});
+
+describe("PII masking", () => {
+  const fixture = readFixture<PiiFixture>("pii.json");
+  it.each(fixture.text)("text: $label", ({ input, output }) => {
+    expect(maskTextContent(input, { enabled: true })).toBe(output);
+  });
+  it.each(fixture.json)("JSON: $label", ({ input, output }) => {
+    expect(maskJsonText(input, { enabled: true })).toBe(output);
   });
 });
 
