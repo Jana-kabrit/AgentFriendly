@@ -1,11 +1,9 @@
 export {
-  generateLlmsTxt,
   generateAgentJson,
-  generateWebagentsMd,
   generateAgentToolsJson,
+  generateLlmsTxt,
+  generateWebagentsMd,
 } from "./generators.js";
+export { serveDiscoveryFile } from "./router.js";
 
-export { isDiscoveryPath, serveDiscoveryFile } from "./router.js";
-
-export type { LlmsTxtEntry, LlmsTxtGeneratorOptions, AgentJsonOptions } from "./generators.js";
-export type { DiscoveryFiles } from "./router.js";
+export type { AgentJsonOptions, LinkedDiscoveryFile, SiteDescription } from "./generators.js";

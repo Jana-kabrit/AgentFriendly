@@ -9,14 +9,7 @@ import {
   shouldServeMarkdown,
 } from "./content/negotiator.js";
 import { runDetectionPipeline } from "./detection/pipeline.js";
-import {
-  generateLlmsTxt,
-  generateAgentJson,
-  generateWebagentsMd,
-  generateAgentToolsJson,
-  isDiscoveryPath,
-  serveDiscoveryFile,
-} from "./discovery/index.js";
+import { serveDiscoveryFile } from "./discovery/router.js";
 import { checkMonetization } from "./monetization/x402.js";
 import { validateDelegationToken } from "./multitenancy/token-issuer.js";
 import { shouldMaskPii } from "./privacy/masker.js";
@@ -24,7 +17,6 @@ import { rewriteResponse, toWebResponse } from "./response.js";
 import { ToolEndpoints } from "./tools/endpoints.js";
 import { ToolRegistry } from "./tools/registry.js";
 
-import type { DiscoveryFiles } from "./discovery/router.js";
 import type { TaskHandlerDefinition, ToolHandler } from "./tools/registry.js";
 import type { AgentContext } from "./types/agent-context.js";
 import type { AgentRequest } from "./types/agent-request.js";
@@ -145,7 +137,8 @@ export class AgentFriendlyMiddleware {
     const { config } = this;
     const context = await this.identify(request);
 
-    const publicFile = this.serveDiscoveryFile(context);
+    const publicFile =
+      this.serveDebugInfo(context) ?? serveDiscoveryFile(request, config, this.toolRegistry);
     if (publicFile) return this.respond(request, context, publicFile);
 
     const toolCall = this.toolEndpoints.resolve(request);
@@ -260,42 +253,20 @@ export class AgentFriendlyMiddleware {
     return markdown && !isExcludedFromMarkdown(context.path, excludeFromMarkdown);
   }
 
-  /** Layer 1: serve a discovery file, whoever asks for it. */
-  private serveDiscoveryFile(context: AgentContext): HandledResponse | null {
-    if (!isDiscoveryPath(context.path) || !this.config.discovery.agentJson) return null;
-    const files = this.buildDiscoveryFiles(this.toolRegistry.getAllTools());
-    return serveDiscoveryFile(context.path, files, context, this.config.debug);
-  }
-
-  /** Build all discovery files from current state. */
-  private buildDiscoveryFiles(tools: readonly ToolDefinition[]): DiscoveryFiles {
-    const siteDomain = "localhost"; // Framework adapters override this with the actual domain
-    const llmsCfg = this.config.discovery.llmsTxt;
-    const llmsTxtConfig = llmsCfg === false ? {} : (llmsCfg ?? {});
-
+  /** In debug mode, GET /agent-debug shows how the request was classified. */
+  private serveDebugInfo(context: AgentContext): HandledResponse | null {
+    if (!this.config.debug || context.path !== "/agent-debug") return null;
     return {
-      llmsTxt: generateLlmsTxt({
-        siteDomain,
-        llmsTxtConfig,
-        toolEntries: tools.map((t) => ({
-          url: `/api/${t.tool}`,
-          description: t.description,
-          section: "API & Tools",
-        })),
-      }),
-      agentJson: generateAgentJson({
-        siteDomain,
-        siteName: llmsTxtConfig.title ?? "Agent-Friendly Site",
-        siteDescription: llmsTxtConfig.description ?? "An agent-friendly web application",
-        tools,
-        contentSignals: this.config.content.signals,
-        hasConverseEndpoint: this.config.discovery.converseEndpoint !== undefined,
-        hasTaskHandlers: this.toolRegistry.getAllTasks().length > 0,
-        toolsBasePath: this.config.tools.basePath,
-      }),
-      webagentsMd: generateWebagentsMd(tools),
-      agentToolsJson: generateAgentToolsJson(tools, siteDomain),
-      agentToolVersions: new Map(),
+      handled: true,
+      status: 200,
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+      },
+      // Leave out the request headers, which may contain credentials.
+      body: JSON.stringify({ ...context, headers: undefined }, null, 2),
+      contentType: "application/json",
     };
   }
 
