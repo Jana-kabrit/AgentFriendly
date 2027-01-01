@@ -1,145 +1,80 @@
+import { agentContextStorage, AgentFriendlyMiddleware } from "@agent-friendly/core";
 import {
-  AgentFriendlyMiddleware,
-  agentContextStorage,
-  convertResponseToMarkdown,
-} from "@agent-friendly/core";
+  finalizeNodeResponse,
+  fromNodeRequest,
+  sendEarlyResponse,
+} from "@agent-friendly/core/node";
 
-import type { AgentFriendlyConfig, AgentRequest } from "@agent-friendly/core";
-import type { Request, Response, NextFunction, RequestHandler } from "express";
+import type { AgentFriendlyConfig } from "@agent-friendly/core";
+import type { Request, Response } from "express";
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+/**
+ * An Express middleware, described with the types of Node.js. The types of Express 4 and 5
+ * are not compatible with each other, but both accept this one.
+ */
+export type ExpressMiddleware = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: (error?: unknown) => void,
+) => void;
 
 /**
  * @agent-friendly/express — Express Middleware Adapter
  *
- * Creates an Express RequestHandler from an AgentFriendly configuration.
+ * Register it before your routes:
  *
- * Usage (app.ts or server.ts):
  * ```typescript
- * import express from "express"
- * import { createAgentFriendlyMiddleware } from "@agent-friendly/express"
+ * const app = express();
+ * app.use(createAgentFriendlyMiddleware({ content: { markdown: true } }));
  *
- * const app = express()
- *
- * app.use(createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true },
- *   analytics: { storage: "postgres", connectionString: process.env.DATABASE_URL },
- * }))
- *
- * app.get("/docs", (req, res) => {
- *   // AgentContext is available via res.locals.agentContext
- *   const ctx = res.locals.agentContext
- *   res.send("<html>...</html>") // auto-converted to markdown for agents
- * })
+ * app.get("/docs", (request, response) => {
+ *   response.send("<html>...</html>"); // agents receive markdown
+ * });
  * ```
  *
- * The middleware:
- * 1. Detects whether the request is from an agent
- * 2. Serves discovery files directly (llms.txt, agent.json, etc.)
- * 3. Enforces access policy and rate limits
- * 4. Checks monetization requirements
- * 5. Attaches AgentContext to res.locals and AsyncLocalStorage
- * 6. Patches res.send/res.json to convert HTML→markdown for agent requests
+ * To offer tools, create the instance yourself:
+ *
+ * ```typescript
+ * const agentFriendly = new AgentFriendlyMiddleware({ ... });
+ * agentFriendly.registerTool({ tool: "searchProducts", description: "..." }, search);
+ * app.use(createAgentFriendlyMiddleware(agentFriendly));
+ * ```
+ *
+ * Route handlers can read who is asking with `getAgentContext()` or from
+ * `response.locals.agentContext`.
  */
+export function createAgentFriendlyMiddleware(
+  config: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
+): ExpressMiddleware {
+  const sdk = AgentFriendlyMiddleware.from(config);
 
-/**
- * Convert an Express Request to the framework-agnostic AgentRequest.
- */
-function toAgentRequest(req: Request): AgentRequest {
-  const headers: Record<string, string> = {};
-  for (const [key, value] of Object.entries(req.headers)) {
-    if (typeof value === "string") {
-      headers[key.toLowerCase()] = value;
-    } else if (Array.isArray(value)) {
-      headers[key.toLowerCase()] = value.join(", ");
-    }
-  }
-
-  const query: Record<string, string> = {};
-  for (const [key, value] of Object.entries(req.query)) {
-    if (typeof value === "string") {
-      query[key] = value;
-    }
-  }
-
-  // Normalize path: strip trailing slash (except root)
-  const rawPath = req.path;
-  const path = rawPath.length > 1 && rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
-
-  return {
-    method: req.method,
-    url: `${req.protocol}://${req.get("host") ?? "localhost"}${req.originalUrl}`,
-    path,
-    headers,
-    body: typeof req.body === "string" ? req.body : req.body ? JSON.stringify(req.body) : null,
-    query,
-    ip: req.ip ?? null,
+  return function agentFriendlyMiddleware(request, response, next): void {
+    // Express 4 ignores rejected promises, which would leave the request hanging.
+    handleRequest(sdk, request as Request, response as Response, next).catch(next);
   };
 }
 
-/**
- * Create an Express middleware function from an AgentFriendly configuration.
- */
-export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}): RequestHandler {
-  const sdk = new AgentFriendlyMiddleware(config);
+async function handleRequest(
+  sdk: AgentFriendlyMiddleware,
+  request: Request,
+  response: Response,
+  next: (error?: unknown) => void,
+): Promise<void> {
+  const result = await sdk.process(
+    fromNodeRequest(request, {
+      origin: `${request.protocol}://${request.get("host") ?? "localhost"}`,
+      target: request.originalUrl,
+      ip: request.ip,
+      parsedBody: request.body as unknown,
+    }),
+  );
+  response.locals["agentContext"] = result.context;
 
-  return async function agentFriendlyMiddleware(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> {
-    const agentRequest = toAgentRequest(req);
-    const result = await sdk.process(agentRequest);
-    const { context } = result;
-
-    // Store context in res.locals for route handlers
-    res.locals["agentContext"] = context;
-
-    // Run the rest of the middleware stack within the AsyncLocalStorage context
-    // so getAgentContext() works anywhere in the call stack
-    agentContextStorage.run(context, () => {
-      if (result.earlyResponse) {
-        const { earlyResponse } = result;
-        if (earlyResponse.handled) {
-          res.status(earlyResponse.status);
-          for (const [key, value] of Object.entries(earlyResponse.headers)) {
-            res.setHeader(key, value);
-          }
-          res.send(earlyResponse.body);
-          return;
-        }
-      }
-
-      // Inject agent headers into the response
-      for (const [key, value] of Object.entries(result.instructions.headers)) {
-        res.setHeader(key, value);
-      }
-
-      // Patch res.send to intercept HTML responses and convert to markdown for agents
-      if (result.instructions.convertToMarkdown) {
-        const originalSend = res.send.bind(res);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        res.send = function patchedSend(body?: any): Response {
-          const contentType = (res.getHeader("Content-Type") as string) ?? "";
-          if (typeof body === "string" && contentType.includes("text/html")) {
-            // Convert asynchronously — Express doesn't support async send natively,
-            // so we convert and immediately call the original send
-            convertResponseToMarkdown(body, agentRequest.url, sdk.config.content.stripSelectors)
-              .then(({ markdown, estimatedTokens }) => {
-                res.setHeader("Content-Type", "text/markdown; charset=utf-8");
-                res.setHeader("x-markdown-tokens", String(estimatedTokens));
-                originalSend(markdown);
-              })
-              .catch(() => {
-                // Fallback to original HTML if conversion fails
-                originalSend(body);
-              });
-            return res;
-          }
-          return originalSend(body);
-        };
-      }
-
-      next();
-    });
-  };
+  if (result.earlyResponse) {
+    sendEarlyResponse(request, response, result.earlyResponse);
+    return;
+  }
+  finalizeNodeResponse(sdk, result, response);
+  agentContextStorage.run(result.context, next);
 }

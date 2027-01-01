@@ -1,24 +1,14 @@
 /**
- * @agent-friendly/express
- *
- * Express.js adapter for the @agentfriendly SDK.
- *
- * @example
- * ```typescript
- * import express from "express"
- * import { createAgentFriendlyMiddleware } from "@agent-friendly/express"
- *
- * const app = express()
- *
- * app.use(createAgentFriendlyMiddleware({
- *   detection: { proactiveMarkdown: "known" },
- *   content: { markdown: true },
- * }))
- * ```
+ * Express.js adapter for the AgentFriendly SDK. Works with Express 4 and 5.
  */
 export { createAgentFriendlyMiddleware } from "./adapter.js";
 
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
+export {
+  AgentFriendlyMiddleware,
+  getAgentContext,
+  issueDelegationToken,
+  revokeSession,
+} from "@agent-friendly/core";
 export type {
   AgentFriendlyConfig,
   AgentContext,
