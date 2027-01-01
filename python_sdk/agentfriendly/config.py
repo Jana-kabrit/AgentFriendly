@@ -83,6 +83,8 @@ class DiscoveryConfig:
 
 @dataclass
 class ContentSignalsConfig:
+    """What AI systems may use the content for (https://contentsignals.org)."""
+
     ai_train: bool = False
     ai_input: bool = True
     search: bool = True
@@ -91,11 +93,21 @@ class ContentSignalsConfig:
 @dataclass
 class ContentConfig:
     markdown: bool = True
+    """Whether to convert HTML responses to markdown for agents."""
+
     signals: ContentSignalsConfig = field(default_factory=ContentSignalsConfig)
+
     exclude_from_markdown: list[str] = field(default_factory=list)
+    """
+    Path patterns that are never converted. Paths with an ``api`` segment and paths ending
+    in ``.json`` are always excluded.
+    """
+
     token_header: bool = True
-    md_url_suffix: bool = True
+    """Whether to send the estimated token count as ``x-markdown-tokens``."""
+
     strip_selectors: list[str] = field(default_factory=list)
+    """CSS selectors to remove before conversion, in addition to the built-in list."""
 
 
 # ---------------------------------------------------------------------------
@@ -165,10 +177,9 @@ class AccessConfig:
 @dataclass
 class PrivacyConfig:
     enabled: bool = False
-    additional_patterns: list[Any] = field(default_factory=list)  # list[re.Pattern]
-    ner_enabled: bool = False
-    reversible_tokenization: bool = False
-    tokenization_secret: str | None = None
+    """Whether to mask personal data in text and JSON responses to agents."""
+
+    additional_patterns: list[re.Pattern[str]] = field(default_factory=list)
     apply_to_routes: list[str] = field(default_factory=lambda: ["**"])
     exclude_routes: list[str] = field(default_factory=list)
 

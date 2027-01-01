@@ -27,19 +27,17 @@ classifiers = [
 
 # Core dependencies — all lightweight, no heavy ML libraries
 dependencies = [
+    "beautifulsoup4>=4.12.0",        # HTML parsing
     "cryptography>=48.0.0",          # Public keys of agents
     "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)
     "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
+    "markdownify>=1.1.0",            # HTML to markdown
     "pyjwt>=2.8.0",           # JWT signing/verification (Clawdentity + multi-tenancy)
 ]
 
 [project.optional-dependencies]
-# Content conversion (optional — pulls in heavier HTML parsing libraries)
-content = [
-    "beautifulsoup4>=4.12.0",
-    "markdownify>=0.12.0",
-    "lxml>=5.0.0",
-]
+# The converter is part of the package now. Kept so that existing install commands work.
+content = []
 
 # Analytics storage adapters (optional)
 analytics-sqlite = []  # uses stdlib sqlite3
