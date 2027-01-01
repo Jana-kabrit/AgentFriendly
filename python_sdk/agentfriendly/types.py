@@ -143,3 +143,19 @@ class AgentContext:
     def agent_category(self) -> AgentCategory | None:
         """Category of the matched agent."""
         return self.matched_agent.category if self.matched_agent else None
+
+
+# ---------------------------------------------------------------------------
+# Responses
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class EarlyResponse:
+    """A response that the pipeline sends itself, instead of the site's route handler."""
+
+    status: int
+    headers: dict[str, str]
+    """Response headers with lowercase names, including content-type if there is a body."""
+
+    body: bytes

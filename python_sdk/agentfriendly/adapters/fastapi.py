@@ -33,7 +33,9 @@ from starlette.responses import Response
 
 from ..config import AgentFriendlyConfig
 from ..content.html_to_markdown import html_to_markdown
+from ..context import agent_context_variable
 from ..middleware import AgentFriendlyMiddleware as CoreMiddleware
+from ..request import AgentRequest
 
 
 class AgentFriendlyMiddleware(BaseHTTPMiddleware):
@@ -53,15 +55,17 @@ class AgentFriendlyMiddleware(BaseHTTPMiddleware):
     ) -> Response:
         # Build header dict (lowercased)
         headers = {k.lower(): v for k, v in request.headers.items()}
-        path = request.url.path
         url = str(request.url)
 
         result = await self._sdk.process(
-            method=request.method,
-            path=path,
-            headers=headers,
-            url=url,
+            AgentRequest(
+                method=request.method,
+                url=url,
+                headers=headers,
+                ip=request.client.host if request.client else None,
+            )
         )
+        agent_context_variable.set(result.context)
 
         # Attach context to request state for downstream access
         request.state.agent_context = result.context
@@ -73,18 +77,17 @@ class AgentFriendlyMiddleware(BaseHTTPMiddleware):
                 content=er.body,
                 status_code=er.status,
                 headers=er.headers,
-                media_type=er.content_type,
             )
 
         # Let the route handler produce a response
         response = await call_next(request)
 
         # Inject agent headers
-        for key, value in result.content_instructions.agent_headers.items():
+        for key, value in result.instructions.headers.items():
             response.headers[key] = value
 
         # Convert HTML→Markdown for agent requests
-        if result.content_instructions.convert_to_markdown:
+        if result.instructions.convert_to_markdown:
             content_type = response.headers.get("content-type", "")
             if "text/html" in content_type:
                 body_bytes = b""
@@ -95,7 +98,7 @@ class AgentFriendlyMiddleware(BaseHTTPMiddleware):
                 md_result = html_to_markdown(
                     html_body,
                     url,
-                    result.content_instructions.additional_strip_selectors,
+                    self._sdk.config.content.strip_selectors,
                 )
 
                 new_headers = dict(response.headers)

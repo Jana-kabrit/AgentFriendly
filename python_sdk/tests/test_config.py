@@ -19,6 +19,8 @@ from agentfriendly import (
     X402RouteConfig,
 )
 
+FACILITATOR = {"url": "https://facilitator.example"}
+
 
 def test_defaults_are_valid_and_not_shared() -> None:
     first, second = AgentFriendlyConfig(), AgentFriendlyConfig()
@@ -34,6 +36,11 @@ def test_defaults_are_valid_and_not_shared() -> None:
     [
         ({"access": {"rate_limit": {"max_requests": 0}}}, "max_requests has to be positive"),
         ({"access": {"rate_limit": {"window_seconds": 0}}}, "window_seconds has to be positive"),
+        ({"multi_tenancy": {"enabled": True}}, "token_secret has to be at least 32 bytes"),
+        (
+            {"multi_tenancy": {"enabled": True, "token_secret": "short"}},
+            "token_secret has to be at least 32 bytes",
+        ),
         (
             {"detection": {"trusted_signature_agents": ["http://a.example"]}},
             'has "http://a.example", which is not a host or https URL',
@@ -111,3 +118,11 @@ def test_from_dict_keeps_objects() -> None:
 def test_from_dict_refuses_unknown_options(values: dict[str, Any], path: str) -> None:
     with pytest.raises(ValueError, match=f"{path} is not an option"):
         AgentFriendlyConfig.from_dict(values)
+
+
+def test_adapters_accept_a_configuration_or_an_instance() -> None:
+    instance = AgentFriendlyMiddleware()
+    assert AgentFriendlyMiddleware.create(instance) is instance
+    config = AgentFriendlyConfig(debug=True)
+    assert AgentFriendlyMiddleware.create(config).config is config
+    assert AgentFriendlyMiddleware.create().config == AgentFriendlyConfig()

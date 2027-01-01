@@ -7,8 +7,9 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from agentfriendly import AgentContext, AgentFriendlyConfig, AgentRequest
+from agentfriendly import AgentContext, AgentFriendlyConfig, AgentFriendlyMiddleware, AgentRequest
 from agentfriendly.detection.pipeline import run_detection_pipeline
+from agentfriendly.response import ProcessResult
 
 CHROME_HEADERS = {
     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)"
@@ -66,3 +67,10 @@ async def create_context(
     """The context of a request with the default detection settings."""
     request = create_request(path, headers, **options)
     return await run_detection_pipeline(request, AgentFriendlyConfig().detection)
+
+
+async def process(
+    config: AgentFriendlyConfig | AgentFriendlyMiddleware, *args: Any, **kwargs: Any
+) -> ProcessResult:
+    """Run a request through the pipeline."""
+    return await AgentFriendlyMiddleware.create(config).process(create_request(*args, **kwargs))

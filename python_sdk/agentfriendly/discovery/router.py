@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from ..config import AgentFriendlyConfig
-from ..middleware import EarlyResponse
+from ..types import EarlyResponse
 from .generators import (
     generate_agent_json,
     generate_agent_tools_json,
@@ -37,54 +37,49 @@ def serve_discovery_file(path: str, config: AgentFriendlyConfig) -> EarlyRespons
         return EarlyResponse(
             status=200,
             headers={
-                "Content-Type": "text/markdown; charset=utf-8",
-                "Cache-Control": "public, max-age=3600",
-                "X-Robots-Tag": "noindex",
+                "content-type": "text/markdown; charset=utf-8",
+                "cache-control": "public, max-age=3600",
+                "x-robots-tag": "noindex",
             },
-            body=generate_llms_txt(config),
-            content_type="text/markdown",
+            body=generate_llms_txt(config).encode(),
         )
 
     if path == "/.well-known/agent.json":
         return EarlyResponse(
             status=200,
             headers={
-                "Content-Type": "application/json; charset=utf-8",
-                "Access-Control-Allow-Origin": "*",
-                "Cache-Control": "public, max-age=3600",
+                "content-type": "application/json; charset=utf-8",
+                "access-control-allow-origin": "*",
+                "cache-control": "public, max-age=3600",
             },
-            body=generate_agent_json(config),
-            content_type="application/json",
+            body=generate_agent_json(config).encode(),
         )
 
     if path == "/webagents.md":
         return EarlyResponse(
             status=200,
             headers={
-                "Content-Type": "text/markdown; charset=utf-8",
-                "Cache-Control": "public, max-age=3600",
+                "content-type": "text/markdown; charset=utf-8",
+                "cache-control": "public, max-age=3600",
             },
-            body=generate_webagents_md(config),
-            content_type="text/markdown",
+            body=generate_webagents_md(config).encode(),
         )
 
     if path == "/.well-known/agent-tools.json":
         return EarlyResponse(
             status=200,
             headers={
-                "Content-Type": "application/json; charset=utf-8",
-                "Access-Control-Allow-Origin": "*",
-                "Cache-Control": "public, max-age=300",
+                "content-type": "application/json; charset=utf-8",
+                "access-control-allow-origin": "*",
+                "cache-control": "public, max-age=300",
             },
-            body=generate_agent_tools_json(config),
-            content_type="application/json",
+            body=generate_agent_tools_json(config).encode(),
         )
 
     import json
 
     return EarlyResponse(
         status=404,
-        headers={"Content-Type": "application/json"},
-        body=json.dumps({"error": "Discovery file not found", "path": path}),
-        content_type="application/json",
+        headers={"content-type": "application/json"},
+        body=json.dumps({"error": "Discovery file not found", "path": path}).encode(),
     )

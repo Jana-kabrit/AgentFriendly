@@ -227,21 +227,22 @@ class MonetizationConfig:
 # Layer 8: Multi-Tenancy
 # ---------------------------------------------------------------------------
 
-OrmAdapter = Literal["sqlalchemy", "none"]
-
 
 @dataclass
 class MultiTenancyConfig:
     enabled: bool = False
     token_secret: str | None = None
+    """Secret that signs the tokens. At least 32 bytes; keep it out of the code."""
+
     session_ttl_seconds: int = 3600
-    orm_adapter: OrmAdapter = "none"
-    authorization_page_path: str = "/agent-access"
 
 
 # ---------------------------------------------------------------------------
 # Root Config
 # ---------------------------------------------------------------------------
+
+_MIN_TOKEN_SECRET_BYTES = 32
+"""HS256 keys shorter than the hash output weaken the signature (RFC 7518, section 3.2)."""
 
 
 @dataclass
@@ -274,7 +275,11 @@ class AgentFriendlyConfig:
     request was classified. Never enable this in production.
     """
 
-    min_agent_tier: TrustTier = "known-agent"
+    min_agent_tier: TrustTier = "suspected-agent"
+    """
+    Lowest tier that access rules, rate limits and prices apply to. Requests below it pass
+    like those of people.
+    """
 
     def validate(self) -> None:
         """
@@ -307,6 +312,14 @@ class AgentFriendlyConfig:
             _require(
                 rate_limit.window_seconds > 0,
                 "access.rate_limit.window_seconds has to be positive",
+            )
+
+        if self.multi_tenancy.enabled:
+            secret = (self.multi_tenancy.token_secret or "").encode()
+            _require(
+                len(secret) >= _MIN_TOKEN_SECRET_BYTES,
+                f"multi_tenancy.token_secret has to be at least {_MIN_TOKEN_SECRET_BYTES} "
+                "bytes long",
             )
 
     @classmethod
