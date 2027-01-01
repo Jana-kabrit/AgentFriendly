@@ -1,85 +1,74 @@
 /**
- * `agentfriendly preview` — Preview what an agent sees on a URL
- *
- * Fetches a URL pretending to be GPTBot and shows the markdown response,
- * or shows what would be returned based on the site configuration.
+ * `agentfriendly preview <url>` — shows what an agent receives from a page.
  */
+import { divider, header, info, label, success, warn } from "../utils/output.js";
 
-import { header, success, warn, info, label, divider } from "../utils/output.js";
+import { AGENT_USER_AGENT, fetchPage, parseUrl } from "./agent-request.js";
 
-interface PreviewOptions {
-  url?: string | undefined;
-  ua?: string | undefined;
+export interface PreviewOptions {
+  readonly url: string;
+  /** User-Agent to send. Default: GPTBot's */
+  readonly userAgent?: string | undefined;
+  /** Accept header to send. Default: none in particular, as most agents do */
+  readonly accept?: string | undefined;
 }
 
-const DEFAULT_AGENT_UA = "GPTBot/1.0 (compatible; @agent-friendly/cli)";
+const PREVIEW_LENGTH = 2000;
+const INTERESTING_HEADERS = [
+  "content-type",
+  "x-markdown-tokens",
+  "content-signal",
+  "cache-control",
+  "vary",
+  "x-agentfriendly-tier",
+  "x-agentfriendly-signals",
+];
 
-export async function runPreview(options: PreviewOptions): Promise<void> {
-  const url = options.url ?? "http://localhost:3000/";
-  const ua = options.ua ?? DEFAULT_AGENT_UA;
+/** Returns whether the page could be fetched. */
+export async function runPreview(options: PreviewOptions): Promise<boolean> {
+  const url = parseUrl(options.url).href;
+  const headers = {
+    "user-agent": options.userAgent ?? AGENT_USER_AGENT,
+    accept: options.accept ?? "*/*",
+  };
 
   header(`Agent Preview: ${url}`);
   divider();
-  label("User-Agent", ua);
-  label("Accept", "text/markdown, text/html;q=0.5");
+  label("User-Agent", headers["user-agent"]);
+  label("Accept", headers.accept);
   divider();
 
-  let body: string;
-  let contentType: string;
-  let status: number;
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        Accept: "text/markdown, text/html;q=0.5",
-        "User-Agent": ua,
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    status = res.status;
-    contentType = res.headers.get("content-type") ?? "";
-    body = await res.text();
-
-    label("HTTP status", String(status));
-    label("Content-Type", contentType);
-
-    const tokens = res.headers.get("x-markdown-tokens");
-    if (tokens) label("x-markdown-tokens", tokens);
-
-    const tier = res.headers.get("x-agentfriendly-tier");
-    if (tier) label("x-agentfriendly-tier", tier);
-
-    const signals = res.headers.get("x-agentfriendly-signals");
-    if (signals) label("x-agentfriendly-signals", signals);
-
-    const contentSignal = res.headers.get("content-signal");
-    if (contentSignal) label("content-signal", contentSignal);
-  } catch (err) {
-    warn(`Failed to fetch ${url}: ${err instanceof Error ? err.message : String(err)}`);
-    return;
+  const result = await fetchPage(url, headers);
+  if ("error" in result) {
+    warn(`Could not fetch the page: ${result.error}`);
+    return false;
   }
 
+  const { response, body } = result;
+  label("HTTP status", String(response.status));
+  for (const name of INTERESTING_HEADERS) {
+    const value = response.headers.get(name);
+    if (value !== null) label(name, value);
+  }
   divider();
 
-  if (status === 402) {
-    warn("HTTP 402 — Payment Required. Agent access is monetized.");
-    info("Set up x402 payment in your agent client to access this resource.");
-  } else if (status === 403) {
-    warn("HTTP 403 — Access Denied. This route blocks agent access.");
-  } else if (contentType.includes("text/markdown")) {
-    success("Server is serving markdown to this agent.");
-    divider();
-    info("Content preview (first 2000 chars):");
-    console.log("");
-    console.log(body.slice(0, 2000));
-    if (body.length > 2000) {
-      console.log(`\n  ... (${body.length - 2000} more characters)`);
-    }
+  describeOutcome(response);
+  divider();
+  console.log(body.slice(0, PREVIEW_LENGTH));
+  if (body.length > PREVIEW_LENGTH) {
+    info(`${body.length - PREVIEW_LENGTH} more characters`);
+  }
+  divider();
+  return true;
+}
+
+function describeOutcome({ status, headers }: Response): void {
+  if (status === 402) warn("Agents have to pay for this page.");
+  else if (status === 403) warn("This agent may not access this page.");
+  else if (status === 429) warn("This agent has reached the rate limit.");
+  else if (/^text\/markdown/.test(headers.get("content-type") ?? "")) {
+    success("The site serves markdown to this agent.");
   } else {
-    warn(`Server returned ${contentType} — markdown conversion may not be enabled.`);
-    info("Check your AgentFriendlyConfig.content.markdown setting.");
+    warn("The site serves this agent the same content type as a browser.");
   }
-
-  divider();
 }

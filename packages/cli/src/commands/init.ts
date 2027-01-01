@@ -1,267 +1,113 @@
 /**
- * `agentfriendly init` — Interactive setup wizard
- *
- * Detects the project framework (Next.js, Express, Hono, Nuxt, Astro)
- * and writes a ready-to-use configuration file.
+ * `agentfriendly init` — sets up the SDK in a project.
  */
-import { writeFileSync, existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
-import { confirm, select, input } from "@inquirer/prompts";
+import { confirm, input, select } from "@inquirer/prompts";
 
-import { header, success, warn, info, divider } from "../utils/output.js";
+import { divider, header, info, success, warn } from "../utils/output.js";
 
-type Framework = "next" | "express" | "hono" | "nuxt" | "astro";
+import {
+  DEFAULT_ANSWERS,
+  FRAMEWORKS,
+  inspectProject,
+  isFramework,
+  planSetup,
+} from "./setup-plan.js";
 
-interface InitOptions {
-  framework?: string | undefined;
-  force?: boolean | undefined;
+import type { Answers, Framework, Project } from "./setup-plan.js";
+
+export interface InitOptions {
+  readonly framework?: string | undefined;
+  /** Overwrite an existing file without asking. */
+  readonly force?: boolean | undefined;
+  /** Use the detected framework and default answers instead of asking. */
+  readonly yes?: boolean | undefined;
 }
 
-async function detectFramework(cwd: string): Promise<Framework | null> {
-  try {
-    const pkgPath = join(cwd, "package.json");
-    if (!existsSync(pkgPath)) return null;
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as Record<
-      string,
-      Record<string, string>
-    >;
-    const deps = {
-      ...(pkg["dependencies"] ?? {}),
-      ...(pkg["devDependencies"] ?? {}),
-    };
-    if ("next" in deps) return "next";
-    if ("nuxt" in deps) return "nuxt";
-    if ("astro" in deps) return "astro";
-    if ("hono" in deps) return "hono";
-    if ("express" in deps) return "express";
-  } catch {
-    /* ignored */
-  }
-  return null;
-}
-
-const CONFIG_TEMPLATES: Record<Framework, string> = {
-  next: `import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
-
-const agentFriendly = createAgentFriendlyMiddleware({
-  detection: { proactiveMarkdown: "known" },
-  content: {
-    markdown: true,
-    signals: { "ai-train": false, "ai-input": true, search: true },
-  },
-  access: {
-    // Uncomment to block training crawlers
-    // agentTypes: { "training-crawler": "deny-all" },
-    deny: [],
-  },
-});
-
-export default agentFriendly;
-
-export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
-`,
-  express: `import express from "express";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
-
-const app = express();
-
-app.use(
-  createAgentFriendlyMiddleware({
-    detection: { proactiveMarkdown: "known" },
-    content: {
-      markdown: true,
-      signals: { "ai-train": false, "ai-input": true, search: true },
-    },
-  }),
-);
-`,
-  hono: `import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
-
-const app = new Hono();
-
-app.use(
-  "*",
-  createAgentFriendlyMiddleware({
-    detection: { proactiveMarkdown: "known" },
-    content: { markdown: true },
-  }),
-);
-`,
-  nuxt: `// nuxt.config.ts
-export default defineNuxtConfig({
-  modules: ["@agent-friendly/nuxt"],
-  agentFriendly: {
-    detection: { proactiveMarkdown: "known" },
-    content: {
-      markdown: true,
-      signals: { "ai-train": false, "ai-input": true, search: true },
-    },
-    access: {
-      deny: [],
-    },
-  },
-});
-`,
-  astro: `// src/middleware.ts
-import { createAgentFriendlyMiddleware } from "@agent-friendly/astro";
-
-export const onRequest = createAgentFriendlyMiddleware({
-  detection: { proactiveMarkdown: "known" },
-  content: {
-    markdown: true,
-    signals: { "ai-train": false, "ai-input": true, search: true },
-  },
-});
-`,
-};
-
-const OUTPUT_FILES: Record<Framework, string> = {
-  next: "middleware.ts",
-  express: "src/middleware.ts",
-  hono: "src/middleware.ts",
-  nuxt: "nuxt.config.ts",
-  astro: "src/middleware.ts",
-};
-
-export async function runInit(options: InitOptions, cwd: string): Promise<void> {
-  header("AgentFriendly Setup Wizard");
+/** Returns whether the project was set up. */
+export async function runInit(options: InitOptions, projectFolder: string): Promise<boolean> {
+  header("AgentFriendly Setup");
   divider();
 
-  // 1. Framework detection
-  const detectedFramework = await detectFramework(cwd);
+  const project = inspectProject(projectFolder);
+  const framework = await chooseFramework(options, project);
+  const answers = options.yes ? DEFAULT_ANSWERS : await askQuestions();
+  const { path, content, nextStep } = planSetup(framework, project, answers);
 
-  let framework: Framework;
-
-  if (options.framework && Object.keys(CONFIG_TEMPLATES).includes(options.framework)) {
-    framework = options.framework as Framework;
-    info(`Using specified framework: ${framework}`);
-  } else if (detectedFramework) {
-    info(`Detected framework: ${detectedFramework}`);
-    const confirmed = await confirm({
-      message: `Use ${detectedFramework} configuration?`,
-      default: true,
-    });
-    framework = confirmed
-      ? detectedFramework
-      : ((await select({
-          message: "Choose your framework:",
-          choices: [
-            { value: "next", name: "Next.js" },
-            { value: "express", name: "Express.js" },
-            { value: "hono", name: "Hono (Cloudflare Workers)" },
-            { value: "nuxt", name: "Nuxt 3" },
-            { value: "astro", name: "Astro" },
-          ],
-        })) as Framework);
-  } else {
-    framework = (await select({
-      message: "Choose your framework:",
-      choices: [
-        { value: "next", name: "Next.js" },
-        { value: "express", name: "Express.js" },
-        { value: "hono", name: "Hono (Cloudflare Workers)" },
-        { value: "nuxt", name: "Nuxt 3" },
-        { value: "astro", name: "Astro" },
-      ],
-    })) as Framework;
-  }
-
-  // 2. Proactive markdown strategy
-  const proactiveMarkdown = await select<string>({
-    message: "When should markdown be served proactively (without explicit Accept header)?",
-    choices: [
-      { value: "known", name: "Known agents (GPTBot, Claude, etc.) — recommended" },
-      { value: "suspected", name: "Suspected agents too (based on header heuristics)" },
-      { value: "verified", name: "Cryptographically verified agents only" },
-      { value: "false", name: "Only when agent explicitly requests markdown" },
-    ],
-    default: "known",
-  });
-
-  // 3. Training crawler policy
-  const denyTrainers = await confirm({
-    message: "Block training crawlers (GPTBot, ClaudeBot, etc.) from your site?",
-    default: false,
-  });
-
-  // 4. monetization
-  const enableMonetization = await confirm({
-    message: "Enable x402 micropayments for agent access? (requires a crypto wallet)",
-    default: false,
-  });
-
-  let walletAddress: string | null = null;
-  if (enableMonetization) {
-    walletAddress = await input({
-      message: "Enter your USDC wallet address (Base network):",
-    });
-  }
-
-  // 5. Write config
-  const outputFile = OUTPUT_FILES[framework];
-  const outputPath = join(cwd, outputFile);
-
-  if (existsSync(outputPath) && !options.force) {
-    const overwrite = await confirm({
-      message: `${outputFile} already exists. Overwrite?`,
-      default: false,
-    });
-    if (!overwrite) {
-      warn("Aborted — existing file not overwritten.");
-      return;
+  const targetPath = join(projectFolder, path);
+  if (existsSync(targetPath) && !options.force) {
+    const mayOverwrite =
+      !options.yes &&
+      (await confirm({ message: `${path} already exists. Overwrite?`, default: false }));
+    if (!mayOverwrite) {
+      warn(`${path} already exists and was not changed. Use --force to overwrite it.`);
+      return false;
     }
   }
+  mkdirSync(dirname(targetPath), { recursive: true });
+  writeFileSync(targetPath, content, "utf-8");
 
-  let config = CONFIG_TEMPLATES[framework];
+  divider();
+  success(`Wrote ${path}`);
+  info(`Install the package: npm install @agent-friendly/${framework}`);
+  if (nextStep) info(nextStep);
+  info("Then start your site and run: npx @agent-friendly/cli validate <url>");
+  divider();
+  return true;
+}
 
-  // Patch proactive markdown
-  config = config.replace(
-    `proactiveMarkdown: "known"`,
-    proactiveMarkdown === "false"
-      ? "proactiveMarkdown: false"
-      : `proactiveMarkdown: "${proactiveMarkdown}"`,
-  );
-
-  // Patch training crawler deny
-  if (denyTrainers) {
-    config = config.replace(
-      `// agentTypes: { "training-crawler": "deny-all" },`,
-      `agentTypes: { "training-crawler": "deny-all" },`,
+async function chooseFramework(options: InitOptions, project: Project): Promise<Framework> {
+  const { framework: requested } = options;
+  if (requested !== undefined) {
+    if (isFramework(requested)) return requested;
+    throw new Error(
+      `Unknown framework "${requested}". Use one of: ${Object.keys(FRAMEWORKS).join(", ")}`,
     );
   }
 
-  // Patch monetization
-  if (enableMonetization && walletAddress) {
-    const monetizationBlock = `
-  monetization: {
-    enabled: true,
-    walletAddress: "${walletAddress}",
-    network: "base-mainnet",
-    routes: {
-      // Example: charge $0.001 USDC per /api/** call
-      // "/api/**": { price: "0.001" },
-    },
-  },`;
-    config = config.replace(/},\n};$/, `},${monetizationBlock}\n};`);
+  const detected = project.framework;
+  if (options.yes) {
+    if (detected) return detected;
+    throw new Error("No supported framework found in package.json. Use --framework <name>.");
   }
+  if (detected && (await confirm({ message: `Set up ${FRAMEWORKS[detected]}?`, default: true }))) {
+    return detected;
+  }
+  return select({
+    message: "Choose your framework:",
+    choices: Object.keys(FRAMEWORKS)
+      .filter(isFramework)
+      .map((value) => ({ value, name: FRAMEWORKS[value] })),
+  });
+}
 
-  writeFileSync(outputPath, config, "utf-8");
-
-  divider();
-  success(`Configuration written to ${outputFile}`);
-
-  // Package install hint
-  const pkgName = `@agent-friendly/${framework}`;
-  info(`Run: pnpm add ${pkgName}    (or npm install / yarn add)`);
-
-  divider();
-  info("Next steps:");
-  info(`  1. Review ${outputFile} and adjust rules for your site`);
-  info("  2. Run: agentfriendly validate   to check for issues");
-  info("  3. Run: agentfriendly preview    to preview what agents see");
-  divider();
+async function askQuestions(): Promise<Answers> {
+  const proactiveMarkdown = await select<Answers["proactiveMarkdown"]>({
+    message: "Which agents should receive markdown without asking for it?",
+    choices: [
+      { value: "known", name: "Known agents (GPTBot, Claude, ...) — recommended" },
+      { value: "suspected", name: "Also unknown clients that do not look like a browser" },
+      { value: "verified", name: "Only agents that prove their identity" },
+      { value: false, name: "None: only answer requests for markdown" },
+    ],
+    default: "known",
+  });
+  const blockTrainingCrawlers = await confirm({
+    message: "Block crawlers that collect training data (GPTBot, ClaudeBot, ...)?",
+    default: false,
+  });
+  const chargesAgents = await confirm({
+    message: "Charge agents for some pages with x402? (needs a USDC wallet)",
+    default: false,
+  });
+  const walletAddress = chargesAgents
+    ? await input({
+        message: "Wallet address (Base network):",
+        validate: (value) =>
+          /^0x[0-9a-fA-F]{40}$/.test(value) || "Enter an address like 0x followed by 40 digits",
+      })
+    : null;
+  return { proactiveMarkdown, blockTrainingCrawlers, walletAddress };
 }
