@@ -1,29 +1,8 @@
 /**
- * @agent-friendly/nuxt
+ * Nuxt module for the AgentFriendly SDK, for `modules` in nuxt.config.ts.
  *
- * Nuxt 3 module for the @agentfriendly SDK.
- *
- * @example
- * ```typescript
- * // nuxt.config.ts
- * export default defineNuxtConfig({
- *   modules: ["@agent-friendly/nuxt"],
- *   agentFriendly: {
- *     detection: { proactiveMarkdown: "known" },
- *     content: { markdown: true },
- *   },
- * })
- * ```
+ * Server code imports from "@agent-friendly/nuxt/server" instead, so that the build tools
+ * this file depends on do not end up in the server bundle.
  */
 export { default } from "./module.js";
 export type { ModuleOptions } from "./module.js";
-
-export { createH3Middleware, defineAgentFriendlyHandler } from "./server-middleware.js";
-
-export { getAgentContext, issueDelegationToken, revokeSession } from "@agent-friendly/core";
-export type {
-  AgentFriendlyConfig,
-  AgentContext,
-  TrustTier,
-  ToolDefinition,
-} from "@agent-friendly/core";
