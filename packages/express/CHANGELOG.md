@@ -1,5 +1,34 @@
 # @agent-friendly/express
 
+## 0.4.0
+
+### Minor Changes
+
+- 35b1a38: All layers apply to every response of an Express application.
+  - Pages are converted and masked whether a route uses `response.send`, `json`, `end`, `write` or a stream. Before, only `send` with an explicit HTML content type was converted
+  - Rules match the full path when the middleware or a router is mounted below a path
+  - An error in the SDK reaches the error handler of the application. In Express 4, the request was left hanging
+  - `createAgentFriendlyMiddleware` also accepts an `AgentFriendlyMiddleware` instance, so that you can register tools
+  - The types fit Express 4 and Express 5
+
+### Patch Changes
+
+- Updated dependencies [3f4e886]
+- Updated dependencies [b6caa9a]
+- Updated dependencies [3f9a4dd]
+- Updated dependencies [c5f6381]
+- Updated dependencies [9df0322]
+- Updated dependencies [a8c7c07]
+- Updated dependencies [1b6e634]
+- Updated dependencies [ad04a26]
+- Updated dependencies [586c351]
+- Updated dependencies [c920b3f]
+- Updated dependencies [655f323]
+- Updated dependencies [11dad01]
+- Updated dependencies [aeb2521]
+- Updated dependencies [0a98a32]
+  - @agent-friendly/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
