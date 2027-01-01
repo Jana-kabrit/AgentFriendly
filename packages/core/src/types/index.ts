@@ -6,13 +6,7 @@ export type { AgentEntry, AgentCategory, UaMatch } from "@agent-friendly/ua-data
 
 export type { TrustTier, DetectionSignal, TierResolution } from "./trust-tier.js";
 
-export type {
-  AgentContext,
-  AgentContextBuilder,
-  VerifiedIdentity,
-  TenantContext,
-  TraceEntry,
-} from "./agent-context.js";
+export type { AgentContext, VerifiedIdentity, TenantContext, TraceEntry } from "./agent-context.js";
 
 export type {
   AgentFriendlyConfig,

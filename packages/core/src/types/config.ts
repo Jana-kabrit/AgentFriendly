@@ -6,41 +6,29 @@ import type { TrustTier } from "./trust-tier.js";
 
 export interface DetectionConfig {
   /**
-   * Controls when markdown is served proactively to requests that did not
-   * explicitly send `Accept: text/markdown`.
+   * Which agents receive markdown without sending `Accept: text/markdown`.
    *
-   * - "known"      (default) — serve to known-agent tier and above
-   * - "suspected"  — also serve to suspected-agent tier (more aggressive)
-   * - "verified"   — only serve when identity is cryptographically verified
-   * - false        — only serve when `Accept: text/markdown` is explicitly sent
+   * - "known" (default): agents in the UA database, and verified agents
+   * - "suspected": also unknown clients that do not look like a browser
+   * - "verified": only agents that prove their identity
+   * - false: only requests that ask for markdown
    */
   proactiveMarkdown?: "known" | "suspected" | "verified" | false;
 
   /**
-   * Additional user-agent strings to recognize as agents beyond the UA database.
-   * These are treated as "known-agent" tier with high confidence.
-   * Example: ["myinternalbot/1.0", "company-monitoring-agent"]
+   * User-Agent prefixes to recognize as agents beyond the UA database.
+   * Example: ["my-internal-bot/"]
    */
   customAgents?: string[];
 
   /**
-   * Whether to run the HTTP header heuristics signal (missing Accept-Language, no Cookie, etc.)
-   * to detect suspected agents. Disable if you have unusual internal tooling that triggers false positives.
-   * Default: true
+   * Whether to classify clients without browser-like headers as "suspected-agent".
+   * Disable this if your own apps or services call the site and must not be affected by
+   * agent rules. Default: true
    */
   headerHeuristics?: boolean;
 
-  /**
-   * Whether to run the request pattern analysis signal.
-   * Requires the analytics layer to be enabled to track request history.
-   * Default: true
-   */
-  requestPatternAnalysis?: boolean;
-
-  /**
-   * Whether to check for `Accept: application/agent+json` as an agent detection signal.
-   * Default: true
-   */
+  /** Whether `Accept: application/agent+json` counts as an agent signal. Default: true */
   agentJsonAcceptHeader?: boolean;
 }
 

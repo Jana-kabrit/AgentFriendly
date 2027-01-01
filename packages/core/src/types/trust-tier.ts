@@ -10,29 +10,26 @@
  */
 export type TrustTier =
   /**
-   * The request appears to come from a human browser.
-   * Standard HTML response; analytics still track the request for baseline comparison.
-   * No agent-specific processing applies.
+   * The request appears to come from a browser, or from a search or link-preview crawler
+   * that must be served like one. No agent-specific processing applies.
    */
   | "human"
   /**
-   * The request shows heuristic signals of agent traffic (missing Accept-Language,
-   * no Cookie header, connection pattern analysis) but did not match any UA database entry.
-   * May be a novel agent, a misconfigured bot, or an automated testing tool.
+   * The request asks for markdown or has headers that no browser sends, but did not match
+   * any UA database entry. May be a new agent, a script, or an automated testing tool.
    * Config option `proactiveMarkdown: "suspected"` enables markdown for this tier.
    */
   | "suspected-agent"
   /**
-   * The User-Agent matched an entry in the @agent-friendly/ua-database with high or
-   * medium confidence. The agent identity is known but not cryptographically verified.
+   * The User-Agent matched an entry in the @agent-friendly/ua-database, or the request
+   * carries a valid delegation token. The identity is claimed, not proven.
    * Most agents fall into this tier. Markdown is served by default (config: "known").
    */
   | "known-agent"
   /**
-   * The request carried a valid RFC 9421 HTTP Message Signature or a valid Clawdentity
-   * Agent Identity Token (AIT), and the cryptographic verification passed.
-   * The agent's identity is confirmed. Routes marked `verified-only` are accessible.
-   * Highest trust; all access rules, PII masking, and monetization policies apply.
+   * The request carried a valid signature from a trusted operator (Web Bot Auth, RFC 9421)
+   * or a valid Clawdentity token, so the operator's identity is proven. That is not a
+   * permission: access rules, PII masking and prices still apply.
    */
   | "verified-agent";
 
@@ -45,11 +42,11 @@ export type DetectionSignal =
   | "accept-header"
   /** User-Agent matched an entry in the @agent-friendly/ua-database */
   | "ua-database"
-  /** HTTP header heuristics: missing Accept-Language, no Cookie, unusual Accept patterns */
+  /** HTTP header heuristics: missing Accept-Language, no browser User-Agent, ... */
   | "header-heuristics"
-  /** Request pattern analysis: high frequency, regular intervals, no JS execution */
-  | "request-pattern"
-  /** RFC 9421 HTTP Message Signature verification passed */
+  /** A valid delegation token (Layer 8) was presented */
+  | "delegation-token"
+  /** Web Bot Auth signature (RFC 9421) from a trusted operator was verified */
   | "rfc9421-signature"
   /** Clawdentity Agent Identity Token (AIT) verification passed */
   | "clawdentity-ait";
