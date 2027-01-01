@@ -1,3 +1,5 @@
+import { DEFAULT_TRUSTED_SIGNATURE_AGENTS } from "./detection/verifier-web-bot-auth.js";
+
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 
 /**
@@ -15,6 +17,7 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       customAgents: [],
       headerHeuristics: true,
       agentJsonAcceptHeader: true,
+      trustedSignatureAgents: [...DEFAULT_TRUSTED_SIGNATURE_AGENTS],
       ...withoutUndefined(config.detection),
     },
     discovery: {
@@ -97,10 +100,25 @@ function withoutUndefined<Section extends object>(section: Section | undefined):
   ) as Section;
 }
 
-function assertUsable({ access }: ResolvedConfig): void {
+function assertUsable({ access, detection, discovery }: ResolvedConfig): void {
   const require = (condition: boolean, message: string): void => {
     if (!condition) throw new Error(`[@agent-friendly/core] Invalid configuration: ${message}`);
   };
+
+  for (const signatureAgent of detection.trustedSignatureAgents) {
+    const url = signatureAgent.includes("://") ? signatureAgent : `https://${signatureAgent}`;
+    require(URL.canParse(url) &&
+      url.startsWith(
+        "https://",
+      ), `detection.trustedSignatureAgents has "${signatureAgent}", which is not a host or https URL`);
+  }
+
+  if (discovery.siteUrl !== undefined) {
+    require(/^https?:\/\//.test(discovery.siteUrl) &&
+      URL.canParse(
+        discovery.siteUrl,
+      ), `discovery.siteUrl is "${discovery.siteUrl}", which is not a URL like "https://example.com"`);
+  }
 
   if (access.rateLimit) {
     const { maxRequests, windowSeconds = 60 } = access.rateLimit;

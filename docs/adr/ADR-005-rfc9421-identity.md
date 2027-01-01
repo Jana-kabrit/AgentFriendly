@@ -1,6 +1,6 @@
 # ADR-005: RFC 9421 HTTP Message Signatures for Agent Identity Verification
 
-**Status**: Accepted  
+**Status**: Accepted. Amended by [ADR-009](./ADR-009-trusted-signature-agents.md)  
 **Date**: March 2026
 
 ## Context

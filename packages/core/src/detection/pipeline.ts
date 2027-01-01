@@ -4,9 +4,10 @@ import { analyzeAcceptHeader } from "./signal-accept-header.js";
 import { runHeaderHeuristics } from "./signal-header-heuristics.js";
 import { checkUaDatabase } from "./signal-ua-database.js";
 import { verifyClawdentityToken } from "./verifier-clawdentity.js";
-import { verifyRfc9421Signature } from "./verifier-rfc9421.js";
+import { verifyWebBotAuth } from "./verifier-web-bot-auth.js";
 
-import type { AgentContext, VerifiedIdentity } from "../types/agent-context.js";
+import type { SignatureVerificationResult } from "./verifier-web-bot-auth.js";
+import type { AgentContext } from "../types/agent-context.js";
 import type { AgentRequest } from "../types/agent-request.js";
 import type { DetectionConfig } from "../types/config.js";
 import type { DetectionSignal, TrustTier } from "../types/trust-tier.js";
@@ -23,10 +24,13 @@ import type { DetectionSignal, TrustTier } from "../types/trust-tier.js";
  *
  * Traditional crawlers (search engines, link previews) are resolved as "human" on
  * purpose: they must receive exactly what a browser receives.
+ *
+ * @param siteUrl - Public origin of the site, which signatures have to be made for
  */
 export async function runDetectionPipeline(
   request: AgentRequest,
   config: DetectionConfig = {},
+  siteUrl?: string,
 ): Promise<AgentContext> {
   const startedAt = Date.now();
   const { headers } = request;
@@ -34,7 +38,7 @@ export async function runDetectionPipeline(
   const accept = analyzeAcceptHeader(headers["accept"]);
   const userAgent = checkUaDatabase(headers["user-agent"], config.customAgents);
   const heuristics = config.headerHeuristics === false ? null : runHeaderHeuristics(headers);
-  const verification = await verifyIdentity(request);
+  const verification = await verifyIdentity(request, config, siteUrl);
 
   const asksForAgentFormat =
     accept.prefersMarkdown || (accept.prefersAgentJson && config.agentJsonAcceptHeader !== false);
@@ -84,19 +88,31 @@ export async function runDetectionPipeline(
   });
 }
 
-interface IdentityVerificationResult {
-  readonly identity: VerifiedIdentity | null;
-  readonly errorReason: string | null;
-}
+const NOTHING_TO_VERIFY: SignatureVerificationResult = { identity: null, errorReason: null };
+const SITE_URL_IS_MISSING: SignatureVerificationResult = {
+  identity: null,
+  errorReason: "discovery.siteUrl is not set, so the signature could be for another site",
+};
 
 /** Verify the caller's identity if the request carries a signature or an identity token. */
-async function verifyIdentity(request: AgentRequest): Promise<IdentityVerificationResult> {
-  if ("signature-input" in request.headers) return verifyRfc9421Signature(request);
-
+async function verifyIdentity(
+  request: AgentRequest,
+  config: DetectionConfig,
+  siteUrl: string | undefined,
+): Promise<SignatureVerificationResult> {
+  if ("signature-input" in request.headers) {
+    if (!siteUrl) return SITE_URL_IS_MISSING;
+    // The client chooses the host in `request.url`. Another site that an agent has visited
+    // could repeat the signed request here and name itself as the host.
+    const { pathname, search } = new URL(request.url);
+    const url = `${new URL(siteUrl).origin}${pathname}${search}`;
+    return verifyWebBotAuth({ ...request, url }, config.trustedSignatureAgents);
+  }
   const authorization = request.headers["authorization"];
-  if (/^agenttoken\s/i.test(authorization ?? "")) return verifyClawdentityToken(authorization);
-
-  return { identity: null, errorReason: null };
+  if (config.clawdentityRegistryUrl && /^agenttoken\s/i.test(authorization ?? "")) {
+    return verifyClawdentityToken(authorization, config.clawdentityRegistryUrl);
+  }
+  return NOTHING_TO_VERIFY;
 }
 
 interface TierEvidence {

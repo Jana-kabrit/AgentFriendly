@@ -28,11 +28,12 @@ export { resolveConfig } from "./config.js";
 
 // Layer 0: Detection
 export {
+  DEFAULT_TRUSTED_SIGNATURE_AGENTS,
   runDetectionPipeline,
   analyzeAcceptHeader,
   checkUaDatabase,
   runHeaderHeuristics,
-  verifyRfc9421Signature,
+  verifyWebBotAuth,
   verifyClawdentityToken,
 } from "./detection/index.js";
 
