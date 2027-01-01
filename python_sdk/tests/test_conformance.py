@@ -10,9 +10,14 @@ import httpx
 import pytest
 
 from agentfriendly import (
+    AgentFriendlyConfig,
+    AgentFriendlyMiddleware,
     AgentRequest,
+    DiscoveryConfig,
+    LlmsTxtConfig,
     MultiTenancyConfig,
     PrivacyConfig,
+    ToolDefinition,
     html_to_markdown,
     validate_delegation_token,
 )
@@ -23,9 +28,10 @@ from agentfriendly.detection.signal_ua_database import match_user_agent
 from agentfriendly.detection.verifier_web_bot_auth import DIRECTORY_PATH, verify_web_bot_auth
 from agentfriendly.privacy.masker import mask_json, mask_text
 
-from .support import create_context, read_fixture
+from .support import create_context, create_request, read_fixture
 
 DELEGATION_TOKENS = read_fixture("delegation-tokens.json")
+DISCOVERY = read_fixture("discovery.json")
 HTML_PAGES = read_fixture("html.json")["cases"]
 ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
 PATH_PATTERNS = read_fixture("path-patterns.json")["cases"]
@@ -66,6 +72,30 @@ def test_user_agent(case: dict[str, str]) -> None:
 )
 def test_path_pattern(case: dict[str, Any]) -> None:
     assert matches_any_pattern(case["path"], [case["pattern"]]) is case["matches"]
+
+
+@pytest.mark.parametrize("path", DISCOVERY["files"])
+async def test_discovery_file(path: str) -> None:
+    site = DISCOVERY["site"]
+    llms_txt = LlmsTxtConfig(site["title"], site["description"], site["manualEntries"])
+    config = AgentFriendlyConfig(discovery=DiscoveryConfig(llms_txt=llms_txt))
+    agent_friendly = AgentFriendlyMiddleware(config)
+    for tool in DISCOVERY["tools"]:
+        definition = ToolDefinition(
+            name=tool["name"],
+            description=tool["description"],
+            schema=tool.get("schema"),
+            version=tool.get("version", "1.0.0"),
+            tenant_scoped=tool.get("tenantScoped", False),
+            price=tool.get("price"),
+            min_tier=tool.get("minTier", "known-agent"),
+            tags=tool.get("tags", []),
+        )
+        agent_friendly.register_tool(definition, lambda *_: None)
+
+    response = (await agent_friendly.process(create_request(path))).early_response
+    assert response is not None
+    assert response.body.decode() == DISCOVERY["files"][path]
 
 
 @pytest.mark.parametrize("sdk", DELEGATION_TOKENS["tokens"])

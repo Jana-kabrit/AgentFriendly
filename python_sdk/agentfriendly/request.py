@@ -6,6 +6,9 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, unquote, urlsplit
 
+MAX_REQUEST_BODY_BYTES = 1_000_000
+"""Largest tool-call body the SDK reads."""
+
 
 async def _no_body() -> bytes:
     return b""

@@ -42,6 +42,7 @@ from .multitenancy.token_issuer import (
 )
 from .request import AgentRequest
 from .response import ProcessResult, ResponseChanges, ResponseInstructions
+from .tools.registry import ToolDefinition
 from .types import (
     AgentContext,
     AgentEntry,
@@ -77,6 +78,7 @@ __all__ = [
     "ResponseChanges",
     "ResponseInstructions",
     "TenantContext",
+    "ToolDefinition",
     "ToolsConfig",
     "TrustTier",
     "VerifiedIdentity",

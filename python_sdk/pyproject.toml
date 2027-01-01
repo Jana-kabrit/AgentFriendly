@@ -32,6 +32,7 @@ dependencies = [
     "cryptography>=48.0.0",          # Public keys of agents
     "http-message-signatures>=3.1.0", # Web Bot Auth (RFC 9421)
     "httpx>=0.27.0",          # HTTP client for key fetches (RFC 9421)
+    "jsonschema>=4.18.0",            # Tool input validation
     "markdownify>=1.1.0",            # HTML to markdown
     "pyjwt>=2.8.0",                  # Delegation tokens
 ]
