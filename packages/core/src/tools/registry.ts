@@ -1,214 +1,190 @@
+import { Validator } from "@cfworker/json-schema";
+
 import { meetsMinimumTier } from "../access/policy-engine.js";
 
 import type { AgentContext } from "../types/agent-context.js";
 import type { ToolDefinition } from "../types/tool-definition.js";
 import type { TrustTier } from "../types/trust-tier.js";
+import type { Schema } from "@cfworker/json-schema";
 
 /**
  * Layer 6 — Tool Registry
  *
- * The central store for all registered tools and their handlers.
- * Tools are registered by route handlers (via `agentMeta` exports) or
- * programmatically via `registerTool()`.
+ * Holds the tools and tasks a site offers to agents. It supplies definitions to the
+ * discovery manifests and runs handlers after checking the caller and the input.
  *
- * The registry serves two functions:
- * 1. Providing tool definitions to discovery generators (Layer 1)
- *    for llms.txt, agent.json, webagents.md, and agent-tools.json generation.
- * 2. Routing incoming tool calls (AHP MODE2/MODE3) to the correct handler.
- *
- * Tool versioning:
- * Each tool can have multiple versions. The registry stores all versions and
- * routes calls to the correct version based on the request. Old versions
- * remain callable until explicitly removed.
+ * A tool can have several versions. All of them stay callable; the highest one is used
+ * when a call names none.
  */
 
-/** A tool handler function — the actual implementation called when the tool is invoked. */
+/** Implementation of a tool. Its return value is sent to the agent as JSON. */
 export type ToolHandler<
-  TInput extends Record<string, unknown> = Record<string, unknown>,
-  TOutput = unknown,
-> = (input: TInput, context: AgentContext) => Promise<TOutput>;
+  Input extends Record<string, unknown> = Record<string, unknown>,
+  Output = unknown,
+> = (input: Input, context: AgentContext) => Promise<Output> | Output;
 
-/** A registered tool entry in the registry. */
+/** A registered tool with its handler. */
 export interface RegisteredTool {
-  readonly definition: ToolDefinition;
+  readonly definition: ToolDefinition & { readonly version: string };
   readonly handler: ToolHandler;
-  /** Timestamp of when this tool was registered, used for ordering in discovery files. */
-  readonly registeredAt: number;
 }
 
-/** Task handler — for AHP MODE3 async task execution. */
+/** A long-running operation that agents start and then poll for the result. */
 export interface TaskHandlerDefinition {
+  /** Same rules as a tool name. */
   readonly name: string;
   readonly description: string;
   readonly schema?: ToolDefinition["schema"];
-  readonly handler: (
-    payload: Record<string, unknown>,
-    context: AgentContext,
-  ) => Promise<Record<string, unknown>>;
+  /** Lowest trust tier that may start this task. Default: "known-agent" */
+  readonly minTier?: ToolDefinition["minTier"];
+  readonly handler: ToolHandler;
 }
 
-export class ToolRegistry {
-  /** Maps tool name → version → registered tool entry. */
-  private readonly tools = new Map<string, Map<string, RegisteredTool>>();
+/** What a tool or task demands of a call. */
+export interface CallRequirements {
+  readonly schema?: ToolDefinition["schema"] | undefined;
+  readonly minTier?: ToolDefinition["minTier"] | undefined;
+  readonly tenantScoped?: boolean | undefined;
+}
 
-  /** Maps task name → task handler definition. */
+/** Why a call was refused. */
+export interface CallRefusal {
+  readonly statusCode: 400 | 403 | 404;
+  readonly error: string;
+}
+
+const DEFAULT_VERSION = "1.0.0";
+const DEFAULT_MINIMUM_TIER: TrustTier = "known-agent";
+const NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+export class ToolRegistry {
+  /** Tool name → versions, lowest version first. */
+  private readonly tools = new Map<string, RegisteredTool[]>();
   private readonly tasks = new Map<string, TaskHandlerDefinition>();
 
-  /**
-   * Register a tool with its handler.
-   * If a tool with the same name and version already exists, it is replaced.
-   */
-  register(definition: ToolDefinition, handler: ToolHandler): void {
-    const version = definition.version ?? "1.0.0";
-    const existing = this.tools.get(definition.tool);
-    if (existing) {
-      existing.set(version, { definition, handler, registeredAt: Date.now() });
-    } else {
-      const versionMap = new Map<string, RegisteredTool>();
-      versionMap.set(version, { definition, handler, registeredAt: Date.now() });
-      this.tools.set(definition.tool, versionMap);
+  /** Register a tool. Registering the same name and version again replaces it. */
+  register<Input extends Record<string, unknown>>(
+    definition: ToolDefinition,
+    handler: ToolHandler<Input>,
+  ): void {
+    const version = definition.version ?? DEFAULT_VERSION;
+    assertValidName(definition.tool);
+    if (!VERSION_PATTERN.test(version)) {
+      throw new Error(`Tool "${definition.tool}": version "${version}" is not like "1.0.0"`);
     }
+
+    const registeredTool: RegisteredTool = {
+      definition: { ...definition, version },
+      handler: handler as ToolHandler,
+    };
+    const otherVersions = (this.tools.get(definition.tool) ?? []).filter(
+      (tool) => tool.definition.version !== version,
+    );
+    this.tools.set(
+      definition.tool,
+      [...otherVersions, registeredTool].sort((first, second) =>
+        compareVersions(first.definition.version, second.definition.version),
+      ),
+    );
   }
 
-  /**
-   * Register a task handler for AHP MODE3.
-   */
+  /** Register a task handler. */
   registerTask(task: TaskHandlerDefinition): void {
+    assertValidName(task.name);
     this.tasks.set(task.name, task);
   }
 
   /**
-   * Look up a tool by name, optionally at a specific version.
-   * If no version is specified, the latest (highest semver) is returned.
-   * Returns null if the tool is not registered.
+   * Look up a tool. `version` is an exact version ("1.2.0") or a major version ("1"),
+   * which selects the highest 1.x.x. Without it, the highest version is returned.
    */
   getTool(name: string, version?: string): RegisteredTool | null {
-    const versionMap = this.tools.get(name);
-    if (!versionMap) return null;
-
-    if (version) {
-      return versionMap.get(version) ?? null;
-    }
-
-    // Return the latest version by semver ordering
-    const versions = [...versionMap.keys()];
-    const latest = versions.sort(compareSemver).at(-1);
-    return latest ? (versionMap.get(latest) ?? null) : null;
+    const versions = this.tools.get(name) ?? [];
+    const candidates = version
+      ? versions.filter(
+          ({ definition }) =>
+            definition.version === version || definition.version.startsWith(`${version}.`),
+        )
+      : versions;
+    return candidates.at(-1) ?? null;
   }
 
-  /**
-   * Get all registered task handlers.
-   */
-  getAllTasks(): readonly TaskHandlerDefinition[] {
-    return [...this.tasks.values()];
-  }
-
-  /**
-   * Get a task handler by name.
-   */
+  /** Look up a task handler. */
   getTask(name: string): TaskHandlerDefinition | null {
     return this.tasks.get(name) ?? null;
   }
 
-  /**
-   * Get all latest versions of all registered tools.
-   * Used by discovery generators to build manifests.
-   */
+  /** The highest version of every tool, in registration order. */
   getAllTools(): readonly ToolDefinition[] {
-    const result: ToolDefinition[] = [];
-    for (const [, versionMap] of this.tools) {
-      const versions = [...versionMap.keys()].sort(compareSemver);
-      const latest = versions.at(-1);
-      if (latest) {
-        const tool = versionMap.get(latest);
-        if (tool) result.push(tool.definition);
-      }
-    }
-    return result.sort((a, b) => {
-      const aTs = this.tools.get(a.tool)?.get(a.version ?? "1.0.0")?.registeredAt ?? 0;
-      const bTs = this.tools.get(b.tool)?.get(b.version ?? "1.0.0")?.registeredAt ?? 0;
-      return aTs - bTs;
-    });
+    return [...this.tools.values()].flatMap((versions) => versions.at(-1)?.definition ?? []);
   }
 
-  /**
-   * Get all versions of a specific tool.
-   * Returns an empty array if the tool is not registered.
-   */
+  /** All task handlers, in registration order. */
+  getAllTasks(): readonly TaskHandlerDefinition[] {
+    return [...this.tasks.values()];
+  }
+
+  /** The highest version of every tool within one major version. */
+  getToolsOfMajorVersion(majorVersion: number): readonly ToolDefinition[] {
+    return [...this.tools.keys()].flatMap(
+      (name) => this.getTool(name, String(majorVersion))?.definition ?? [],
+    );
+  }
+
+  /** All versions of a tool, lowest first. */
   getToolVersions(name: string): string[] {
-    return [...(this.tools.get(name)?.keys() ?? [])].sort(compareSemver);
+    return (this.tools.get(name) ?? []).map(({ definition }) => definition.version);
   }
 
-  /**
-   * Invoke a tool, enforcing access control (tier check) before calling the handler.
-   */
-  async invokeTool(
-    name: string,
+  /** Check whether a caller may run a tool or task with this input. Returns null if so. */
+  findRefusal(
+    target: CallRequirements,
     input: Record<string, unknown>,
     context: AgentContext,
-    version?: string,
-  ): Promise<
-    | { success: true; output: unknown }
-    | { success: false; error: string; statusCode: 400 | 403 | 404 }
-  > {
-    const tool = this.getTool(name, version);
-
-    if (!tool) {
-      return { success: false, error: `Tool "${name}" not found`, statusCode: 404 };
-    }
-
-    const requiredTier: TrustTier = tool.definition.minTier ?? "known-agent";
+  ): CallRefusal | null {
+    const requiredTier = target.minTier ?? DEFAULT_MINIMUM_TIER;
     if (!meetsMinimumTier(context.tier, requiredTier)) {
       return {
-        success: false,
-        error: `Tool "${name}" requires trust tier "${requiredTier}". Current tier: "${context.tier}"`,
         statusCode: 403,
+        error: `Requires trust tier "${requiredTier}". This request has "${context.tier}".`,
       };
     }
-
-    // Tenant scoping check: if the tool requires tenant context but none is present
-    if (tool.definition.tenantScoped && !context.tenantContext) {
+    if (target.tenantScoped && !context.tenantContext) {
       return {
-        success: false,
-        error: `Tool "${name}" requires a valid agent delegation token (RFC 8693). No tenant context is present.`,
         statusCode: 403,
+        error: "Requires a delegation token in the X-Agent-Session header.",
       };
     }
-
-    try {
-      const output = await tool.handler(input, context);
-      return { success: true, output };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-        statusCode: 400,
-      };
+    if (target.schema) {
+      const { valid, errors } = new Validator(target.schema as Schema, "7").validate(input);
+      if (!valid) {
+        const details = errors.map(
+          ({ instanceLocation, error }) => `${instanceLocation}: ${error}`,
+        );
+        return { statusCode: 400, error: `Invalid input. ${details.join(" ")}` };
+      }
     }
+    return null;
   }
 
-  /**
-   * Clear all registered tools and tasks. Only for tests.
-   */
+  /** Remove all tools and tasks. */
   clear(): void {
     this.tools.clear();
     this.tasks.clear();
   }
 }
 
-/**
- * Compare two semantic version strings for sorting.
- * Returns negative if a < b, 0 if equal, positive if a > b.
- */
-function compareSemver(a: string, b: string): number {
-  const parseParts = (v: string): number[] => v.split(".").map((p) => Number.parseInt(p, 10));
+function assertValidName(name: string): void {
+  if (!NAME_PATTERN.test(name)) {
+    throw new Error(`Invalid name "${name}": use letters, digits, "_" and "-" only`);
+  }
+}
 
-  const [aMajor = 0, aMinor = 0, aPatch = 0] = parseParts(a);
-  const [bMajor = 0, bMinor = 0, bPatch = 0] = parseParts(b);
-
-  return aMajor !== bMajor
-    ? aMajor - bMajor
-    : aMinor !== bMinor
-      ? aMinor - bMinor
-      : aPatch - bPatch;
+function compareVersions(first: string, second: string): number {
+  const secondParts = second.split(".").map(Number);
+  const differences = first
+    .split(".")
+    .map((part, index) => Number(part) - (secondParts[index] ?? 0));
+  return differences.find((difference) => difference !== 0) ?? 0;
 }

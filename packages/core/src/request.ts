@@ -1,5 +1,8 @@
 import type { AgentRequest } from "./types/agent-request.js";
 
+/** Largest tool-call body the SDK reads, in characters. */
+export const MAX_REQUEST_BODY_LENGTH = 1_000_000;
+
 /**
  * Reduce a raw request path to the one canonical form that rules are written against:
  * percent-decoded, no duplicate slashes, no "." or ".." segments, no trailing slash.
@@ -49,10 +52,37 @@ export function fromWebRequest(request: Request, options: WebRequestOptions = {}
     path: url.pathname,
     headers,
     body: null,
-    readBody: () => request.clone().text(),
+    readBody: () => readText(chunksOf(request.clone().body)),
     query: Object.fromEntries(url.searchParams.entries()),
     ip: options.ip ?? forwardedClientIp(headers),
   };
+}
+
+/**
+ * Read a request body as text. Stops soon after `MAX_REQUEST_BODY_LENGTH`, because the caller
+ * rejects anything longer.
+ */
+export async function readText(chunks: AsyncIterable<Uint8Array | string>): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of chunks) {
+    text += typeof chunk === "string" ? chunk : decoder.decode(chunk, { stream: true });
+    if (text.length > MAX_REQUEST_BODY_LENGTH) break;
+  }
+  return text + decoder.decode();
+}
+
+async function* chunksOf(body: ReadableStream<Uint8Array> | null): AsyncGenerator<Uint8Array> {
+  if (!body) return;
+  const reader = body.getReader();
+  try {
+    for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
+      if (value) yield value;
+    }
+  } finally {
+    // Not awaited: for a cloned request, this only settles once the original is read as well.
+    reader.cancel().catch(() => undefined);
+  }
 }
 
 /**

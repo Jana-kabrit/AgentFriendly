@@ -284,33 +284,16 @@ export interface PrivacyConfig {
 // ---------------------------------------------------------------------------
 
 export interface ToolsConfig {
-  /**
-   * Whether to enable tool registration and discovery.
-   * Default: true
-   */
+  /** Whether to serve the tool endpoints. Default: true */
   enabled?: boolean;
 
-  /**
-   * Base path for AHP task endpoints.
-   * Default: "/agent"
-   * Results in: POST /agent/converse, POST /agent/task, GET /agent/task/:id
-   */
+  /** Path below which the endpoints live. Default: "/agent" */
   basePath?: string;
 
-  /**
-   * Maximum time in milliseconds a MODE3 task can run before timing out.
-   * Default: 300000 (5 minutes)
-   */
+  /** Longest time a task may run, in milliseconds. Default: 300000 (5 minutes) */
   taskTimeoutMs?: number;
 
-  /**
-   * Whether to retain completed task results in storage.
-   * Useful for allowing agents to re-fetch results.
-   * Default: true, retained for 24 hours.
-   */
-  retainResults?: boolean;
-
-  /** How long to retain completed task results in seconds. Default: 86400 (24 hours). */
+  /** How long to keep the result of a finished task, in seconds. Default: 86400 (24 hours) */
   resultRetentionSeconds?: number;
 }
 
