@@ -130,7 +130,9 @@ class AgentFriendlyMiddleware:
         request = AgentRequest(
             method=method.upper(), url=url or f"http://localhost{path}", headers=headers
         )
-        context = await run_detection_pipeline(request, cfg.detection)
+        context = await run_detection_pipeline(
+            request, cfg.detection, cfg.discovery.site_url
+        )
 
         # Thread context via ContextVar
         _agent_context_var.set(context)

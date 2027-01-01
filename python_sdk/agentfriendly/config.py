@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import Any, Literal, TypeVar, get_args, get_origin, get_type_hints
+from urllib.parse import urlsplit
 
 from .types import TrustTier
 
 # ---------------------------------------------------------------------------
 # Layer 0: Detection
 # ---------------------------------------------------------------------------
+
+DEFAULT_TRUSTED_SIGNATURE_AGENTS = ("chatgpt.com", "agent.bot.goog")
+"""Hosts of operators known to sign agent traffic: ChatGPT agent and Google-Agent."""
 
 
 @dataclass
@@ -34,6 +39,15 @@ class DetectionConfig:
     agent_json_accept_header: bool = True
     """Whether ``Accept: application/agent+json`` counts as an agent signal."""
 
+    trusted_signature_agents: list[str] = field(
+        default_factory=lambda: list(DEFAULT_TRUSTED_SIGNATURE_AGENTS)
+    )
+    """
+    Operators whose Web Bot Auth signatures are accepted, as a host name or as the https URL
+    of a key directory. Agents signed by anyone else are not verified, and their key
+    directory is never fetched.
+    """
+
 
 # ---------------------------------------------------------------------------
 # Layer 1: Discovery
@@ -50,6 +64,12 @@ class LlmsTxtConfig:
 
 @dataclass
 class DiscoveryConfig:
+    site_url: str | None = None
+    """
+    Public origin of the site, e.g. "https://example.com". Signed requests are only accepted
+    for this origin, so agents cannot be verified without it.
+    """
+
     llms_txt: LlmsTxtConfig | bool = field(default_factory=LlmsTxtConfig)
     agent_json: bool = True
     webagents_md: bool = True
@@ -251,6 +271,23 @@ class AgentFriendlyConfig:
         Failing at startup is better than a paywall or a token check that silently does
         nothing.
         """
+        for signature_agent in self.detection.trusted_signature_agents:
+            url = signature_agent if "://" in signature_agent else f"https://{signature_agent}"
+            _require(
+                re.fullmatch(r"https://[^\s/]+(/\S*)?", url) is not None
+                and bool(urlsplit(url).hostname),
+                f'detection.trusted_signature_agents has "{signature_agent}", '
+                "which is not a host or https URL",
+            )
+
+        site_url = self.discovery.site_url
+        if site_url is not None:
+            _require(
+                re.fullmatch(r"https?://[^\s/]+(/\S*)?", site_url) is not None,
+                f'discovery.site_url is "{site_url}", which is not a URL like '
+                '"https://example.com"',
+            )
+
         rate_limit = self.access.rate_limit
         if rate_limit is not None:
             _require(
