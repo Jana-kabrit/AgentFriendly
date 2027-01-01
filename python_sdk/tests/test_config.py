@@ -12,6 +12,7 @@ from agentfriendly import (
     AgentFriendlyMiddleware,
     DetectionConfig,
     DiscoveryConfig,
+    FacilitatorConfig,
     LlmsTxtConfig,
     MonetizationConfig,
     MultiTenancyConfig,
@@ -40,6 +41,19 @@ def test_defaults_are_valid_and_not_shared() -> None:
         (
             {"multi_tenancy": {"enabled": True, "token_secret": "short"}},
             "token_secret has to be at least 32 bytes",
+        ),
+        ({"monetization": {"enabled": True, "facilitator": FACILITATOR}}, "wallet_address"),
+        ({"monetization": {"enabled": True, "wallet_address": "0x1"}}, "facilitator is required"),
+        (
+            {
+                "monetization": {
+                    "enabled": True,
+                    "wallet_address": "0x1",
+                    "facilitator": FACILITATOR,
+                    "routes": {"/a": {"price": "free"}},
+                }
+            },
+            "Invalid price 'free'",
         ),
         (
             {"detection": {"trusted_signature_agents": ["http://a.example"]}},
@@ -76,6 +90,7 @@ def test_from_dict_builds_every_level() -> None:
             },
             "monetization": {
                 "routes": {"/a": {"price": "$1"}},
+                "facilitator": FACILITATOR,
             },
         }
     )
@@ -91,6 +106,7 @@ def test_from_dict_builds_every_level() -> None:
         ),
         monetization=MonetizationConfig(
             routes={"/a": X402RouteConfig("$1")},
+            facilitator=FacilitatorConfig("https://facilitator.example"),
         ),
     )
 

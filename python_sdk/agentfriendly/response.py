@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from .config import AgentFriendlyConfig
 from .content.html_to_markdown import MAX_HTML_LENGTH, html_to_markdown
+from .monetization.facilitator import VerifiedPayment
 from .privacy.masker import mask_json, mask_text
 from .types import AgentContext, EarlyResponse
 
@@ -39,6 +40,9 @@ class ResponseInstructions:
     varies_by_accept: bool = False
     """The page has a markdown version, so HTML responses need ``Vary: Accept``."""
 
+    payment: VerifiedPayment | None = None
+    """Settle this payment once the handler has succeeded."""
+
     headers: Mapping[str, str] = field(default_factory=dict)
     """Headers to add to the response."""
 
@@ -51,7 +55,7 @@ class ProcessResult:
     """Who is asking. Always present, also for people."""
 
     url: str
-    """URL of the request, for links."""
+    """URL of the request, for links and payment terms."""
 
     early_response: EarlyResponse | None = None
     """If set, send this response and do not call the route handler."""
@@ -97,7 +101,7 @@ def needs_body(result: ProcessResult, response_headers: Mapping[str, str]) -> bo
     Whether an adapter has to collect the whole body and call ``finalize()``. Otherwise the
     body may be streamed to the client as it is.
     """
-    return _is_rewritable(result, response_headers)
+    return result.instructions.payment is not None or _is_rewritable(result, response_headers)
 
 
 def _is_rewritable(result: ProcessResult, response_headers: Mapping[str, str]) -> bool:

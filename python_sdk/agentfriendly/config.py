@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args, get_origin, get_type_hints
 from urllib.parse import urlsplit
 
+from .monetization.pricing import MonetizationNetwork, parse_price
 from .types import TrustTier
 
 if TYPE_CHECKING:
@@ -216,15 +217,27 @@ class ToolsConfig:
 # Layer 7: Monetization
 # ---------------------------------------------------------------------------
 
-MonetizationNetwork = Literal["base-mainnet", "base-sepolia", "solana-mainnet"]
-
 
 @dataclass
 class X402RouteConfig:
     price: str | float
-    network: MonetizationNetwork = "base-mainnet"
+    """Price per request in USDC, e.g. ``"$0.001"``."""
+
+    network: MonetizationNetwork | None = None
     description: str | None = None
     to: str | None = None
+    """Wallet that receives the payment. Default: ``MonetizationConfig.wallet_address``."""
+
+
+@dataclass
+class FacilitatorConfig:
+    """The service that verifies and executes x402 payments."""
+
+    url: str
+    """Base URL, e.g. ``https://x402.org/facilitator`` (test networks only)."""
+
+    create_headers: Callable[[str], Awaitable[Mapping[str, str]]] | None = None
+    """Creates authentication headers for an endpoint, if the facilitator needs them."""
 
 
 @dataclass
@@ -232,9 +245,23 @@ class MonetizationConfig:
     enabled: bool = False
     wallet_address: str | None = None
     network: MonetizationNetwork = "base-mainnet"
+    facilitator: FacilitatorConfig | None = None
+    """Verifies and executes payments. Required for x402."""
+
     routes: dict[str, X402RouteConfig] = field(default_factory=dict)
-    fallback: Literal["tollbit"] | Literal[False] = False
+    """Prices by path pattern with an optional method, e.g. ``"GET /reports/**"``."""
+
     exempt: list[str] = field(default_factory=list)
+    """
+    Requests that do not have to pay. An entry that starts with "/" is a path pattern; any
+    other entry is the domain or agent ID of a verified agent.
+    """
+
+    tollbit_paywall_subdomain: str | None = None
+    """
+    Send agents to a TollBit paywall instead of asking for an x402 payment. Priced routes
+    then redirect to the same path on this host.
+    """
 
 
 # ---------------------------------------------------------------------------
@@ -335,6 +362,19 @@ class AgentFriendlyConfig:
                 f"multi_tenancy.token_secret has to be at least {_MIN_TOKEN_SECRET_BYTES} "
                 "bytes long",
             )
+
+        if self.monetization.enabled:
+            for route in self.monetization.routes.values():
+                parse_price(route.price)
+            if self.monetization.tollbit_paywall_subdomain is None:
+                _require(
+                    bool(self.monetization.wallet_address),
+                    "monetization.wallet_address is required",
+                )
+                _require(
+                    self.monetization.facilitator is not None,
+                    "monetization.facilitator is required: without it, payments cannot be verified",
+                )
 
     @classmethod
     def from_dict(cls, values: Mapping[str, Any]) -> AgentFriendlyConfig:

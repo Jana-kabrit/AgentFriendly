@@ -11,6 +11,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
+from ..config import X402RouteConfig
 from ..privacy.masker import mask_json_fields
 from ..request import MAX_REQUEST_BODY_BYTES, AgentRequest, normalize_path
 from ..threads import run_blocking
@@ -27,6 +28,14 @@ class ToolCall:
     name: str
     tool: RegisteredTool | None
     """None if no tool has this name and version."""
+
+    @property
+    def pricing(self) -> X402RouteConfig | None:
+        """The price of the call, for tools that have one."""
+        definition = self.tool.definition if self.tool else None
+        if definition is None or definition.price is None:
+            return None
+        return X402RouteConfig(price=definition.price, description=definition.description)
 
 
 def resolve_tool_call(

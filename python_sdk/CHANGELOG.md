@@ -28,6 +28,9 @@ All notable changes to the Python SDK. The format follows
   that the client sent, so the files are kept out of shared caches.
 - `AnalyticsConfig.webhook_url` and `adapter`. A background thread writes the events in
   batches, and once more when the process exits.
+- `MonetizationConfig.facilitator`, the service that verifies a payment before the request and
+  executes it after the response has succeeded. It is required for x402.
+- Tools with a `price` are charged per call.
 
 ### Changed
 
@@ -47,6 +50,11 @@ All notable changes to the Python SDK. The format follows
   longer asynchronous.
 - Analytics are off unless `webhook_url` or `adapter` is set. `flush_interval_ms` is now
   `flush_interval_seconds`.
+- Payments follow version 2 of the x402 protocol, with the headers `PAYMENT-REQUIRED`,
+  `PAYMENT-SIGNATURE` and `PAYMENT-RESPONSE`.
+- `MonetizationConfig.exempt` accepts path patterns, and the domain or ID of a verified agent.
+  A claimed name is not enough.
+- `MonetizationConfig.fallback` is replaced by `tollbit_paywall_subdomain`.
 
 ### Fixed
 
@@ -89,6 +97,8 @@ All notable changes to the Python SDK. The format follows
   their endpoints, and each file can be switched off on its own.
 - `/.well-known/agent-tools/v{n}.json` returns the tools of one major version.
 - Analytics events are recorded. The SDK described events, but created none.
+- Payments are verified. The fields of a payment were compared with the price, but nobody
+  checked its signature or executed it, so a payment could be written by hand.
 
 ### Removed
 
