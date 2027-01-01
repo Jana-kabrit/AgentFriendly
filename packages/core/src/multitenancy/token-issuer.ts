@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 
 import type { TenantContext } from "../types/agent-context.js";
@@ -26,13 +24,13 @@ import type { MultiTenancyConfig } from "../types/config.js";
  *
  * Security:
  * - Tokens are signed with HS256 (HMAC-SHA256) using the configured tokenSecret
- * - The tokenSecret must be at least 32 bytes of entropy
+ * - The tokenSecret must be at least 32 bytes long, which the configuration enforces
  * - Tokens expire after the configured sessionTtlSeconds (default: 1 hour)
  * - Revoked tokens are tracked in an in-memory CRL (Certificate Revocation List)
  *   which is checked on every request
  *
- * Reference: RFC 8693 defines the `act` claim in JWTs for delegation chains.
- * We use a simplified subset appropriate for SaaS platform-to-agent delegation.
+ * The token format is shared with the Python SDK, so either one accepts tokens issued by
+ * the other when both use the same secret.
  */
 
 /** The JWT payload shape for an agent delegation token. */
@@ -71,7 +69,7 @@ export async function issueDelegationToken(
     );
   }
 
-  const sessionId = randomUUID();
+  const sessionId = crypto.randomUUID();
   const ttlSeconds = config.sessionTtlSeconds ?? 3600;
   const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString();
 
@@ -120,10 +118,12 @@ export async function validateDelegationToken(
 
   let payload: DelegationTokenPayload;
   try {
-    const result = await jwtVerify(rawToken, encodeSecret(config.tokenSecret), {
-      clockTolerance: 30,
-    });
-    payload = result.payload as DelegationTokenPayload;
+    const result = await jwtVerify<DelegationTokenPayload>(
+      rawToken,
+      encodeSecret(config.tokenSecret),
+      { algorithms: ["HS256"], requiredClaims: ["exp"], clockTolerance: 30 },
+    );
+    payload = result.payload;
   } catch (error) {
     return {
       valid: false,
@@ -146,7 +146,7 @@ export async function validateDelegationToken(
     tenantId: payload.tid,
     sessionId: payload.sid,
     grantedScopes: payload.scopes ?? [],
-    expiresAt: payload.exp ? new Date(payload.exp * 1000).toISOString() : new Date().toISOString(),
+    expiresAt: new Date((payload.exp ?? 0) * 1000).toISOString(),
   };
 
   return { valid: true, tenantContext, errorReason: null };

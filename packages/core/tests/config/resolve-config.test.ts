@@ -38,6 +38,8 @@ describe("defaults", () => {
 
 describe("a configuration that cannot work is refused at startup", () => {
   it.each<[string, AgentFriendlyConfig]>([
+    ["tokenSecret", { multiTenancy: { enabled: true } }],
+    ["tokenSecret", { multiTenancy: { enabled: true, tokenSecret: "short" } }],
     ["maxRequests", { access: { rateLimit: { maxRequests: 0 } } }],
     ["windowSeconds", { access: { rateLimit: { maxRequests: 1, windowSeconds: 0 } } }],
     [

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { evaluatePolicy } from "./access/policy-engine.js";
+import { evaluatePolicy, meetsMinimumTier } from "./access/policy-engine.js";
 import { InMemoryRateLimiter, getRateLimitKey } from "./access/rate-limiter.js";
 import { resolveConfig } from "./config.js";
 import {
@@ -169,36 +169,9 @@ export class AgentFriendlyMiddleware {
    */
   async process(request: AgentRequest): Promise<OrchestratorResult> {
     // -----------------------------------------------------------------------
-    // Layer 0: Detection Pipeline
+    // Layers 0 and 8: who is asking, and on whose behalf
     // -----------------------------------------------------------------------
-    const context = await runDetectionPipeline(
-      request,
-      this.config.detection,
-      this.config.discovery.siteUrl,
-    );
-
-    // -----------------------------------------------------------------------
-    // Layer 8 (pre-flight): Multi-Tenancy Token Validation
-    // -----------------------------------------------------------------------
-    let enrichedContext = context;
-    if (this.config.multiTenancy.enabled) {
-      // Accept delegation token in either Authorization or X-Agent-Session header
-      const authHeader = request.headers["authorization"];
-      const tokenHeader =
-        request.headers["x-agent-session"] ??
-        (authHeader?.match(/^(bearer|agentsession)/i) ? authHeader : undefined);
-
-      if (tokenHeader) {
-        const tokenResult = await validateDelegationToken(tokenHeader, this.config.multiTenancy);
-        if (tokenResult.valid && tokenResult.tenantContext) {
-          // Inject tenant context into a new (frozen) context object
-          enrichedContext = Object.freeze({
-            ...context,
-            tenantContext: tokenResult.tenantContext,
-          }) as AgentContext;
-        }
-      }
-    }
+    const context = await this.identify(request);
 
     // -----------------------------------------------------------------------
     // Layer 1: Discovery File Serving (no tier restriction)
@@ -206,15 +179,10 @@ export class AgentFriendlyMiddleware {
     if (isDiscoveryPath(request.path) && this.config.discovery.agentJson) {
       const tools = this.toolRegistry.getAllTools();
       const files = this.buildDiscoveryFiles(tools);
-      const discoveryResponse = serveDiscoveryFile(
-        request.path,
-        files,
-        enrichedContext,
-        this.config.debug,
-      );
+      const discoveryResponse = serveDiscoveryFile(request.path, files, context, this.config.debug);
       if (discoveryResponse) {
         return {
-          context: enrichedContext,
+          context,
           earlyResponse: discoveryResponse,
           contentInstructions: noContentConversion(request.url),
         };
@@ -222,9 +190,9 @@ export class AgentFriendlyMiddleware {
     }
 
     // For non-agent requests, return immediately with passthrough + minimal headers
-    if (!enrichedContext.isAgent) {
+    if (!context.isAgent) {
       return {
-        context: enrichedContext,
+        context,
         earlyResponse: null,
         contentInstructions: noContentConversion(request.url),
       };
@@ -233,11 +201,11 @@ export class AgentFriendlyMiddleware {
     // -----------------------------------------------------------------------
     // Layer 4: Access Control
     // -----------------------------------------------------------------------
-    const policyResult = evaluatePolicy(enrichedContext, this.config.access);
+    const policyResult = evaluatePolicy(context, this.config.access);
 
     if (policyResult.decision === "deny") {
       return {
-        context: enrichedContext,
+        context,
         earlyResponse: {
           handled: true,
           status: 403,
@@ -252,12 +220,12 @@ export class AgentFriendlyMiddleware {
     // Rate limiting
     const rateLimitConfig = this.config.access.rateLimit;
     if (this.rateLimiter && rateLimitConfig) {
-      const key = getRateLimitKey(enrichedContext, rateLimitConfig.keyBy);
+      const key = getRateLimitKey(context, rateLimitConfig.keyBy);
       const allowed = this.rateLimiter.check(key);
       if (!allowed) {
         const retryAfterSeconds = this.rateLimiter.secondsUntilAllowed(key);
         return {
-          context: enrichedContext,
+          context,
           earlyResponse: {
             handled: true,
             status: 429,
@@ -279,12 +247,12 @@ export class AgentFriendlyMiddleware {
     // -----------------------------------------------------------------------
     if (this.config.monetization.enabled) {
       const monetizationResponse = await checkMonetization(
-        enrichedContext,
+        context,
         this.config.monetization as Parameters<typeof checkMonetization>[1],
       );
       if (monetizationResponse) {
         return {
-          context: enrichedContext,
+          context,
           earlyResponse: monetizationResponse,
           contentInstructions: noContentConversion(request.url),
         };
@@ -294,21 +262,14 @@ export class AgentFriendlyMiddleware {
     // -----------------------------------------------------------------------
     // Layer 2: Content Negotiation Instructions
     // -----------------------------------------------------------------------
-    const agentHeaders = buildAgentResponseHeaders(
-      enrichedContext,
-      this.config.content,
-      this.config.debug,
-    );
+    const agentHeaders = buildAgentResponseHeaders(context, this.config.content, this.config.debug);
 
     const willConvertMarkdown =
-      shouldServeMarkdown(
-        enrichedContext,
-        this.config.content,
-        this.config.detection.proactiveMarkdown,
-      ) && !isExcludedFromMarkdown(enrichedContext.path, this.config.content.excludeFromMarkdown);
+      shouldServeMarkdown(context, this.config.content, this.config.detection.proactiveMarkdown) &&
+      !isExcludedFromMarkdown(context.path, this.config.content.excludeFromMarkdown);
 
     return {
-      context: enrichedContext,
+      context,
       earlyResponse: null,
       contentInstructions: {
         convertToMarkdown: willConvertMarkdown,
@@ -318,6 +279,50 @@ export class AgentFriendlyMiddleware {
       },
     };
   }
+
+  /** Layers 0 and 8: work out who is asking, and on whose behalf, without applying any rule. */
+  async identify(request: AgentRequest): Promise<AgentContext> {
+    const context = await runDetectionPipeline(
+      request,
+      this.config.detection,
+      this.config.discovery.siteUrl,
+    );
+    if (!this.config.multiTenancy.enabled) return context;
+
+    const authorization = request.headers["authorization"] ?? "";
+    const token =
+      request.headers["x-agent-session"] ??
+      (/^(bearer|agentsession)\s/i.test(authorization) ? authorization : undefined);
+    if (!token) return context;
+
+    const { tenantContext, errorReason } = await validateDelegationToken(
+      token,
+      this.config.multiTenancy,
+    );
+    if (!tenantContext) return withTrace(context, `Delegation token rejected: ${errorReason}`);
+
+    // The user has authorized this agent, which says more than any User-Agent string.
+    const isPromoted = !meetsMinimumTier(context.tier, "known-agent");
+    const signals = [...context.signals, "delegation-token" as const];
+    const tier = isPromoted ? "known-agent" : context.tier;
+    const reason = isPromoted ? "Valid delegation token" : context.tierResolution.reason;
+    return withTrace(
+      {
+        ...context,
+        tier,
+        isAgent: true,
+        signals,
+        tierResolution: { tier, signals, reason },
+        tenantContext,
+      },
+      `Acting for user ${tenantContext.userId} of tenant ${tenantContext.tenantId}`,
+    );
+  }
+}
+
+function withTrace(context: AgentContext, action: string): AgentContext {
+  const entry = { layer: "Layer8:MultiTenancy", action, durationMs: 0 };
+  return Object.freeze({ ...context, trace: [...context.trace, entry] });
 }
 
 /** Returns a no-op ContentInstructions for requests that don't need content conversion. */

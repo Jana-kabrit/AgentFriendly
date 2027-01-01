@@ -26,7 +26,6 @@ export type {
   MonetizationNetwork,
   X402RouteConfig,
   MultiTenancyConfig,
-  OrmAdapter,
 } from "./config.js";
 
 export type {
