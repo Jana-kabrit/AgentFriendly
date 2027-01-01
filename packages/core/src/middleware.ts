@@ -26,7 +26,7 @@ import { InMemoryTaskQueue } from "./tools/task-queue.js";
 import type { DiscoveryFiles } from "./discovery/router.js";
 import type { AgentContext } from "./types/agent-context.js";
 import type { AgentRequest } from "./types/agent-request.js";
-import type { AgentResponse } from "./types/agent-response.js";
+import type { HandledResponse } from "./types/agent-response.js";
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 import type { ToolDefinition } from "./types/tool-definition.js";
 
@@ -93,7 +93,7 @@ export interface OrchestratorResult {
    * The framework adapter must return this response immediately, without
    * calling the route handler.
    */
-  readonly earlyResponse: AgentResponse | null;
+  readonly earlyResponse: HandledResponse | null;
   /**
    * Instructions for the content layer, to be applied after the route handler runs.
    * Only meaningful when earlyResponse is null.
@@ -230,10 +230,7 @@ export class AgentFriendlyMiddleware {
     // -----------------------------------------------------------------------
     // Layer 4: Access Control
     // -----------------------------------------------------------------------
-    const policyResult = evaluatePolicy(
-      enrichedContext,
-      this.config.access as Parameters<typeof evaluatePolicy>[1],
-    );
+    const policyResult = evaluatePolicy(enrichedContext, this.config.access);
 
     if (policyResult.decision === "deny") {
       return {
@@ -241,7 +238,7 @@ export class AgentFriendlyMiddleware {
         earlyResponse: {
           handled: true,
           status: 403,
-          headers: { "Content-Type": "text/markdown" },
+          headers: { "Content-Type": "text/markdown", "Cache-Control": "no-store" },
           body: `# Access Denied\n\n${policyResult.reason}\n`,
           contentType: "text/markdown",
         },
@@ -255,7 +252,7 @@ export class AgentFriendlyMiddleware {
       const key = getRateLimitKey(enrichedContext, rateLimitConfig.keyBy);
       const allowed = this.rateLimiter.check(key);
       if (!allowed) {
-        const count = this.rateLimiter.getCount(key);
+        const retryAfterSeconds = this.rateLimiter.secondsUntilAllowed(key);
         return {
           context: enrichedContext,
           earlyResponse: {
@@ -263,9 +260,10 @@ export class AgentFriendlyMiddleware {
             status: 429,
             headers: {
               "Content-Type": "text/markdown",
-              "Retry-After": "60",
+              "Cache-Control": "no-store",
+              "Retry-After": String(retryAfterSeconds),
             },
-            body: `# Rate Limit Exceeded\n\nYou have exceeded the rate limit of ${rateLimitConfig.maxRequests} requests per ${rateLimitConfig.windowSeconds ?? 60} seconds. Current count: ${count}. Please slow down and retry.\n`,
+            body: `# Rate Limit Exceeded\n\nThe limit is ${rateLimitConfig.maxRequests} requests per ${rateLimitConfig.windowSeconds ?? 60} seconds. Retry in ${retryAfterSeconds} seconds.\n`,
             contentType: "text/markdown",
           },
           contentInstructions: noContentConversion(request.url),

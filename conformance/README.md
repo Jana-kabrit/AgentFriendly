@@ -4,6 +4,7 @@ Inputs and expected results that both SDKs must agree on. The TypeScript suite
 (`packages/*/tests`) and the Python suite (`python_sdk/tests`) read the same files, so a
 behaviour change in one SDK fails the other until it matches.
 
-| File               | What it pins down                                                   |
-| ------------------ | ------------------------------------------------------------------- |
-| `user-agents.json` | Real User-Agent strings and the database entry each one resolves to |
+| File                 | What it pins down                                                   |
+| -------------------- | ------------------------------------------------------------------- |
+| `user-agents.json`   | Real User-Agent strings and the database entry each one resolves to |
+| `path-patterns.json` | Glob patterns against raw request paths, including encoding tricks  |

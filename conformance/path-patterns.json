@@ -1,0 +1,175 @@
+{
+  "description": "Glob patterns against raw request paths as they arrive from the client. Matching runs on the normalized path and ignores case.",
+  "cases": [
+    {
+      "pattern": "/admin/**",
+      "path": "/admin/users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/admin/users/1/edit",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/admin",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/admin/",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/admin/.env",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/%61dmin/users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "//admin//users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/Admin/Users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/public/../admin/users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/public/%2e%2e/admin/users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/./admin/users",
+      "matches": true
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/administrator",
+      "matches": false
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/public/admin/users",
+      "matches": false
+    },
+    {
+      "pattern": "/admin/**",
+      "path": "/",
+      "matches": false
+    },
+    {
+      "pattern": "/docs/*",
+      "path": "/docs/intro",
+      "matches": true
+    },
+    {
+      "pattern": "/docs/*",
+      "path": "/docs/intro/",
+      "matches": true
+    },
+    {
+      "pattern": "/docs/*",
+      "path": "/docs/a/b",
+      "matches": false
+    },
+    {
+      "pattern": "/docs/*",
+      "path": "/docs",
+      "matches": false
+    },
+    {
+      "pattern": "**/api/**",
+      "path": "/api/users",
+      "matches": true
+    },
+    {
+      "pattern": "**/api/**",
+      "path": "/v1/api/users",
+      "matches": true
+    },
+    {
+      "pattern": "**/api/**",
+      "path": "/apis/users",
+      "matches": false
+    },
+    {
+      "pattern": "**/*.json",
+      "path": "/data.json",
+      "matches": true
+    },
+    {
+      "pattern": "**/*.json",
+      "path": "/a/b/data.json",
+      "matches": true
+    },
+    {
+      "pattern": "**/*.json",
+      "path": "/data.jsonl",
+      "matches": false
+    },
+    {
+      "pattern": "/reports/{daily,weekly}/*",
+      "path": "/reports/daily/1",
+      "matches": true
+    },
+    {
+      "pattern": "/reports/{daily,weekly}/*",
+      "path": "/reports/weekly/1",
+      "matches": true
+    },
+    {
+      "pattern": "/reports/{daily,weekly}/*",
+      "path": "/reports/monthly/1",
+      "matches": false
+    },
+    {
+      "pattern": "/files/report-?.pdf",
+      "path": "/files/report-1.pdf",
+      "matches": true
+    },
+    {
+      "pattern": "/files/report-?.pdf",
+      "path": "/files/report-12.pdf",
+      "matches": false
+    },
+    {
+      "pattern": "**",
+      "path": "/",
+      "matches": true
+    },
+    {
+      "pattern": "**",
+      "path": "/anything/at/all",
+      "matches": true
+    },
+    {
+      "pattern": "**",
+      "path": "/.well-known/x",
+      "matches": true
+    },
+    {
+      "pattern": "/café/*",
+      "path": "/caf%C3%A9/menu",
+      "matches": true
+    },
+    {
+      "pattern": "/broken/*",
+      "path": "/broken/%E0%A4%A",
+      "matches": true
+    }
+  ]
+}

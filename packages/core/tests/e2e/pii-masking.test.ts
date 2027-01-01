@@ -37,6 +37,7 @@ function makeAgentContext(scopes: string[] = []): AgentContext {
     path: "/",
     method: "GET",
     headers: {},
+    ip: null,
     trace: [],
   };
 }
