@@ -18,6 +18,7 @@ from collections.abc import Mapping
 
 from .access.policy_engine import find_denial
 from .access.rate_limiter import InMemoryRateLimiter, get_rate_limit_key
+from .analytics import create_collector
 from .config import AgentFriendlyConfig
 from .content.negotiator import (
     build_agent_response_headers,
@@ -53,6 +54,7 @@ class AgentFriendlyMiddleware:
         self.config = config or AgentFriendlyConfig()
         self.config.validate()
         self.tool_registry = ToolRegistry()
+        self._analytics = create_collector(self.config.analytics)
         rate_limit = self.config.access.rate_limit
         self._rate_limiter = (
             InMemoryRateLimiter(rate_limit.max_requests, rate_limit.window_seconds)
@@ -175,6 +177,7 @@ class AgentFriendlyMiddleware:
         reason = find_denial(context, self.config.access)
         if reason is None:
             return None
+        self._track(context, 403, "access-denied", reason=reason)
         return _refusal(403, "Access Denied", reason)
 
     def _enforce_rate_limit(self, context: AgentContext) -> EarlyResponse | None:
@@ -186,6 +189,7 @@ class AgentFriendlyMiddleware:
         seconds_to_wait = self._rate_limiter.seconds_until_allowed(key)
         if seconds_to_wait == 0:
             return None
+        self._track(context, 429, "rate-limited")
         explanation = (
             f"The limit is {rate_limit.max_requests} requests per {rate_limit.window_seconds} "
             f"seconds. Retry in {seconds_to_wait} seconds."
@@ -203,8 +207,9 @@ class AgentFriendlyMiddleware:
             response = await run_tool_call(tool_call, request, result.context)
         finally:
             agent_context_variable.reset(variable_token)
+        self._track(result.context, response.status, "tool-call")
 
-        changes = await self.finalize(result, response.status, response.headers, response.body)
+        changes = await self._finish(result, response.status, response.headers, response.body)
         kept_headers = {
             name: value
             for name, value in response.headers.items()
@@ -245,7 +250,39 @@ class AgentFriendlyMiddleware:
 
         :param response_headers: Headers of the response, with lowercase names
         """
+        changes = await self._finish(result, status, response_headers, body)
+        self.record_response(result, changes.status, changes.markdown_tokens)
+        return changes
+
+    async def _finish(
+        self,
+        result: ProcessResult,
+        status: int,
+        response_headers: Mapping[str, str],
+        body: bytes,
+    ) -> ResponseChanges:
         return await run_blocking(rewrite_body, result, status, response_headers, body, self.config)
+
+    def record_response(
+        self, result: ProcessResult, status: int, markdown_tokens: int | None = None
+    ) -> None:
+        """
+        Record a response in analytics. ``finalize()`` does this already; adapters only call
+        it for responses that did not go through there.
+        """
+        if self._analytics:
+            self._analytics.track_response(result.context, status, markdown_tokens)
+
+    def _track(
+        self, context: AgentContext, status: int, event_type: str, **details: object
+    ) -> None:
+        if self._analytics:
+            self._analytics.track(context, status, event_type, **details)
+
+    def flush(self) -> None:
+        """Write buffered analytics events now. Happens by itself when the process exits."""
+        if self._analytics:
+            self._analytics.flush()
 
 
 def _refusal(
