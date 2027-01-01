@@ -1,98 +1,100 @@
 ---
-title: "Layer 2: Content Negotiation"
-description: Automatically serve clean markdown to AI agents instead of complex HTML.
+title: "Layer 2: Content"
+description: How HTML pages become markdown for agents.
 ---
 
-# Layer 2: Content Negotiation
+When an agent requests a page, your route handler renders HTML as always, and the middleware turns it into markdown. Your code does not change.
 
-Layer 2 converts your existing HTML responses to clean, token-efficient markdown for agent requests — without any changes to your route handlers.
+## What the agent receives
 
-## How It Works
+```http
+HTTP/1.1 200 OK
+Content-Type: text/markdown; charset=utf-8
+Content-Signal: ai-train=no, ai-input=yes, search=yes
+Vary: Accept
+Cache-Control: private
+X-Markdown-Tokens: 512
 
-1. After your route handler returns an HTML response, the middleware intercepts it.
-2. The HTML is parsed using `jsdom` + `@mozilla/readability` to extract the main content.
-3. Noisy elements (nav, footer, ads, scripts) are stripped.
-4. The content is converted to clean markdown using `turndown`.
-5. A token count estimate is added via the `X-Markdown-Tokens` header.
+---
+title: "Pricing"
+description: "Plans for teams of every size"
+---
 
-## Token Savings
+# Pricing
+…
+```
 
-Typical HTML pages contain a significant amount of noise:
+- **Main content only.** Scripts, navigation, footers, dialogs and cookie banners are removed. The result is the `<main>` element, or the `<article>` if there is exactly one, or the whole body.
+- **Nothing else is left out.** Lists, tables, code blocks and images stay, and links become absolute. Agents and people should see the same content: serving them different facts is cloaking, and agents will learn to distrust sites that do.
+- **The page as it is sent.** JavaScript does not run. Content that only appears in the browser is missing, as it is for most agents today.
 
-| Page Type                | HTML Tokens | Markdown Tokens | Savings |
-| ------------------------ | ----------- | --------------- | ------- |
-| Blog post (with nav/ads) | ~8,000      | ~1,200          | ~85%    |
-| Product listing          | ~12,000     | ~2,400          | ~80%    |
-| Documentation page       | ~5,000      | ~1,800          | ~64%    |
-| API reference            | ~15,000     | ~4,000          | ~73%    |
+If a page cannot be converted, or is longer than a million characters, the agent gets the HTML.
 
-## Configuration
+## Who gets it
+
+An agent that asks with `Accept: text/markdown` always gets markdown. For agents that do not ask, `detection.proactiveMarkdown` decides:
+
+| Value               | Markdown without asking for               |
+| ------------------- | ----------------------------------------- |
+| `"known"` (default) | Known and verified agents                 |
+| `"suspected"`       | Also clients that only look like an agent |
+| `"verified"`        | Verified agents                           |
+| `false`             | Nobody                                    |
+
+Paths with an `api` segment and paths that end in `.json` are never converted.
+
+## Adjust the result
 
 ```typescript
 createAgentFriendlyMiddleware({
   content: {
-    // Enable HTML → Markdown conversion
-    markdown: true,
-
-    // Content-Signal header values
-    signals: {
-      "ai-train": false, // Don't allow training on your content
-      "ai-input": true, // Allow use as LLM input (inference)
-      search: true, // Allow AI search indexing
-    },
-
-    // Routes to exclude from markdown conversion
-    excludeFromMarkdown: [
-      "/api/**", // API endpoints serve JSON, not HTML
-      "**/*.json", // JSON routes
-    ],
-
-    // Additional CSS selectors to strip before conversion
-    stripSelectors: [".ads", ".cookie-banner", ".newsletter-popup"],
-
-    // Include X-Markdown-Tokens estimate header
-    tokenHeader: true,
-
-    // Serve ?md=1 suffix for easy testing
-    mdUrlSuffix: true,
+    stripSelectors: [".newsletter", "#chat-widget"],
+    excludeFromMarkdown: ["/legal/**"],
   },
 });
 ```
 
-## Content-Signal Header
-
-Every agent response includes the `Content-Signal` header:
-
-```
-Content-Signal: ai-train=no, ai-input=yes, search=yes
-```
-
-This is read by AI agents to understand your content usage policy.
-
-## Default Strip Selectors
-
-These elements are always stripped before conversion:
-
-```
-nav, footer, aside, script, style, noscript, iframe,
-header nav, .ads, .advertisement, .cookie-banner, .sidebar
-```
-
-## Edge Runtime Compatibility
-
-In Edge Runtime environments (Next.js Edge Middleware, Cloudflare Workers), `jsdom` is not available. AgentFriendly automatically falls back to a lightweight regex-based stripper that works without Node.js APIs.
-
-For full conversion quality in Edge environments, convert HTML on the origin server and cache the markdown response.
-
-## Testing Conversion
+See the difference with the command line tool:
 
 ```bash
-# See the markdown that GPTBot would receive
-agentfriendly preview --url http://localhost:3000/blog/my-post
+npx @agent-friendly/cli preview http://localhost:3000/docs
 ```
 
-Or add `?md=1` to any URL (when `mdUrlSuffix: true`):
+## Content signals
 
+The `Content-Signal` header tells AI companies what they may use the content for, as [contentsignals.org](https://contentsignals.org) describes. It is a statement of your terms, not a barrier.
+
+```typescript
+createAgentFriendlyMiddleware({
+  content: {
+    signals: {
+      "ai-train": false, // Training models
+      "ai-input": true, // Answering a question right now
+      search: true, // Building a search index
+    },
+  },
+});
 ```
-http://localhost:3000/blog/my-post?md=1
-```
+
+## Caching
+
+The same URL now has two versions. Two headers keep caches from mixing them up:
+
+- HTML pages get `Vary: Accept`
+- Converted and masked responses get `Cache-Control: private`, because several CDNs ignore `Vary` and would serve markdown to people. A stricter header of yours stays as it is.
+
+What this cannot solve: when a CDN has your HTML page in its cache, it answers agents from there, and the middleware never sees the request. If agents should always reach your application, bypass the cache for requests with `Accept: text/markdown` or a known agent's User-Agent.
+
+## Compression
+
+A compressed response cannot be converted. Compression has to run after this middleware, which means that you register it before in Express, Django and Flask, and after in FastAPI. If the order is wrong, the agent gets the page unchanged, and a warning is logged.
+
+## Options
+
+| Option                | Default | Description                                                      |
+| --------------------- | ------- | ---------------------------------------------------------------- |
+| `markdown`            | `true`  | Whether to convert pages at all                                  |
+| `stripSelectors`      | `[]`    | CSS selectors to remove, in addition to the built-in ones        |
+| `excludeFromMarkdown` | `[]`    | Path patterns to leave as HTML                                   |
+| `signals`             |         | See [content signals](#content-signals)                          |
+| `tokenHeader`         | `true`  | Whether to send an estimate of the tokens as `X-Markdown-Tokens` |

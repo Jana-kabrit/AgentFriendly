@@ -1,79 +1,49 @@
 ---
 title: AgentContext
-description: The central request context object threaded through every layer.
+description: Everything the middleware knows about a request.
 ---
 
-# AgentContext
-
-`AgentContext` is the central object created by Layer 0 (Detection) and threaded through every subsequent layer via `AsyncLocalStorage` (TypeScript) or `ContextVar` (Python).
-
-## Accessing AgentContext
+The context is created once per request and does not change. Tools receive it as their second argument. Elsewhere, ask for it:
 
 ```typescript
 import { getAgentContext } from "@agent-friendly/core";
 
-// In any async route handler:
-const ctx = getAgentContext(); // AgentContext | null
+const context = getAgentContext(); // null outside of a request
 ```
 
 ```python
 from agentfriendly import get_agent_context
 
-ctx = get_agent_context()  # AgentContext | None
+context = get_agent_context()  # None outside of a request
 ```
 
-## Fields
+In [Hono](/frameworks/hono) and [Nuxt](/frameworks/nuxt), `getAgentContext` takes the context or event of the framework. In [Next.js](/frameworks/nextjs), it works in handlers that are wrapped with `withAgentFriendly`.
 
-### Core Detection
+## Who is asking
 
-| Field                   | Type                | Description                          |
-| ----------------------- | ------------------- | ------------------------------------ |
-| `requestId`             | `string`            | UUID for this request                |
-| `receivedAt`            | `string`            | ISO 8601 timestamp                   |
-| `tier`                  | `TrustTier`         | Resolved trust tier                  |
-| `signals`               | `DetectionSignal[]` | Signals that contributed to the tier |
-| `isAgent`               | `boolean`           | `true` for any non-human tier        |
-| `tierResolution.reason` | `string`            | Human-readable detection explanation |
+| TypeScript              | Python              | Description                                                                      |
+| ----------------------- | ------------------- | -------------------------------------------------------------------------------- |
+| `isAgent`               | `is_agent`          | Whether the tier is above `human`                                                |
+| `tier`                  | `tier`              | The [trust tier](/reference/trust-tier)                                          |
+| `tierResolution.reason` | `tier_reason`       | Why, in words                                                                    |
+| `signals`               | `signals`           | What contributed to it. See [detection](/layers/detection#signals)               |
+| `matchedAgent`          | `matched_agent`     | The entry in the database, with `agentName`, `operator`, `category` and more     |
+| `agentCategory`         | `agent_category`    | Kind of agent, such as `training-crawler`                                        |
+| `verifiedIdentity`      | `verified_identity` | Only for verified agents: `operatorDomain` and `agentId`                         |
+| `tenantContext`         | `tenant_context`    | Only with a [token](/layers/multi-tenancy): the user, tenant, session and scopes |
 
-### Agent Identity
+`matchedAgent` is what a client claims to be. `verifiedIdentity` is proven.
 
-| Field                              | Type                       | Description                                |
-| ---------------------------------- | -------------------------- | ------------------------------------------ |
-| `userAgent`                        | `string`                   | Raw User-Agent string                      |
-| `matchedAgent`                     | `AgentEntry \| null`       | Matched database entry                     |
-| `matchedAgent.agentName`           | `string`                   | e.g., `"GPTBot"`                           |
-| `matchedAgent.operator`            | `string`                   | e.g., `"OpenAI"`                           |
-| `matchedAgent.category`            | `AgentCategory`            | `"training-crawler"`, `"search-bot"`, etc. |
-| `matchedAgent.verificationSupport` | `boolean`                  | Whether operator supports RFC 9421         |
-| `verifiedIdentity`                 | `VerifiedIdentity \| null` | Cryptographic identity (if verified)       |
+## The request
 
-### Tenant Context
-
-| Field                         | Type                    | Description                               |
-| ----------------------------- | ----------------------- | ----------------------------------------- |
-| `tenantContext`               | `TenantContext \| null` | Multi-tenancy context (if token provided) |
-| `tenantContext.tenantId`      | `string`                | Tenant identifier                         |
-| `tenantContext.userId`        | `string`                | Delegating user identifier                |
-| `tenantContext.grantedScopes` | `string[]`              | Authorized scopes                         |
-| `tenantContext.expiresAt`     | `string`                | Token expiry ISO 8601                     |
-
-### Request Metadata
-
-| Field               | Type                     | Description                        |
-| ------------------- | ------------------------ | ---------------------------------- |
-| `requestedMarkdown` | `boolean`                | Agent sent `Accept: text/markdown` |
-| `path`              | `string`                 | Normalized URL path                |
-| `method`            | `string`                 | HTTP method (uppercase)            |
-| `headers`           | `Record<string, string>` | Lowercased request headers         |
-| `query`             | `Record<string, string>` | URL query parameters               |
-| `ip`                | `string \| null`         | Client IP address                  |
-| `trace`             | `TraceEntry[]`           | Pipeline execution trace (debug)   |
-
-## AgentCategory Values
-
-| Value                 | Examples                                        |
-| --------------------- | ----------------------------------------------- |
-| `"training-crawler"`  | GPTBot, ClaudeBot, CCBot, Bytespider            |
-| `"search-bot"`        | OAI-SearchBot, ChatGPT-User, PerplexityBot      |
-| `"interactive-agent"` | GoogleAgent-URLContext, Claude-Web              |
-| `"browser-agent"`     | Playwright-based agents with agent UA overrides |
+| TypeScript          | Python               | Description                                                  |
+| ------------------- | -------------------- | ------------------------------------------------------------ |
+| `requestId`         | `request_id`         | Unique ID, also in [analytics](/layers/analytics) events     |
+| `receivedAt`        | `received_at`        | When it arrived, in ISO 8601                                 |
+| `method`            | `method`             | HTTP method                                                  |
+| `path`              | `path`               | Path, decoded and normalized. Rules are matched against this |
+| `headers`           | `headers`            | All headers, with names in lowercase                         |
+| `userAgent`         | `user_agent`         | The User-Agent header                                        |
+| `requestedMarkdown` | `requested_markdown` | Whether the client asked for markdown                        |
+| `ip`                | `ip`                 | Address of the client, if known                              |
+| `trace`             |                      | What detection did, for `/agent-debug`                       |

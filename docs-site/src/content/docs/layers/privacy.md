@@ -1,120 +1,74 @@
 ---
-title: "Layer 5: Privacy & PII Masking"
-description: Automatically redact PII from agent responses.
+title: "Layer 5: Privacy"
+description: Personal data is masked before a response reaches an agent.
 ---
 
-# Layer 5: Privacy & PII Masking
+What an agent reads goes to the company that runs its model. With masking on, personal data in your responses is replaced before that happens. It is off by default.
 
-Layer 5 prevents sensitive information from leaking to AI agents. It masks PII in text content and JSON responses automatically.
+```typescript
+createAgentFriendlyMiddleware({ privacy: { enabled: true } });
+```
 
-## Built-in PII Patterns
+An agent then reads "Contact [EMAIL] or [PHONE]". People see the original. Masking applies to text and JSON responses, and to the results of [tools](/layers/tools). Server-sent events are the exception: they pass through as they come, unmasked.
 
-| Pattern                 | Placeholder       | Example               |
-| ----------------------- | ----------------- | --------------------- |
-| Email addresses         | `[EMAIL]`         | `user@example.com`    |
-| US phone numbers        | `[PHONE]`         | `555-123-4567`        |
-| Social Security Numbers | `[SSN]`           | `123-45-6789`         |
-| Credit card numbers     | `[CREDIT_CARD]`   | `4111 1111 1111 1111` |
-| IPv4 addresses          | `[IP_ADDRESS]`    | `192.168.1.100`       |
-| Dates of birth          | `[DATE_OF_BIRTH]` | `01/15/1990`          |
-| US ZIP codes            | `[ZIP_CODE]`      | `94105`               |
+## What is recognized
 
-## Configuration
+| Name            | Placeholder       | Recognized as                                              |
+| --------------- | ----------------- | ---------------------------------------------------------- |
+| `email`         | `[EMAIL]`         | Email addresses                                            |
+| `phone`         | `[PHONE]`         | North American numbers, and international numbers with `+` |
+| `credit-card`   | `[CREDIT_CARD]`   | 13 to 19 digits with a valid check digit                   |
+| `ssn`           | `[SSN]`           | US Social Security numbers, written with dashes            |
+| `ipv4`          | `[IP_ADDRESS]`    | IPv4 addresses                                             |
+| `date-of-birth` | `[DATE_OF_BIRTH]` | A date after "born", "DOB" or "date of birth"              |
+| `zip-code`      | `[ZIP_CODE]`      | US ZIP codes after a state, as in an address               |
+
+The patterns avoid false alarms: prices, order numbers and publication dates stay readable.
+
+:::caution
+Patterns find what looks like personal data. They cannot find names, or a street address in a sentence. Do not rely on masking to publish data that agents must never see: leave it out of the response.
+:::
+
+## Add your own patterns
 
 ```typescript
 createAgentFriendlyMiddleware({
   privacy: {
     enabled: true,
-
-    // Add custom regex patterns
-    additionalPatterns: [
-      /ACC-\d{8}/g, // Internal account numbers
-      /KEY-[A-Z0-9]{16}/g, // API key pattern
-    ],
-
-    // Routes to apply masking to
-    applyToRoutes: ["**"], // All routes (default)
-    excludeRoutes: ["/admin/**"], // Exclude admin routes
-
-    // Enable Named Entity Recognition (when NLP library is available)
-    nerEnabled: false,
+    additionalPatterns: [/CUSTOMER-\d{8}/],
+    excludeRoutes: ["/contact"],
   },
 });
 ```
 
-## Text Content Masking
+Matches of your patterns become `[REDACTED]`. In this example, the contact page keeps its email address.
 
-For markdown/text responses, masking is applied to the full body:
+## Mask fields of a tool result
 
-```typescript
-import { maskTextContent } from "@agent-friendly/core";
-
-const response = `
-Contact support at helpdesk@example.com or call 555-123-4567.
-Your SSN on file: 123-45-6789.
-`;
-
-const masked = maskTextContent(response, config.privacy);
-// → "Contact support at [EMAIL] or call [PHONE].
-//    Your SSN on file: [SSN]."
-```
-
-## JSON Field Masking
-
-For API routes, mask specific fields before returning to agents:
+For structured data, name the fields. They are always masked, whatever they contain, and even if `privacy.enabled` is off:
 
 ```typescript
-import { maskJsonFields, getAgentContext } from "@agent-friendly/core";
-
-export async function GET() {
-  const ctx = getAgentContext();
-  const user = await db.users.findById(/* ... */);
-
-  // Mask PII fields (respects reveal: scopes from delegation tokens)
-  const safeUser = maskJsonFields(
-    user,
-    ["email", "phone", "ssn", "address.street"], // dot notation for nested
-    ctx!,
-  );
-
-  return Response.json(safeUser);
-}
-```
-
-## Scope-Based Unmasking
-
-When using [multi-tenancy](/layers/multi-tenancy), agents with explicit `reveal:` scopes can access unmasked fields:
-
-```typescript
-// Issue delegation token with reveal scope
-await issueDelegationToken(
-  userId,
-  tenantId,
-  [
-    "read:profile",
-    "reveal:email", // This agent is allowed to see the email
-  ],
-  config.multiTenancy,
+agentFriendly.registerTool(
+  {
+    tool: "findOrder",
+    description: "Find an order by its number",
+    piiFields: ["customer.name", "customer.address"],
+  },
+  ({ orderNumber }) => database.orders.find(orderNumber),
 );
-
-// In your route handler:
-const safeUser = maskJsonFields(user, ["email", "phone"], ctx!);
-// email → unmasked (agent has reveal:email scope)
-// phone → "[REDACTED]" (no reveal:phone scope)
 ```
 
-## Reversible Tokenization
+A path reaches into lists: `orders.address` is the address of every order.
 
-For round-trip workflows where the agent needs to reference a PII value it cannot read, use reversible tokenization:
+## Reveal data to an agent of the user
 
-```typescript
-createAgentFriendlyMiddleware({
-  privacy: {
-    enabled: true,
-    reversibleTokenization: true,
-    tokenizationSecret: process.env.TOKENIZATION_SECRET,
-  },
-});
-```
+An agent that acts for a user may be allowed to see that user's data. A [delegation token](/layers/multi-tenancy) lifts masking for one kind of data with a scope such as `reveal:email`, or `reveal:customer.name` for a field.
 
-PII is replaced with deterministic tokens that only your server can decode — the agent can use the token to reference the field without seeing the original value.
+## Options
+
+| Option               | Default  | Description                                          |
+| -------------------- | -------- | ---------------------------------------------------- |
+| `enabled`            | `false`  | Whether to mask responses                            |
+| `additionalPatterns` | `[]`     | Regular expressions for data that only your site has |
+| `applyToRoutes`      | `["**"]` | Path patterns to mask                                |
+| `excludeRoutes`      | `[]`     | Path patterns to leave as they are                   |

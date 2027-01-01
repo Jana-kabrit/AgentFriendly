@@ -1,121 +1,92 @@
 ---
-title: "Layer 7: x402 Monetization"
-description: Charge AI agents per request using the x402 open micropayments standard.
+title: "Layer 7: Monetization"
+description: Charge agents per request in USDC, with x402.
 ---
 
-# Layer 7: x402 Monetization
+[x402](https://x402.org) gives the HTTP status `402 Payment Required` a protocol: the server names a price, the agent signs a payment in the stablecoin USDC, and repeats the request. No account, no contract, no human. People never see any of this.
 
-AgentFriendly implements the [x402 protocol](https://x402.org) — an open standard for HTTP-native micropayments using USDC stablecoins on Base (Ethereum L2) and Solana.
-
-## Why Monetize Agent Access?
-
-AI agents can consume your content at a scale that would be prohibitively expensive for a human:
-
-- A single training run might crawl your entire site millions of times.
-- API agents may call your tools thousands of times per session.
-- Search bots may re-index your content hourly.
-
-x402 lets you charge a fraction of a cent per request — making agent access economically sustainable while remaining negligible for legitimate use cases.
-
-## Setup
+## Charge for routes
 
 ```typescript
 createAgentFriendlyMiddleware({
   monetization: {
     enabled: true,
-    walletAddress: "0xYourWalletAddress", // USDC receiving address
-    network: "base-mainnet", // "base-mainnet" | "base-sepolia" | "solana-mainnet"
+    walletAddress: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    network: "base-sepolia",
+    facilitator: { url: "https://x402.org/facilitator" },
     routes: {
-      // Charge $0.001 USDC for any /api/** request
-      "/api/**": { price: "0.001" },
-
-      // Charge $0.01 for premium content
-      "GET /premium/**": { price: "0.01", description: "Premium content access" },
-
-      // Different wallet for a specific route
-      "/enterprise/**": {
-        price: "0.10",
-        to: "0xEnterpriseWallet",
-        network: "base-mainnet",
-      },
+      "GET /reports/**": { price: "$0.01", description: "Market report" },
+      "/search": { price: "$0.001" },
     },
-    // Routes exempt from payment
-    exempt: ["/api/free", "/llms.txt", "/.well-known/**"],
-
-    // Fallback to TollBit for agents that don't support x402
-    fallback: false,
   },
 });
 ```
 
-## The x402 Flow
+A route is a path pattern with an optional method. The first one that matches sets the price. A [tool](/layers/tools) can have a price of its own: `pricing: { model: "per-request", amount: 0.01 }`.
 
-1. Agent makes request to monetized route **without** `X-Payment` header.
-2. Server responds with **HTTP 402**:
-   ```
-   HTTP/1.1 402 Payment Required
-   Content-Type: text/markdown
-   Accept-Payment: x402/v1
-   X-Payment-Required: {"version":"1","accepts":[{"scheme":"exact","network":"base-mainnet",...}]}
-   ```
-3. Agent's x402 client pays the required amount and retries with `X-Payment` header:
-   ```
-   GET /api/premium HTTP/1.1
-   X-Payment: base64EncodedPaymentProof
-   ```
-4. Server verifies the payment proof and serves the response.
+Start on the test network `base-sepolia`, with test money. For real payments, change `network` to `base-mainnet` or `solana-mainnet`, and choose a facilitator that supports it.
 
-## Payment Proof Verification
+## The facilitator
 
-AgentFriendly verifies the `X-Payment` header by checking:
-
-- The `to` address matches your configured wallet.
-- The `amount` is at least the required price (in USDC micro-units: 1 USDC = 1,000,000).
-- The `network` matches the configured network.
-
-For full on-chain verification in production, integrate with the x402 Verifier Service.
-
-## Route Patterns
-
-Route patterns follow the format `[METHOD] /path/pattern`:
+Your server cannot tell by itself whether a payment is good: whether the signature is valid, the payer has the money, and the payment has not been used before. A facilitator does this for you, and submits the payment to the blockchain. The one at `x402.org` is free and for test networks only. For production, choose one from the [x402 ecosystem](https://www.x402.org/ecosystem). If it needs an API key:
 
 ```typescript
-routes: {
-  "/api/**": { price: "0.001" },          // All methods, /api/**
-  "GET /search": { price: "0.0001" },     // GET only, /search
-  "POST /generate/**": { price: "0.01" }, // POST only, /generate/**
-}
+createAgentFriendlyMiddleware({
+  monetization: {
+    enabled: true,
+    walletAddress: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    facilitator: {
+      url: "https://facilitator.example",
+      createHeaders: () => ({ Authorization: `Bearer ${process.env["FACILITATOR_KEY"]}` }),
+    },
+    routes: { "/reports/**": { price: "$0.01" } },
+  },
+});
 ```
 
-## Supported Networks
+Without a facilitator, the middleware refuses to start. An unverified payment is worth nothing.
 
-| Network          | USDC Contract | Use Case           |
-| ---------------- | ------------- | ------------------ |
-| `base-mainnet`   | `0x833589...` | Production mainnet |
-| `base-sepolia`   | `0x036CbD...` | Testing            |
-| `solana-mainnet` | `EPjFWdd...`  | Solana ecosystem   |
+## What happens to a request
 
-## 402 Response Body
+1. The agent requests `/reports/2026`. It gets `402` with the terms in the `PAYMENT-REQUIRED` header, and an explanation in markdown.
+2. The agent signs a payment for these terms and repeats the request with a `PAYMENT-SIGNATURE` header.
+3. The facilitator verifies the payment. If it is not valid, the agent gets `402` with the reason.
+4. Your route handler runs.
+5. If the response is successful, the payment is settled, and the agent gets the content with a receipt in the `PAYMENT-RESPONSE` header.
 
-```markdown
-# Payment Required
+An agent never pays for a request that failed, and never gets content for a payment that did not go through. If the facilitator is down, the agent gets `503` and may repeat the request with the same payment.
 
-**Price**: $0.0010 USDC per request
-**Network**: base-mainnet
-**Protocol**: [x402](https://x402.org) — open internet-native micropayments
+A signed payment is valid for two minutes, so a paid route has to answer within that time.
 
-## How to Pay
+## Exceptions
 
-Retry this request with the `X-Payment` header set to your signed payment proof.
+```typescript
+createAgentFriendlyMiddleware({
+  monetization: {
+    enabled: true,
+    walletAddress: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    facilitator: { url: "https://x402.org/facilitator" },
+    network: "base-sepolia",
+    routes: { "/reports/**": { price: "$0.01" } },
+    exempt: ["/reports/sample", "chatgpt.com"],
+  },
+});
 ```
 
-## Testing Payments
+An entry that starts with `/` is a path pattern. Any other entry is the domain of a [verified agent](/layers/detection#verified-agents). The name in a User-Agent does not count, or everyone would use it to read for free.
 
-```bash
-# Simulate an x402 payment locally
-curl -H "User-Agent: GPTBot/1.0" http://localhost:3000/api/premium
-# → 402 Payment Required
+## TollBit
 
-# Use the x402 test client
-npx x402-cli pay --url http://localhost:3000/api/premium --wallet test-wallet
-```
+If you have a contract with [TollBit](https://tollbit.com), set `tollbit: { paywallSubdomain: "tollbit.example.com" }`. Agents are then redirected to the same path on that host, and TollBit handles the payment. You need neither a wallet nor a facilitator.
+
+## Options
+
+| Option          | Default          | Description                                                                |
+| --------------- | ---------------- | -------------------------------------------------------------------------- |
+| `enabled`       | `false`          | Whether agents have to pay                                                 |
+| `walletAddress` |                  | Wallet that receives the payments. Required for x402                       |
+| `facilitator`   |                  | `url` and optional `createHeaders`. Required for x402                      |
+| `network`       | `"base-mainnet"` | `"base-mainnet"`, `"base-sepolia"` or `"solana-mainnet"`                   |
+| `routes`        | `{}`             | `price`, and optionally `description`, `network` and `to` (another wallet) |
+| `exempt`        | `[]`             | Paths and verified agents that do not pay                                  |
+| `tollbit`       |                  | `paywallSubdomain`. In Python: `tollbit_paywall_subdomain`                 |

@@ -1,83 +1,42 @@
 ---
-title: TrustTier
-description: The four trust tiers and how they're resolved.
+title: Trust tiers
+description: The four classes of requests, and what each one means for the other layers.
 ---
 
-# TrustTier
+| Tier              | Who                                                                                    | Proof                                                      |
+| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `human`           | Browsers, search engine crawlers, link previews                                        | None. An agent in a browser is here too                    |
+| `suspected-agent` | Clients that ask for markdown, or whose headers no browser sends                       | None                                                       |
+| `known-agent`     | Agents in the database, your `customAgents`, and clients with a valid delegation token | A claim, or a token from your application                  |
+| `verified-agent`  | Agents that signed the request                                                         | A signature for your `siteUrl`, from an operator you trust |
 
-The `TrustTier` type represents the classification assigned to every incoming request by Layer 0 (Detection).
+They are in ascending order, so "at least `known-agent`" includes `verified-agent`.
 
-## Type Definition
+## What each tier gets
 
-```typescript
-type TrustTier = "human" | "suspected-agent" | "known-agent" | "verified-agent";
-```
+| With the default configuration                                                          | human | suspected | known | verified |
+| --------------------------------------------------------------------------------------- | :---: | :-------: | :---: | :------: |
+| Markdown, if the client asks for it                                                     |       |     ✓     |   ✓   |    ✓     |
+| Markdown without asking ([`proactiveMarkdown`](/layers/content#who-gets-it))            |       |           |   ✓   |    ✓     |
+| Access rules, rate limits and prices ([`minAgentTier`](/reference/config#minagenttier)) |       |     ✓     |   ✓   |    ✓     |
+| [Masking](/layers/privacy) of personal data, if enabled                                 |       |     ✓     |   ✓   |    ✓     |
+| [Tools](/layers/tools) without a `minTier`                                              |       |           |   ✓   |    ✓     |
+| Tools with `minTier: "verified-agent"`                                                  |       |           |       |    ✓     |
 
-## Tier Hierarchy
+A person who asks for markdown is a `suspected-agent`, because no browser does that. That is why `curl -H "Accept: text/markdown"` works.
 
-```
-human < suspected-agent < known-agent < verified-agent
-  0           1                2               3
-```
-
-Higher tiers indicate higher confidence that the requestor is an AI agent.
-
-## Tier Descriptions
-
-### `human`
-
-No agent signals detected. The request has a complete set of browser-like headers and a User-Agent that does not match the agent database.
-
-**Processing**: All agent-specific layers are skipped. The request is passed through unchanged.
-
-### `suspected-agent`
-
-Header heuristics triggered (score ≥ 3) or the request has unusual Accept headers, but no confirmed UA match.
-
-**Processing**: Depends on `proactiveMarkdown` config:
-
-- `proactiveMarkdown: "suspected"` → serve markdown
-- Otherwise → passthrough, but agent context is available in route handlers
-
-### `known-agent`
-
-User-Agent matched a pattern in the agent database.
-
-**Processing**: Markdown is served (with `proactiveMarkdown: "known"` or higher). All access control, rate limiting, and analytics layers apply.
-
-### `verified-agent`
-
-Cryptographic identity verified via RFC 9421 HTTP Message Signatures or Clawdentity Agent Identity Token.
-
-**Processing**: Full trust. All agent features apply. Identity operator and agent ID are available in `context.verifiedIdentity`.
-
-## Detection Signals
-
-| Signal              | Description                                         | Contributes to |
-| ------------------- | --------------------------------------------------- | -------------- |
-| `accept-header`     | `Accept: text/markdown` or `application/agent+json` | ≥ suspected    |
-| `ua-database`       | UA matched agent database                           | known          |
-| `header-heuristics` | Score ≥ 3 from header analysis                      | suspected      |
-| `rfc9421-signature` | Ed25519 HTTP signature verified                     | verified       |
-| `clawdentity-ait`   | Clawdentity JWT verified                            | verified       |
-
-## Using TrustTier in Route Handlers
+## Compare tiers
 
 ```typescript
-import { getAgentContext, TIER_ORDER } from "@agent-friendly/core";
+import { getAgentContext, meetsMinimumTier } from "@agent-friendly/core";
 
-export async function GET() {
-  const ctx = getAgentContext();
-  if (!ctx) return new Response("No context");
+const context = getAgentContext();
+const mayExport = context !== null && meetsMinimumTier(context.tier, "verified-agent");
+```
 
-  // Check exact tier
-  if (ctx.tier === "verified-agent") {
-    // Serve sensitive data only to verified agents
-  }
+```python
+from agentfriendly import get_agent_context, meets_minimum_tier
 
-  // Check minimum tier
-  if (TIER_ORDER[ctx.tier] >= TIER_ORDER["known-agent"]) {
-    // Serve to known and verified agents
-  }
-}
+context = get_agent_context()
+may_export = context is not None and meets_minimum_tier(context.tier, "verified-agent")
 ```
