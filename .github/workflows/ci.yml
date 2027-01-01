@@ -89,9 +89,11 @@ jobs:
         run: |
           pip install hatch
           hatch env create
-      - name: Lint (ruff)
+      - name: Lint and format check (ruff)
         working-directory: python_sdk
-        run: hatch run ruff check .
+        run: |
+          hatch run ruff check .
+          hatch run ruff format --check .
       - name: Type check (mypy)
         working-directory: python_sdk
         run: hatch run mypy agentfriendly
@@ -130,3 +132,16 @@ jobs:
         run: pnpm --filter "./packages/*" build
       - name: Run applications
         run: node e2e/run.mjs ${{ matrix.apps }}
+
+  e2e-python:
+    name: End-to-End (Python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run applications
+        run: |
+          pip install build
+          python e2e/run_python.py
