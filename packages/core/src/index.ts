@@ -57,7 +57,6 @@ export {
   buildContentSignalHeader,
   shouldServeMarkdown,
   isExcludedFromMarkdown,
-  convertResponseToMarkdown,
 } from "./content/index.js";
 
 // Layer 3: Analytics
