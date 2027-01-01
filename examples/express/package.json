@@ -6,7 +6,8 @@
   "description": "Example Express.js app using @agent-friendly/express",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "node dist/server.js"
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@agent-friendly/express": "workspace:*",
