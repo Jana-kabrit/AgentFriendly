@@ -21,7 +21,7 @@ from markdownify import MarkdownConverter
 
 MAX_HTML_LENGTH = 1_000_000
 """
-Longest HTML document that is converted, in characters. Conversion blocks the worker, so
+Longest HTML document the converter accepts, in characters. Conversion blocks the worker, so
 larger pages are served as HTML instead.
 """
 
@@ -90,7 +90,11 @@ def html_to_markdown(
 
     :param page_url: Absolute URL of the page, used to make links absolute
     :param additional_strip_selectors: Extra CSS selectors to remove before converting
+    :raises ValueError: If the document is longer than ``MAX_HTML_LENGTH``
     """
+    if len(html) > MAX_HTML_LENGTH:
+        raise ValueError(f"HTML document is longer than {MAX_HTML_LENGTH} characters")
+
     document = BeautifulSoup(html, "html.parser")
     title = _page_title(document)
     description_element = document.select_one("meta[name='description']")

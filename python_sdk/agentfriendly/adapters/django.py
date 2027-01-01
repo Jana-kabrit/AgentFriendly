@@ -1,146 +1,118 @@
 """
-Django Middleware Adapter
-
-Add to MIDDLEWARE in settings.py:
+Django adapter. Add it to MIDDLEWARE, after compression and before everything else::
 
     MIDDLEWARE = [
+        "django.middleware.gzip.GZipMiddleware",  # if you use it
         "agentfriendly.adapters.django.AgentFriendlyMiddleware",
-        # ... other middleware
+        ...
     ]
 
-Configure in settings.py:
+Configure it with nested dictionaries::
 
     AGENTFRIENDLY = {
-        "detection": {"proactive_markdown": "known"},
-        "content": {"markdown": True},
+        "access": {"deny": ["/admin/**"]},
     }
 
-Access context in views:
+or, to register tools, with the dotted path of an ``agentfriendly.AgentFriendlyMiddleware``::
 
-    from agentfriendly import get_agent_context
+    AGENTFRIENDLY = "myproject.agents.agent_friendly"
 
-    def my_view(request):
-        ctx = get_agent_context()
-        # or via request
-        ctx = getattr(request, "agent_context", None)
+Views get the context with ``get_agent_context()`` or as ``request.agent_context``.
 """
 
 from __future__ import annotations
 
-from django.conf import settings  # type: ignore[import-untyped]
-from django.http import HttpRequest, HttpResponse  # type: ignore[import-untyped]
+from collections.abc import Callable
+
+from asgiref.sync import async_to_sync
+from django.conf import settings
+from django.http import HttpRequest, HttpResponse
+from django.http.response import HttpResponseBase
+from django.utils.module_loading import import_string
 
 from ..config import AgentFriendlyConfig
-from ..content.html_to_markdown import html_to_markdown
 from ..context import agent_context_variable
 from ..middleware import AgentFriendlyMiddleware as CoreMiddleware
 from ..request import AgentRequest
-
-
-def _load_config_from_settings() -> AgentFriendlyConfig:
-    """Load config from Django settings.AGENTFRIENDLY dict."""
-    raw = getattr(settings, "AGENTFRIENDLY", {})
-    if not isinstance(raw, dict):
-        return AgentFriendlyConfig()
-    return _dict_to_config(raw)
-
-
-def _dict_to_config(raw: dict[str, object]) -> AgentFriendlyConfig:
-    """Convert a plain settings dict to AgentFriendlyConfig."""
-    from ..config import (
-        AccessConfig,
-        AnalyticsConfig,
-        ContentConfig,
-        DetectionConfig,
-        DiscoveryConfig,
-        MonetizationConfig,
-        MultiTenancyConfig,
-        PrivacyConfig,
-        ToolsConfig,
-    )
-
-    def section(name: str, cls):  # type: ignore[no-untyped-def]
-        data = raw.get(name, {})
-        if isinstance(data, dict):
-            return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
-        return cls()
-
-    return AgentFriendlyConfig(
-        detection=section("detection", DetectionConfig),
-        discovery=section("discovery", DiscoveryConfig),
-        content=section("content", ContentConfig),
-        analytics=section("analytics", AnalyticsConfig),
-        access=section("access", AccessConfig),
-        privacy=section("privacy", PrivacyConfig),
-        tools=section("tools", ToolsConfig),
-        monetization=section("monetization", MonetizationConfig),
-        multi_tenancy=section("multi_tenancy", MultiTenancyConfig),
-        debug=bool(raw.get("debug", False)),
-    )
+from ..response import ProcessResult, header_changes, needs_body
 
 
 class AgentFriendlyMiddleware:
-    """Django middleware class (get_response pattern)."""
+    """Django middleware, configured by ``settings.AGENTFRIENDLY``."""
 
-    def __init__(self, get_response):  # type: ignore[no-untyped-def]
-        self.get_response = get_response
-        config = _load_config_from_settings()
-        self._sdk = CoreMiddleware(config)
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponseBase]) -> None:
+        self._get_response = get_response
+        self._agent_friendly = _create_from_settings()
 
-    def __call__(self, request: HttpRequest):  # type: ignore[no-untyped-def]
-        import asyncio
-
-        # Run the async SDK process in the sync Django context
-        loop = asyncio.new_event_loop()
-        try:
-            result = loop.run_until_complete(
-                self._sdk.process(
-                    AgentRequest(
-                        method=request.method,
-                        url=request.build_absolute_uri(),
-                        headers={name.lower(): value for name, value in request.headers.items()},
-                        ip=request.META.get("REMOTE_ADDR"),
-                    )
-                )
-            )
-        finally:
-            loop.close()
-
-        # Attach context to the request
-        agent_context_variable.set(result.context)
-        request.agent_context = result.context  # type: ignore[attr-defined]
-
-        # Serve early responses
+    def __call__(self, request: HttpRequest) -> HttpResponseBase:
+        result = async_to_sync(self._agent_friendly.process)(_read_request(request))
         if result.early_response:
-            er = result.early_response
-            response = HttpResponse(
-                content=er.body,
-                status=er.status,
+            early_response = result.early_response
+            return HttpResponse(
+                early_response.body, status=early_response.status, headers=early_response.headers
             )
-            for key, value in er.headers.items():
-                response[key] = value
+
+        request.agent_context = result.context  # type: ignore[attr-defined]
+        variable_token = agent_context_variable.set(result.context)
+        try:
+            response = self._get_response(request)
+        finally:
+            agent_context_variable.reset(variable_token)
+        return self._finish(result, response)
+
+    def _finish(self, result: ProcessResult, response: HttpResponseBase) -> HttpResponseBase:
+        headers = {name.lower(): value for name, value in response.items()}
+        if not needs_body(result, headers):
+            for name, value in header_changes(result, headers).items():
+                response[name] = value
+            self._agent_friendly.record_response(result, response.status_code)
             return response
 
-        # Let Django handle the request
-        response = self.get_response(request)
+        complete_response = _collect(response)
+        original_body = complete_response.content
+        changes = async_to_sync(self._agent_friendly.finalize)(
+            result, response.status_code, headers, original_body
+        )
+        complete_response.status_code = changes.status
+        for name in changes.removed_headers:
+            del complete_response[name]
+        for name, value in changes.headers.items():
+            complete_response[name] = value
+        if changes.body != original_body:
+            complete_response.content = changes.body
+            complete_response["Content-Length"] = str(len(changes.body))
+        return complete_response
 
-        # Inject agent headers
-        for key, value in result.instructions.headers.items():
-            response[key] = value
 
-        # Convert HTML→Markdown for agent requests
-        if result.instructions.convert_to_markdown:
-            ct = response.get("Content-Type", "")
-            if "text/html" in ct:
-                body = response.content.decode("utf-8", errors="replace")
-                md_result = html_to_markdown(
-                    body,
-                    request.build_absolute_uri(),
-                    self._sdk.config.content.strip_selectors,
-                )
-                response.content = md_result.markdown.encode("utf-8")
-                response["Content-Type"] = "text/markdown; charset=utf-8"
-                response["x-markdown-tokens"] = str(md_result.estimated_tokens)
-                del response["Content-Length"]
+def _create_from_settings() -> CoreMiddleware:
+    setting = getattr(settings, "AGENTFRIENDLY", None)
+    if isinstance(setting, str):
+        setting = import_string(setting)
+    if isinstance(setting, dict):
+        setting = AgentFriendlyConfig.from_dict(setting)
+    return CoreMiddleware.create(setting)
 
+
+def _read_request(request: HttpRequest) -> AgentRequest:
+    async def read_body() -> bytes:
+        return request.body
+
+    return AgentRequest(
+        method=(request.method or "GET").upper(),
+        url=request.build_absolute_uri(),
+        headers={name.lower(): value for name, value in request.headers.items()},
+        ip=request.META.get("REMOTE_ADDR") or None,
+        read_body=read_body,
+    )
+
+
+def _collect(response: HttpResponseBase) -> HttpResponse:
+    """Read a streaming response, such as a FileResponse, into a normal one."""
+    if isinstance(response, HttpResponse):
         return response
+    collected = HttpResponse(
+        b"".join(response), status=response.status_code, headers=dict(response.items())
+    )
+    collected.cookies = response.cookies
+    response.close()
+    return collected
