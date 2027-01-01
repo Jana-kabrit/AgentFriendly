@@ -1,5 +1,7 @@
 # AgentQL and Unbrowse — Automated Web-to-API Conversion
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## AgentQL
 
 - Website: [agentql.com](https://agentql.com)

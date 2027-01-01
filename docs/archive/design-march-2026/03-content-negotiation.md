@@ -57,7 +57,7 @@ All requests must include an `Authorization: Bearer <token>` header.
 
 ## The `text/markdown` Adoption Problem
 
-Most LLM agents do not yet send `Accept: text/markdown` in their requests (see [landscape/01-content-negotiation.md](../landscape/01-content-negotiation.md)). The SDK addresses this with a **proactive markdown** strategy controlled by `content.proactiveMarkdown`.
+Most LLM agents do not yet send `Accept: text/markdown` in their requests (see [landscape/01-content-negotiation.md](../../landscape/01-content-negotiation.md)). The SDK addresses this with a **proactive markdown** strategy controlled by `content.proactiveMarkdown`.
 
 ```
 proactiveMarkdown: "suspected" | "known" | "verified" | false

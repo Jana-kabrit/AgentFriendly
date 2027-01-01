@@ -1,5 +1,7 @@
 # Cloudflare Markdown for Agents
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 Cloudflare "Markdown for Agents" is a CDN-level feature that automatically converts HTML responses to markdown when an AI agent requests it via `Accept: text/markdown`. It was introduced in February 2026 and is available to all sites using Cloudflare as their CDN.

@@ -1,5 +1,7 @@
 # llms.txt — The AI Sitemap
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 `llms.txt` is a proposed standard for websites to provide curated, LLM-friendly information about their content. It is placed at the root of a website at `https://yourdomain.com/llms.txt`. Think of it as `robots.txt` for LLMs — but instead of telling crawlers where not to go, it tells AI models what your site is about and where the most important content lives.

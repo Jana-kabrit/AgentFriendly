@@ -1,5 +1,7 @@
 # Agent Identity Verification
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## The Problem
 
 User-Agent headers are trivially spoofable. Any HTTP client can send:

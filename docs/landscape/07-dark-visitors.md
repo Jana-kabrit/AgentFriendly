@@ -1,5 +1,7 @@
 # Dark Visitors — AI Agent Analytics and robots.txt Management
 
+> Written in March 2026. The [review of December 2026](../research/04-literature-review-december-2026.md) says what has changed.
+
 ## What It Is
 
 Dark Visitors is a SaaS platform that tracks AI agents, bots, and scrapers visiting your website. It claims that 40% of web traffic consists of hidden bot and agent activity that most site owners are unaware of.
