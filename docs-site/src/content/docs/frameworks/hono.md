@@ -1,91 +1,52 @@
 ---
-title: Hono / Cloudflare Workers
-description: Add AgentFriendly to a Hono app running on Cloudflare Workers.
+title: Hono
+description: Use AgentFriendly in a Hono application, on Cloudflare Workers or elsewhere.
 ---
 
-# Hono / Cloudflare Workers
-
-`@agent-friendly/hono` integrates with [Hono](https://hono.dev) and is optimized for Cloudflare Workers.
-
-## Installation
-
 ```bash
-pnpm add @agent-friendly/hono
+npm install @agent-friendly/hono
 ```
-
-## Setup
 
 ```typescript
 import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
+import { createAgentFriendlyMiddleware, getAgentContext } from "@agent-friendly/hono";
 
 const app = new Hono();
+app.use("*", createAgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } }));
 
-app.use(
-  "*",
-  createAgentFriendlyMiddleware({
-    detection: { proactiveMarkdown: "known" },
-    content: { markdown: true },
-  }),
-);
-
-app.get("/", (c) => {
-  return c.html("<html><body><h1>Hello World</h1></body></html>");
+app.get("/docs", (context) => {
+  const reader = getAgentContext(context)?.isAgent ? "agent" : "person";
+  return context.html(`<html><body><h1>Docs</h1><p>Hello, ${reader}.</p></body></html>`);
 });
 
 export default app;
 ```
 
-## Accessing Context
+`getAgentContext` takes Hono's context, so it needs no `AsyncLocalStorage`.
 
-The agent context is available on `c.get("agentFriendly")`:
+## Cloudflare Workers
 
-```typescript
-import { getAgentContext } from "@agent-friendly/core";
+The core uses `AsyncLocalStorage`, which Workers provide with a compatibility flag:
 
-app.get("/products", (c) => {
-  const ctx = c.get("agentFriendly"); // typed as AgentContext | undefined
-  // or:
-  const ctx2 = getAgentContext();
-
-  if (ctx?.isAgent) {
-    return c.json({ products: [] });
-  }
-  return c.html("<html>...</html>");
-});
+```toml title="wrangler.toml"
+compatibility_flags = ["nodejs_compat"]
 ```
 
-## Cloudflare Workers Context
+`nodejs_als` is enough if you want nothing else from Node.js. Analytics events are written after the response with `waitUntil`.
 
-Hono context variables need to be typed:
+Rate limits, tasks and revoked sessions are kept in memory, and Cloudflare runs your Worker in many places at once. Use Cloudflare's own rate limiting there.
 
-```typescript
-// env.d.ts
-import type { AgentContext } from "@agent-friendly/core";
-
-type Variables = {
-  agentFriendly: AgentContext | undefined;
-};
-
-const app = new Hono<{ Variables: Variables }>();
-```
-
-## Worker Entry Point
+## Tools
 
 ```typescript
-// src/index.ts
-import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
+import { AgentFriendlyMiddleware, createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
-const app = new Hono();
-app.use("*", createAgentFriendlyMiddleware({ detection: { proactiveMarkdown: "known" } }));
+const agentFriendly = new AgentFriendlyMiddleware();
+agentFriendly.registerTool({ tool: "ping", description: "Check that the site is up" }, () => "ok");
 
-// routes...
-
-export default app;
+honoApp.use("*", createAgentFriendlyMiddleware(agentFriendly));
 ```
 
-## Notes
+## Client addresses
 
-- HTML→Markdown conversion works in Workers (uses the lightweight fallback).
-- For full readability extraction, use `jsdom` with a Wasm build or convert on origin.
+Rate limits use the address in `CF-Connecting-IP`. On other platforms, they use `X-Forwarded-For`, which your proxy has to replace, or clients can make up addresses.

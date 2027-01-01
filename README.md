@@ -4,96 +4,52 @@
   <h1>AgentFriendly SDK</h1>
 
   <p>
-    Make any website natively readable, navigable, and monetizable for AI agents.<br/>
-    One middleware. Zero changes to your routes.
+    Serve AI agents well, and decide what they may see, do and pay for.<br/>
+    One middleware in your own application. No changes to your routes.
   </p>
 
   <p>
     <a href="https://jana-kabrit.github.io/AgentFriendly/"><img src="https://img.shields.io/badge/docs-agentfriendly-6366f1" alt="Documentation" /></a>
     <a href="https://www.npmjs.com/package/@agent-friendly/core"><img src="https://img.shields.io/npm/v/@agent-friendly/core?label=%40agent-friendly%2Fcore&color=0ea5e9" alt="npm version" /></a>
     <a href="https://pypi.org/project/agentfriendly/"><img src="https://img.shields.io/pypi/v/agentfriendly?color=22c55e" alt="PyPI version" /></a>
-    <img src="https://img.shields.io/badge/TypeScript-5.5-3178c6" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/TypeScript-5-3178c6" alt="TypeScript" />
     <img src="https://img.shields.io/badge/Python-3.11%2B-f7d447" alt="Python" />
-    <img src="https://img.shields.io/badge/tests-139%20passing-22c55e" alt="Tests" />
+    <a href="https://github.com/Jana-kabrit/AgentFriendly/actions/workflows/ci.yml"><img src="https://github.com/Jana-kabrit/AgentFriendly/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
     <img src="https://img.shields.io/badge/license-MIT-6366f1" alt="MIT License" />
   </p>
 </div>
 
 ---
 
-## The Problem
+## Why
 
-When an AI agent visits your website today, it receives the exact same response a browser does — hundreds of kilobytes of HTML, navigation bars, cookie banners, ads, and JavaScript bundles. None of it has value to the agent. It all burns tokens.
+AI agents read websites on behalf of people. A website built for browsers serves them badly: menus, banners and scripts cost them tokens and tell them nothing. And it leaves you without a say: you do not see who they are, what they do, or what they take.
 
-A documentation page measured by Checkly:
+AgentFriendly is a middleware that changes both. It recognizes agents, gives them your pages as markdown, and applies your rules. People get exactly the pages they got before.
 
-| Format   | Size   | Tokens  | Cost at GPT-5.3 |
-| -------- | ------ | ------- | --------------- |
-| Raw HTML | 615 KB | 180,573 | $0.32           |
-| Markdown | 2.3 KB | 478     | $0.0008         |
+| Layer                | What it does                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **0. Detection**     | Classifies each request as a person, a suspected, a known or a verified agent. Verified means signed, following the IETF's Web Bot Auth |
+| **1. Discovery**     | Serves `llms.txt`, `agent-tools.json`, `webagents.md` and `agent.json`, generated from your configuration and tools                     |
+| **2. Content**       | Converts your HTML pages to markdown for agents, with the headers that keep caches from mixing up the versions                          |
+| **3. Analytics**     | Reports what agents do, and which AI products send you visitors, to a webhook or your own backend                                       |
+| **4. Access**        | Closes routes to agents, refuses kinds of agents or operators, and limits request rates                                                 |
+| **5. Privacy**       | Masks email addresses, phone numbers, card numbers and more in what agents receive                                                      |
+| **6. Tools**         | Turns functions into endpoints that agents can discover and call, with validated input                                                  |
+| **7. Monetization**  | Charges agents per request in USDC, with x402 version 2                                                                                 |
+| **8. Multi-tenancy** | Lets a user authorize an agent to act for them, with a token that expires and can be revoked                                            |
 
-**That is a 99.7% token reduction** — and this is just one page. Agents browsing dozens of pages per task can cost $5–16+ per session in raw HTML. With AgentFriendly, they pay fractions of a cent.
+Discovery and content work without configuration. Everything else is off until you configure it.
 
-Beyond content, your website has no way to tell agents what it can do, restrict what they can see, verify who they are, or charge them for premium access. AgentFriendly solves all of this in a single middleware.
+### When you do not need it
 
----
-
-## What It Does
-
-AgentFriendly is an 8-layer middleware SDK that processes every incoming request and — invisibly to human visitors — activates a full agent-friendly stack for AI traffic.
-
-```
-Human request   → pipeline skipped entirely, zero impact
-Agent request   → 8-layer pipeline activates
-```
-
-| Layer                  | What it does                                                                                                                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **0 — Detection**      | Classifies every request as `human`, `suspected-agent`, `known-agent`, or `verified-agent` using 4 signals: Accept header, UA database (34+ agents), header heuristics, and RFC 9421 cryptographic signatures |
-| **1 — Discovery**      | Auto-generates and serves `/llms.txt`, `/.well-known/agent.json`, `/webagents.md`, and `/.well-known/agent-tools.json`                                                                                        |
-| **2 — Content**        | Converts HTML → clean Markdown using Mozilla Readability + Turndown. Injects `Content-Signal` and `x-markdown-tokens` headers                                                                                 |
-| **3 — Analytics**      | Tracks agent page views, tool calls, access denials, payments, and LLM referrals — off the critical path, zero latency impact                                                                                 |
-| **4 — Access Control** | Route-level `allow`/`deny` rules, per-agent-type policies, per-operator policies, and a sliding-window rate limiter                                                                                           |
-| **5 — Privacy**        | Masks PII (email, phone, SSN, credit cards, …) from agent responses by default. Scoped unmasking via delegation tokens                                                                                        |
-| **6 — Tool Registry**  | Register callable functions agents can invoke via `POST /agent/tools/:name`. Supports semantic versioning, async tasks, and per-tool pricing                                                                  |
-| **7 — Monetization**   | x402 micropayments (USDC on Base/Solana) with TollBit as a non-crypto fallback. Agents pay autonomously — no accounts, no human intervention                                                                  |
-| **8 — Multi-Tenancy**  | RFC 8693-inspired delegation tokens that scope agent sessions to specific users and tenants, with per-scope PII reveal                                                                                        |
+If all you want is markdown for agents, there are simpler ways: [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/markdown-for-agents/) does it for sites on its network, and [`@vercel/agent-readability`](https://www.npmjs.com/package/@vercel/agent-readability) for Next.js. AgentFriendly is for applications that also have to decide what agents may see and do, inside the application, on any host, in TypeScript or Python. The [literature review](./docs/research/04-literature-review-december-2026.md) compares the alternatives.
 
 ---
 
-## Quick Start
+## Quick start
 
-### TypeScript — Next.js
-
-```bash
-npm install @agent-friendly/next
-```
-
-```typescript
-// middleware.ts (project root)
-import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
-
-export const middleware = createAgentFriendlyMiddleware({
-  discovery: {
-    siteName: "My App",
-    sitePurpose: "SaaS platform for engineering teams",
-  },
-  content: {
-    markdown: true,
-  },
-  detection: {
-    proactiveMarkdown: "known",
-  },
-});
-
-export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
-};
-```
-
-That's it. Agents now receive markdown. `/llms.txt` and `/.well-known/agent.json` are live.
-
-### TypeScript — Express
+### Express
 
 ```bash
 npm install @agent-friendly/express
@@ -104,306 +60,205 @@ import express from "express";
 import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 const app = express();
+app.use(createAgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } }));
 
-app.use(
-  createAgentFriendlyMiddleware({
-    discovery: { siteName: "My API" },
-    content: { markdown: true },
-  }),
-);
-
-app.get("/docs", (req, res) => {
-  res.send("<html>...your existing handler, unchanged...</html>");
+app.get("/docs", (_request, response) => {
+  response.send("<html><body><h1>Docs</h1></body></html>"); // Agents receive markdown.
 });
 ```
 
-### TypeScript — Hono (Cloudflare Workers)
+### Next.js
 
 ```bash
-npm install @agent-friendly/hono
+npm install @agent-friendly/next
 ```
+
+Create `proxy.ts` (Next.js 16) or `middleware.ts` (14 and 15) next to your `app` directory:
 
 ```typescript
-import { Hono } from "hono";
-import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
-const app = new Hono();
+export default createAgentFriendlyMiddleware({ access: { deny: ["/admin/**"] } });
 
-app.use(
-  "*",
-  createAgentFriendlyMiddleware({
-    discovery: { siteName: "My Worker" },
-    content: { markdown: true },
-  }),
-);
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};
 ```
 
-### Python — FastAPI
+### FastAPI
 
 ```bash
-pip install agentfriendly
+pip install "agentfriendly[fastapi]"
 ```
 
 ```python
 from fastapi import FastAPI
+from agentfriendly import AccessConfig, AgentFriendlyConfig
 from agentfriendly.adapters.fastapi import AgentFriendlyMiddleware
-from agentfriendly import AgentFriendlyConfig, DetectionConfig
 
 app = FastAPI()
-
 app.add_middleware(
     AgentFriendlyMiddleware,
-    config=AgentFriendlyConfig(
-        detection=DetectionConfig(proactive_markdown="known"),
-    ),
+    config=AgentFriendlyConfig(access=AccessConfig(deny=["/admin/**"])),
 )
 ```
 
-### Python — Django
+There are also adapters for [Hono](https://jana-kabrit.github.io/AgentFriendly/frameworks/hono/), [Nuxt](https://jana-kabrit.github.io/AgentFriendly/frameworks/nuxt/), [Astro](https://jana-kabrit.github.io/AgentFriendly/frameworks/astro/), [Django](https://jana-kabrit.github.io/AgentFriendly/frameworks/django/) and [Flask](https://jana-kabrit.github.io/AgentFriendly/frameworks/flask/).
 
-```python
-# settings.py
-MIDDLEWARE = [
-    "agentfriendly.adapters.django.AgentFriendlyMiddleware",
-    # ... your existing middleware
-]
+### See what an agent receives
 
-AGENTFRIENDLY_CONFIG = {
-    "detection": {"proactive_markdown": "known"},
-    "content": {"markdown": True},
+```bash
+curl http://localhost:3000/docs -H "Accept: text/markdown"
+npx @agent-friendly/cli validate http://localhost:3000
+```
+
+---
+
+## Examples
+
+### Rules for agents
+
+```typescript
+createAgentFriendlyMiddleware({
+  access: {
+    deny: ["/admin/**", "/checkout/**"],
+    agentTypes: { "training-crawler": "deny-all" },
+    rateLimit: { maxRequests: 60, windowSeconds: 60 },
+  },
+  privacy: { enabled: true },
+});
+```
+
+### Tools
+
+```typescript
+import { AgentFriendlyMiddleware, createAgentFriendlyMiddleware } from "@agent-friendly/express";
+
+const agentFriendly = new AgentFriendlyMiddleware();
+
+agentFriendly.registerTool<{ query: string }>(
+  {
+    tool: "searchProducts",
+    description: "Search the catalog by name. Returns names and prices in USD.",
+    schema: {
+      type: "object",
+      properties: { query: { type: "string" } },
+      required: ["query"],
+    },
+  },
+  ({ query }) => database.products.search(query),
+);
+
+app.use(createAgentFriendlyMiddleware(agentFriendly));
+```
+
+The tool is listed in the discovery files and answers `POST /agent/tools/searchProducts`.
+
+### Payments
+
+```typescript
+createAgentFriendlyMiddleware({
+  monetization: {
+    enabled: true,
+    walletAddress: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+    network: "base-sepolia",
+    facilitator: { url: "https://x402.org/facilitator" },
+    routes: { "GET /reports/**": { price: "$0.01" } },
+  },
+});
+```
+
+An agent pays only if the request succeeds, and gets the content only if the payment went through.
+
+### Who is asking
+
+```typescript
+import { getAgentContext } from "@agent-friendly/express";
+
+const context = getAgentContext();
+if (context?.tier === "verified-agent") {
+  console.log(`Signed by ${context.verifiedIdentity?.operatorDomain}`);
 }
 ```
 
 ---
 
-## Core Features
+## How it works
 
-### Agent Detection — 4 Signals
-
-```typescript
-import { getAgentContext } from "@agent-friendly/core";
-
-// Anywhere in your async call stack, after the middleware runs:
-const ctx = getAgentContext();
-
-ctx.tier; // "human" | "suspected-agent" | "known-agent" | "verified-agent"
-ctx.agentOperator; // "openai" | "anthropic" | null
-ctx.agentType; // "crawler" | "assistant" | "automation" | null
-ctx.isAgent; // boolean shorthand
+```text
+request ──► identify ──► discovery file? ──► person? ──► allowed? ──► paid for? ──► tool call?
+                              │                 │            │            │            │
+                              ▼                 │            ▼            ▼            ▼
+                          llms.txt, …           │        403 / 429       402       run the tool
+                                                │                                      │
+                                                ▼                                      │
+                                       your route handler ◄── agents that may pass     │
+                                                │                                      │
+                                                ▼                                      ▼
+response ◄── settle the payment ◄── mask personal data ◄── convert to markdown ◄───────┘
 ```
 
-### Registering Tools
-
-```typescript
-import { registerTool } from "@agent-friendly/core";
-
-registerTool({
-  name: "searchProducts",
-  version: "1.0.0",
-  description: "Search the product catalog by keyword and optional filters",
-  schema: {
-    type: "object",
-    properties: {
-      query: { type: "string" },
-      category: { type: "string", enum: ["software", "ebooks", "courses"] },
-    },
-    required: ["query"],
-  },
-  handler: async (input, context) => {
-    return await db.products.search(input.query, input.category);
-  },
-});
-```
-
-The tool is immediately available at `POST /agent/tools/searchProducts` and published in `/.well-known/agent-tools.json`.
-
-### Access Control
-
-```typescript
-{
-  access: {
-    rules: [
-      { path: "/admin/**",   deny: "all" },
-      { path: "/api/**",     allow: "known-agent" },
-      { path: "/premium/**", allow: "verified-agent" },
-    ],
-    rateLimit: {
-      tier: "known-agent",
-      requests: 100,
-      windowSeconds: 60,
-    },
-  },
-}
-```
-
-### Monetization (x402)
-
-```typescript
-{
-  monetization: {
-    enabled: true,
-    receivingAddress: "0xYourWalletAddress",
-    network: "base-mainnet",
-    pricingRules: [
-      { path: "/api/reports/**", amount: 0.001, currency: "USDC" },
-      { path: "/api/search",     amount: 0.0001, currency: "USDC" },
-    ],
-  },
-}
-```
-
-Agents pay autonomously. Humans never see a payment prompt.
-
-### Multi-Tenant Agent Sessions
-
-```typescript
-import { issueDelegationToken } from "@agent-friendly/core";
-
-// In your "Connect Agent" endpoint:
-const token = await issueDelegationToken(
-  req.user.id, // userId
-  req.user.orgId, // tenantId
-  ["read:projects", "write:tasks", "reveal:email"],
-  config.multitenancy,
-);
-
-// Agent attaches: X-Agent-Session: <token>
-// SDK automatically scopes all queries to this user/tenant
-```
+People skip everything except the first step. The [documentation](https://jana-kabrit.github.io/AgentFriendly/guides/how-it-works/) explains each one, and [docs/architecture](./docs/architecture/README.md) explains the code.
 
 ---
 
 ## Packages
 
-### TypeScript
-
-| Package                                                 | Description                                          |
-| ------------------------------------------------------- | ---------------------------------------------------- |
-| [`@agent-friendly/core`](./packages/core)               | Framework-agnostic core — all 8 layers               |
-| [`@agent-friendly/next`](./packages/next)               | Next.js / Edge Runtime adapter                       |
-| [`@agent-friendly/express`](./packages/express)         | Express 4/5 adapter                                  |
-| [`@agent-friendly/hono`](./packages/hono)               | Hono / Cloudflare Workers adapter                    |
-| [`@agent-friendly/nuxt`](./packages/nuxt)               | Nuxt 3 module                                        |
-| [`@agent-friendly/astro`](./packages/astro)             | Astro SSR integration                                |
-| [`@agent-friendly/cli`](./packages/cli)                 | CLI: `init`, `validate`, `test-detection`, `preview` |
-| [`@agent-friendly/ua-database`](./packages/ua-database) | Shared UA database (JSON)                            |
-
-### Python
-
-| Package                         | Description                      |
-| ------------------------------- | -------------------------------- |
-| [`agentfriendly`](./python_sdk) | Full Python SDK — all 8 layers   |
-| Adapter: FastAPI                | `agentfriendly.adapters.fastapi` |
-| Adapter: Django                 | `agentfriendly.adapters.django`  |
-| Adapter: Flask                  | `agentfriendly.adapters.flask`   |
+| Package                                                 | For                                                |
+| ------------------------------------------------------- | -------------------------------------------------- |
+| [`@agent-friendly/express`](./packages/express)         | Express 4 and 5                                    |
+| [`@agent-friendly/next`](./packages/next)               | Next.js                                            |
+| [`@agent-friendly/hono`](./packages/hono)               | Hono, on Cloudflare Workers and elsewhere          |
+| [`@agent-friendly/nuxt`](./packages/nuxt)               | Nuxt 3 and 4                                       |
+| [`@agent-friendly/astro`](./packages/astro)             | Astro with a server                                |
+| [`@agent-friendly/core`](./packages/core)               | Any framework with Web-standard requests           |
+| [`@agent-friendly/cli`](./packages/cli)                 | `init`, `validate`, `preview` and `test-detection` |
+| [`@agent-friendly/ua-database`](./packages/ua-database) | The list of known agents, for both languages       |
+| [`agentfriendly`](./python_sdk) (PyPI)                  | FastAPI, Starlette, Django and Flask               |
 
 ---
 
-## CLI
+## Standards
 
-```bash
-npx @agent-friendly/cli init              # interactive setup wizard
-npx @agent-friendly/cli validate          # check discovery files are live and correct
-npx @agent-friendly/cli test-detection    # simulate the detection pipeline for any UA/headers
-npx @agent-friendly/cli preview <url>     # fetch a URL as an agent and display the markdown
-```
+| Standard                                                                                                                                              | Layer | State in December 2026                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------- |
+| [Web Bot Auth](https://datatracker.ietf.org/group/webbotauth/) on [RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)                                  | 0     | Draft of an IETF working group. ChatGPT agent signs, Google-Agent experiments with it |
+| `Accept: text/markdown` ([RFC 7763](https://www.rfc-editor.org/rfc/rfc7763))                                                                          | 2     | Sent by Claude Code, Cursor, OpenCode and Copilot                                     |
+| [Content Signals](https://contentsignals.org)                                                                                                         | 2     | Published by Cloudflare, on about 4% of the largest sites                             |
+| [x402](https://x402.org) version 2                                                                                                                    | 7     | Released, governed by the x402 Foundation at the Linux Foundation                     |
+| [llms.txt](https://llmstxt.org)                                                                                                                       | 1     | Common on websites, rarely requested by crawlers                                      |
+| [Agent Handshake Protocol](https://github.com/AHP-Organization/agent-handshake-protocol), [webagents.md](https://github.com/browser-use/webagents.md) | 1     | Drafts with few users                                                                 |
 
 ---
 
 ## Development
 
-This is a **pnpm monorepo**. Node.js ≥ 20 and pnpm ≥ 9 required.
+Requires Node.js 22, pnpm and Python 3.11 or later.
 
 ```bash
-# Install all dependencies
 pnpm install
-
-# Build all packages
 pnpm build
-
-# Run all tests (139 TypeScript + 40 Python)
 pnpm test
-
-# Run tests for a specific package
-pnpm --filter @agent-friendly/core test
-
-# Type-check all packages
-pnpm typecheck
-
-# Start the documentation site
-cd docs-site && ASTRO_TELEMETRY_DISABLED=1 npm run dev
-# → http://localhost:4321
 ```
 
-### Repository Structure
-
-```
-├── packages/
-│   ├── core/           @agent-friendly/core
-│   ├── ua-database/    @agent-friendly/ua-database
-│   ├── next/           @agent-friendly/next
-│   ├── express/        @agent-friendly/express
-│   ├── hono/           @agent-friendly/hono
-│   ├── nuxt/           @agent-friendly/nuxt
-│   ├── astro/          @agent-friendly/astro
-│   └── cli/            @agent-friendly/cli
-├── python_sdk/         agentfriendly (PyPI)
-├── examples/           Next.js and Express example apps
-├── docs-site/          Documentation (Astro Starlight)
-└── docs/
-    ├── adr/            Architecture Decision Records
-    ├── architecture/   Layer-by-layer architecture docs
-    ├── landscape/      Existing solutions explained
-    ├── overview/       Plain-English overview for new contributors
-    └── research/       Literature review and design decisions
+```bash
+cd python_sdk
+pip install -e ".[dev]"
+pytest
 ```
 
----
-
-## How It Works
-
-A request to your server passes through the pipeline in this order:
-
-```
-Incoming request
-  └── Layer 0: Detection          → assigns TrustTier
-        ├── human?                → passthrough, zero processing
-        └── agent?
-              ├── Layer 8: Multi-Tenancy  → validate delegation JWT
-              ├── Layer 1: Discovery      → serve llms.txt / agent.json? → early return
-              ├── Layer 4: Access Control → deny/rate-limit? → 403/429
-              ├── Layer 7: Monetization   → unpaid route? → 402
-              └── Layer 2: Content        → should serve markdown?
-                    └── Route Handler (your code, unchanged)
-                          └── HTML → Markdown conversion (post-response)
-                                └── Response with Content-Signal headers
+```text
+├── packages/        TypeScript packages
+├── python_sdk/      Python package
+├── conformance/     Inputs and expected results that both SDKs have to agree on
+├── e2e/             Installs the packages into real applications of each framework
+├── examples/        Express and Next.js
+├── docs-site/       Documentation, published at jana-kabrit.github.io/AgentFriendly
+└── docs/            Architecture, decision records and research
 ```
 
-Layers 3 (analytics), 5 (PII masking), and 6 (tools) operate outside the main request path: analytics flushes asynchronously, PII masking applies in the framework adapter post-processor, and tools are invoked only when agents explicitly call them.
-
----
-
-## Standards Implemented
-
-| Standard                                                                         | Layer         | Status                   |
-| -------------------------------------------------------------------------------- | ------------- | ------------------------ |
-| [RFC 9421 HTTP Message Signatures](https://www.rfc-editor.org/rfc/rfc9421)       | Detection     | Finalized RFC            |
-| [RFC 8693 Token Exchange](https://www.rfc-editor.org/rfc/rfc8693)                | Multi-Tenancy | Finalized RFC            |
-| [x402 Protocol](https://x402.org)                                                | Monetization  | Production (100M+ flows) |
-| [llms.txt](https://llmstxt.org)                                                  | Discovery     | Emerging standard        |
-| [Agent Handshake Protocol](https://github.com/agent-handshake-protocol/ahp)      | Discovery     | Draft 0.1                |
-| [webagents.md](https://github.com/browser-use/webagents-md)                      | Discovery     | Draft                    |
-| [Cloudflare Content Signals](https://developers.cloudflare.com/content-signals/) | Content       | Production               |
-| [Clawdentity AIT](https://github.com/vrknetha/clawdentity)                       | Detection     | IETF Draft               |
-
----
-
-## Contributing
-
-We welcome contributions, but all changes must go through Pull Requests. Direct pushes to `main` are disabled. See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full policy, code style, and review process.
-
----
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to contribute, for example an agent that is missing from the database.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT. See [LICENSE](./LICENSE).

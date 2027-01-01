@@ -1,63 +1,48 @@
 ---
-title: Python — Flask
-description: Add AgentFriendly to a Flask app.
+title: Flask
+description: Use AgentFriendly in a Flask application.
 ---
 
-# Flask
-
-The Python SDK's Flask adapter uses before/after request hooks.
-
-## Installation
-
 ```bash
-pip install agentfriendly[flask]
+pip install "agentfriendly[flask]"
 ```
-
-## Setup
 
 ```python
 from flask import Flask
+from agentfriendly import AccessConfig, AgentFriendlyConfig, get_agent_context
 from agentfriendly.adapters.flask import init_app
-from agentfriendly import AgentFriendlyConfig, DetectionConfig
 
 app = Flask(__name__)
+init_app(app, AgentFriendlyConfig(access=AccessConfig(deny=["/admin/**"])))
 
-init_app(
-    app,
-    config=AgentFriendlyConfig(
-        detection=DetectionConfig(proactive_markdown="known"),
-    ),
+
+@app.get("/docs-page")
+def docs_page():
+    context = get_agent_context()  # Or flask.g.agent_context
+    reader = "agent" if context and context.is_agent else "person"
+    return f"<html><body><h1>Docs</h1><p>Hello, {reader}.</p></body></html>"
+```
+
+## Tools
+
+```python
+from flask import Flask
+from agentfriendly import AgentFriendlyMiddleware, ToolDefinition
+from agentfriendly.adapters.flask import init_app
+
+agent_friendly = AgentFriendlyMiddleware()
+agent_friendly.register_tool(
+    ToolDefinition("ping", "Check that the site is up"), lambda tool_input, context: "ok"
 )
+
+app = Flask(__name__)
+init_app(app, agent_friendly)
 ```
 
-## Accessing Context in Routes
+Handlers run in the thread of the request, where Flask's own `request` and `g` are available. See [tools](/layers/tools).
 
-```python
-from flask import Flask, g, jsonify
-from agentfriendly import get_agent_context
+## Good to know
 
-@app.route("/products")
-def products():
-    ctx = get_agent_context()
-    # or: ctx = g.agent_context
-
-    products = Product.query.all()
-
-    if ctx and ctx.is_agent:
-        return jsonify(products=[p.to_dict() for p in products])
-
-    return jsonify(
-        products=[p.to_dict() for p in products],
-        meta={"total": len(products)},
-    )
-```
-
-## HTML → Markdown
-
-```python
-@app.route("/blog/<slug>")
-def blog_post(slug):
-    post = Post.query.filter_by(slug=slug).first_or_404()
-    # Agents receive markdown; humans receive HTML
-    return render_template("blog/post.html", post=post)
-```
+- **Compression.** Flask runs response hooks in reverse order. Initialize Flask-Compress before this extension.
+- **Behind a proxy**, use Werkzeug's `ProxyFix`, so that Flask knows the address, protocol and host of the client.
+- The extension runs an event loop for each request, which takes about a millisecond.
