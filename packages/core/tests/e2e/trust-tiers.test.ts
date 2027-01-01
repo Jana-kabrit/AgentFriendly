@@ -95,6 +95,21 @@ describe("E2E: Trust Tier — suspected-agent", () => {
   });
 });
 
+describe("E2E: Trust Tier — search engine crawlers", () => {
+  it("are not treated as AI agents", async () => {
+    const sdk = new AgentFriendlyMiddleware({ detection: { headerHeuristics: false } });
+    const result = await sdk.process(
+      makeRequest({
+        headers: {
+          "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+          accept: "text/html,application/xhtml+xml",
+        },
+      }),
+    );
+    expect(result.context.tier).toBe("human");
+  });
+});
+
 describe("E2E: Trust Tier — known-agent", () => {
   it("resolves GPTBot as known-agent", async () => {
     const result = await sdk.process(

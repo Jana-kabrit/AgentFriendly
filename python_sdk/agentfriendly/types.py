@@ -52,9 +52,13 @@ def meets_minimum_tier(actual: TrustTier, required: TrustTier) -> bool:
 # ---------------------------------------------------------------------------
 
 AgentCategory = Literal[
-    "training-crawler", "search-bot", "interactive-agent", "browser-agent"
+    "training-crawler",
+    "search-bot",
+    "interactive-agent",
+    "browser-agent",
+    "traditional-crawler",
 ]
-MatchType = Literal["exact", "prefix", "regex"]
+MatchType = Literal["token", "exact", "prefix", "regex"]
 
 
 @dataclass(frozen=True)
@@ -69,16 +73,8 @@ class AgentEntry:
     category: AgentCategory
     description: str
     verification_support: bool
-    first_seen: str
+    first_seen: str | None
     sources: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class UaMatch:
-    """Result of matching a User-Agent string against the database."""
-
-    entry: AgentEntry
-    confidence: Literal["high", "medium"]
 
 
 # ---------------------------------------------------------------------------

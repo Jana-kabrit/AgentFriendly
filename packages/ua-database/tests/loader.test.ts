@@ -1,210 +1,102 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
 
+import { describe, it, expect } from "vitest";
+
+import { AGENT_DATABASE } from "../src/data.js";
 import {
   matchUserAgent,
   getAllAgents,
   getDatabaseVersion,
   getAgentsByCategory,
-  _clearCache,
-} from "../src/loader.js";
+} from "../src/index.js";
 
-describe("matchUserAgent", () => {
-  beforeEach(() => {
-    _clearCache();
+interface UserAgentFixtures {
+  agents: Array<{ userAgent: string; agentName: string }>;
+  traditionalCrawlers: Array<{ userAgent: string; agentName: string }>;
+  noMatch: Array<{ label: string; userAgent: string }>;
+}
+
+function readJson(relativePath: string): unknown {
+  return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), "utf-8"));
+}
+
+const fixtures = readJson("../../../conformance/user-agents.json") as UserAgentFixtures;
+
+describe("matchUserAgent on real-world user agents", () => {
+  it.each(fixtures.agents)("recognises $agentName in $userAgent", ({ userAgent, agentName }) => {
+    const match = matchUserAgent(userAgent);
+    expect(match?.entry.agentName).toBe(agentName);
+    expect(match?.entry.category).not.toBe("traditional-crawler");
   });
 
-  describe("known training crawlers", () => {
-    it("matches GPTBot by prefix", () => {
-      const match = matchUserAgent("GPTBot/1.0");
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("GPTBot");
-      expect(match!.entry.category).toBe("training-crawler");
-      expect(match!.entry.operator).toBe("OpenAI");
-      expect(match!.confidence).toBe("high");
-    });
+  it.each(fixtures.traditionalCrawlers)(
+    "treats $agentName as a traditional crawler in $userAgent",
+    ({ userAgent, agentName }) => {
+      const match = matchUserAgent(userAgent);
+      expect(match?.entry.agentName).toBe(agentName);
+      expect(match?.entry.category).toBe("traditional-crawler");
+    },
+  );
 
-    it("matches ClaudeBot by prefix", () => {
-      const match = matchUserAgent("ClaudeBot/0.5 (+https://anthropic.com)");
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("ClaudeBot");
-      expect(match!.entry.category).toBe("training-crawler");
-    });
-
-    it("matches CCBot by prefix", () => {
-      const match = matchUserAgent("CCBot/2.0 (https://commoncrawl.org/faq/)");
-      expect(match).not.toBeNull();
-      expect(match!.entry.category).toBe("training-crawler");
-    });
-
-    it("matches Bytespider by prefix", () => {
-      const match = matchUserAgent("Bytespider; spider-feedback@bytedance.com");
-      expect(match).not.toBeNull();
-      expect(match!.entry.operator).toBe("ByteDance");
-    });
-
-    it("matches Google-Extended by exact match", () => {
-      const match = matchUserAgent("Google-Extended");
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("Google-Extended");
-      expect(match!.entry.category).toBe("training-crawler");
-    });
-  });
-
-  describe("known search/citation bots", () => {
-    it("matches PerplexityBot by prefix", () => {
-      const match = matchUserAgent("PerplexityBot/1.0");
-      expect(match).not.toBeNull();
-      expect(match!.entry.category).toBe("search-bot");
-    });
-
-    it("matches ChatGPT-User by prefix", () => {
-      const match = matchUserAgent("ChatGPT-User/1.0; +https://openai.com");
-      expect(match).not.toBeNull();
-      expect(match!.entry.category).toBe("interactive-agent");
-    });
-
-    it("matches OAI-SearchBot by prefix", () => {
-      const match = matchUserAgent("OAI-SearchBot/1.0");
-      expect(match).not.toBeNull();
-      expect(match!.entry.category).toBe("search-bot");
-    });
-  });
-
-  describe("known interactive agents", () => {
-    it("matches Claude Code WebFetch (axios) by prefix", () => {
-      const match = matchUserAgent("axios/1.8.4");
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("Claude Code WebFetch");
-      expect(match!.entry.category).toBe("interactive-agent");
-    });
-
-    it("matches Gemini CLI (GoogleAgent-URLContext) by prefix", () => {
-      const match = matchUserAgent("GoogleAgent-URLContext/1.0");
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("Gemini CLI");
-    });
-
-    it("matches Windsurf (colly) by prefix", () => {
-      const match = matchUserAgent(
-        "colly - https://github.com/gocolly/colly/v2 (https://github.com/gocolly/colly)",
-      );
-      expect(match).not.toBeNull();
-      expect(match!.entry.agentName).toBe("Windsurf (via colly)");
-    });
-
-    it("matches python-requests with medium confidence", () => {
-      const match = matchUserAgent("python-requests/2.31.0");
-      expect(match).not.toBeNull();
-      expect(match!.confidence).toBe("medium");
-    });
-  });
-
-  describe("non-agent user-agents", () => {
-    it("returns null for standard Chrome browser UA", () => {
-      const match = matchUserAgent(
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      );
-      expect(match).toBeNull();
-    });
-
-    it("returns null for Firefox", () => {
-      const match = matchUserAgent(
-        "Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0",
-      );
-      expect(match).toBeNull();
-    });
-
-    it("returns null for Safari", () => {
-      const match = matchUserAgent(
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
-      );
-      expect(match).toBeNull();
-    });
-
-    it("returns null for empty string", () => {
-      const match = matchUserAgent("");
-      expect(match).toBeNull();
-    });
-
-    it("returns null for whitespace-only string", () => {
-      const match = matchUserAgent("   ");
-      expect(match).toBeNull();
-    });
-
-    it("returns null for unknown user-agent", () => {
-      const match = matchUserAgent("MyCustomApp/1.0");
-      expect(match).toBeNull();
-    });
-  });
-
-  describe("prefix specificity", () => {
-    it("prefers longer (more specific) prefix matches over shorter ones", () => {
-      // Both "anthropic-ai" and "anthropic-ai-extended" would match "anthropic-ai",
-      // but only "anthropic-ai-extended" matches "anthropic-ai-extended/1.0"
-      // This test validates the sorting behavior
-      const match = matchUserAgent("anthropic-ai/1.0");
-      expect(match).not.toBeNull();
-      expect(match!.entry.operator).toBe("Anthropic");
-    });
+  it.each(fixtures.noMatch)("has no entry for $label", ({ userAgent }) => {
+    expect(matchUserAgent(userAgent)).toBeNull();
   });
 });
 
-describe("getAllAgents", () => {
-  beforeEach(() => _clearCache());
-
-  it("returns a non-empty array", () => {
-    const agents = getAllAgents();
-    expect(agents.length).toBeGreaterThan(20);
+describe("matchUserAgent rules", () => {
+  it("ignores case", () => {
+    expect(matchUserAgent("gptbot/1.0")?.entry.agentName).toBe("GPTBot");
   });
 
-  it("all entries have required fields", () => {
-    const agents = getAllAgents();
-    for (const agent of agents) {
-      expect(agent.agentName).toBeTruthy();
-      expect(agent.operator).toBeTruthy();
-      expect(agent.pattern).toBeTruthy();
-      expect(["exact", "prefix", "regex"]).toContain(agent.matchType);
-      expect(["training-crawler", "search-bot", "interactive-agent", "browser-agent"]).toContain(
-        agent.category,
-      );
+  it("prefers the longest matching token", () => {
+    expect(matchUserAgent("Applebot-Extended")?.entry.agentName).toBe("Applebot-Extended");
+    expect(matchUserAgent("Applebot/0.3")?.entry.agentName).toBe("Applebot");
+  });
+
+  it("finds a token after a joined occurrence of the same word", () => {
+    expect(matchUserAgent("NotGPTBot GPTBot/1.0")?.entry.agentName).toBe("GPTBot");
+  });
+
+  it("recognises VS Code's fetch tool only when both tokens are present", () => {
+    const vsCode =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.110.0 Chrome/142.0.0.0 Electron/39.0.0 Safari/537.36";
+    expect(matchUserAgent(vsCode)).toMatchObject({
+      entry: { agentName: "GitHub Copilot" },
+      confidence: "medium",
+    });
+    expect(matchUserAgent("MyApp Code/1.110.0")).toBeNull();
+  });
+
+  it("reports high confidence for a distinctive token", () => {
+    expect(matchUserAgent("GPTBot/1.0")?.confidence).toBe("high");
+  });
+});
+
+describe("database contents", () => {
+  it("every entry can be matched by its own pattern", () => {
+    for (const agent of getAllAgents().filter((entry) => entry.matchType === "token")) {
+      expect(matchUserAgent(agent.pattern)?.entry.agentName).toBe(agent.agentName);
     }
   });
-});
 
-describe("getAgentsByCategory", () => {
-  beforeEach(() => _clearCache());
+  it("has no duplicate patterns", () => {
+    const patterns = getAllAgents().map((agent) => agent.pattern.toLowerCase());
+    expect(new Set(patterns).size).toBe(patterns.length);
+  });
 
-  it("returns only training crawlers", () => {
+  it("filters by category", () => {
     const crawlers = getAgentsByCategory("training-crawler");
-    expect(crawlers.length).toBeGreaterThan(5);
-    for (const agent of crawlers) {
-      expect(agent.category).toBe("training-crawler");
-    }
-    // GPTBot should be in training crawlers
-    expect(crawlers.some((a) => a.agentName === "GPTBot")).toBe(true);
+    expect(crawlers.map((agent) => agent.agentName)).toContain("GPTBot");
+    expect(crawlers.every((agent) => agent.category === "training-crawler")).toBe(true);
   });
 
-  it("returns only search bots", () => {
-    const bots = getAgentsByCategory("search-bot");
-    expect(bots.length).toBeGreaterThan(3);
-    for (const agent of bots) {
-      expect(agent.category).toBe("search-bot");
-    }
-  });
-
-  it("returns only interactive agents", () => {
-    const agents = getAgentsByCategory("interactive-agent");
-    expect(agents.length).toBeGreaterThan(3);
-    // Claude Code WebFetch should be interactive
-    expect(agents.some((a) => a.agentName.includes("Claude Code"))).toBe(true);
+  it("exposes a semver version", () => {
+    expect(getDatabaseVersion()).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 
-describe("getDatabaseVersion", () => {
-  beforeEach(() => _clearCache());
-
-  it("returns a semver string", () => {
-    const version = getDatabaseVersion();
-    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+describe("generated copies", () => {
+  it("src/data.ts matches data/agents.json (run `pnpm sync` if this fails)", () => {
+    expect(AGENT_DATABASE).toEqual(readJson("../data/agents.json"));
   });
 });

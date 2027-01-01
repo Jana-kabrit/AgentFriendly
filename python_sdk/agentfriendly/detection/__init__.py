@@ -8,12 +8,12 @@ Mirrors packages/core/src/detection/ in the TypeScript SDK.
 from .pipeline import run_detection_pipeline
 from .signal_accept_header import analyze_accept_header
 from .signal_header_heuristics import run_header_heuristics
-from .signal_ua_database import UA_DATABASE, check_ua_database
+from .signal_ua_database import AGENT_DATABASE, check_ua_database
 
 __all__ = [
     "run_detection_pipeline",
     "analyze_accept_header",
     "run_header_heuristics",
     "check_ua_database",
-    "UA_DATABASE",
+    "AGENT_DATABASE",
 ]

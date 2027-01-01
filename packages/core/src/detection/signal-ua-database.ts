@@ -38,8 +38,9 @@ export function checkUaDatabase(
   }
 
   // First check the official database
+  // Search engines and link previews must receive exactly what a browser receives
   const dbMatch = matchUserAgent(userAgent);
-  if (dbMatch) {
+  if (dbMatch && dbMatch.entry.category !== "traditional-crawler") {
     return { matched: true, match: dbMatch, signals: ["ua-database"] };
   }
 

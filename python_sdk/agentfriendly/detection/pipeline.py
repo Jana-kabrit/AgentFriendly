@@ -70,8 +70,8 @@ async def run_detection_pipeline(
     agent_category = None
     if ua_result.matched and ua_result.match:
         all_signals.extend(ua_result.signals)
-        matched_agent = ua_result.match.entry
-        agent_category = ua_result.match.entry.category
+        matched_agent = ua_result.match
+        agent_category = ua_result.match.category
 
     # -------------------------------------------------------------------------
     # Signal 3: Header Heuristics

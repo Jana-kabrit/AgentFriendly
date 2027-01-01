@@ -16,3 +16,4 @@ ADRs are numbered sequentially and never deleted — superseded ADRs are marked 
 | [ADR-006](./ADR-006-independent-tool-versioning.md) | Independent Tool API Versioning                     | Accepted |
 | [ADR-007](./ADR-007-middleware-first.md)            | Middleware-First Architecture                       | Accepted |
 | [ADR-008](./ADR-008-proactive-markdown.md)          | Proactive Markdown with Configurable Trust Tier     | Accepted |
+| [ADR-013](./ADR-013-conformance-fixtures.md)        | Two SDKs, One Set of Expectations                   | Accepted |
