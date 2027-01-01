@@ -37,9 +37,23 @@ describe("defaults", () => {
 });
 
 describe("a configuration that cannot work is refused at startup", () => {
+  const facilitator = { url: "https://facilitator.example" };
   it.each<[string, AgentFriendlyConfig]>([
     ["tokenSecret", { multiTenancy: { enabled: true } }],
     ["tokenSecret", { multiTenancy: { enabled: true, tokenSecret: "short" } }],
+    ["walletAddress", { monetization: { enabled: true, facilitator } }],
+    ["facilitator", { monetization: { enabled: true, walletAddress: "0x1" } }],
+    [
+      "Invalid price",
+      {
+        monetization: {
+          enabled: true,
+          walletAddress: "0x1",
+          facilitator,
+          routes: { "/a": { price: "free" } },
+        },
+      },
+    ],
     ["maxRequests", { access: { rateLimit: { maxRequests: 0 } } }],
     ["windowSeconds", { access: { rateLimit: { maxRequests: 1, windowSeconds: 0 } } }],
     [

@@ -1,275 +1,276 @@
-import micromatch from "micromatch";
+import { X402Facilitator } from "./facilitator.js";
+import {
+  findMatchingPricing,
+  isExemptFromPayment,
+  parsePrice,
+  USDC_DEPLOYMENTS,
+} from "./pricing.js";
 
+import type {
+  PaymentPayload,
+  PaymentRequirements,
+  SettlementResponse,
+  VerifiedPayment,
+} from "./payment-types.js";
 import type { AgentContext } from "../types/agent-context.js";
 import type { HandledResponse } from "../types/agent-response.js";
 import type { MonetizationConfig, X402RouteConfig } from "../types/config.js";
 
 /**
- * Layer 7 — x402 Payment Middleware
+ * Layer 7 — x402 Payments
  *
- * Implements the x402 protocol (HTTP 402 Payment Required) for autonomous
- * agent micropayments via USDC stablecoins on Base/Solana.
+ * Implements the resource-server side of x402 v2 over HTTP:
  *
- * The x402 flow:
- * 1. Agent requests a paid route with no X-Payment header
- * 2. SDK responds 402 with machine-readable payment terms
- * 3. Agent constructs and signs a USDC transaction
- * 4. Agent retries with X-Payment: <base64-signed-tx>
- * 5. SDK verifies the payment proof cryptographically (no network call)
- * 6. If valid, the request proceeds to the route handler
+ * 1. a request without payment gets 402 and the price in the PAYMENT-REQUIRED header
+ * 2. the agent signs a USDC transfer and retries with a PAYMENT-SIGNATURE header
+ * 3. the facilitator verifies the payment, and the request goes on to the route handler
+ * 4. once the handler has succeeded, the payment is settled and the receipt is returned in
+ *    the PAYMENT-RESPONSE header
  *
- * Payment verification is self-contained — no blockchain RPC call needed.
- * The signed transaction payload contains all information needed to verify
- * the amount, recipient, and currency match the required payment terms.
+ * An agent is therefore never charged for a request that failed, and never receives
+ * content for a payment that did not settle.
  *
- * References:
- * - x402 spec: https://x402.org
- * - Base USDC contract: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
- * - Solana USDC: EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+ * Reference: https://github.com/x402-foundation/x402/tree/main/specs
  */
 
-/** USDC contract addresses by network. */
-const USDC_CONTRACTS = {
-  "base-mainnet": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  "base-sepolia": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  "solana-mainnet": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-} as const;
+const X402_VERSION = 2;
+/** How long a signed payment stays valid, which bounds the time a handler may take. */
+const MAX_TIMEOUT_SECONDS = 120;
 
-/** USDC decimal places (6 for EVM chains, 6 for Solana). */
-const USDC_DECIMALS = 6;
+/** What the payment layer decided about a request. */
+export type PaymentDecision =
+  | { readonly outcome: "not-required" }
+  | {
+      readonly outcome: "refused";
+      readonly response: HandledResponse;
+      readonly price: X402RouteConfig;
+    }
+  | { readonly outcome: "verified"; readonly payment: VerifiedPayment };
 
-/**
- * Convert a human-readable price string to USDC base units (microUSDC).
- * Input: "$0.001" or "0.001" → output: 1000 (0.001 × 10^6)
- */
-function parsePriceToMicroUsdc(price: string | number): number {
-  const numStr = typeof price === "string" ? price.replace("$", "") : String(price);
-  return Math.round(Number(numStr) * Math.pow(10, USDC_DECIMALS));
-}
+/** A settled payment, or the response to send instead of the content. */
+export type SettlementResult =
+  | { readonly settled: true; readonly receiptHeaders: Readonly<Record<string, string>> }
+  | { readonly settled: false; readonly response: HandledResponse };
 
-/**
- * Find the pricing config for the current request path and method.
- * Matches route patterns in the format "METHOD /path/pattern".
- * Returns null if no pricing rule matches.
- */
-export function findMatchingPricing(
-  method: string,
-  path: string,
-  routes: Record<string, X402RouteConfig>,
-  exempt: string[],
-): X402RouteConfig | null {
-  // Check exemptions first
-  for (const exemptPattern of exempt) {
-    if (path.includes(exemptPattern) || micromatch.isMatch(path, exemptPattern)) {
-      return null;
+export class X402PaymentGate {
+  private readonly facilitator: X402Facilitator | null;
+
+  constructor(private readonly config: MonetizationConfig) {
+    this.facilitator = config.facilitator ? new X402Facilitator(config.facilitator) : null;
+  }
+
+  /**
+   * Decide whether a request may proceed.
+   *
+   * @param url - Absolute URL of the requested resource
+   * @param toolPricing - Price of the tool being called, used when no route price applies
+   */
+  async check(
+    context: AgentContext,
+    url: string,
+    toolPricing: X402RouteConfig | null = null,
+  ): Promise<PaymentDecision> {
+    if (!this.config.enabled || !context.isAgent) return { outcome: "not-required" };
+    if (isExemptFromPayment(context, this.config.exempt)) return { outcome: "not-required" };
+
+    const price =
+      findMatchingPricing(context.method, context.path, this.config.routes ?? {}) ?? toolPricing;
+    if (!price) return { outcome: "not-required" };
+
+    const { tollbit } = this.config;
+    if (tollbit) {
+      return {
+        outcome: "refused",
+        response: tollbitRedirect(url, tollbit.paywallSubdomain),
+        price,
+      };
+    }
+
+    try {
+      return await this.checkPayment(context, url, price);
+    } catch (error) {
+      console.error("[@agent-friendly/core] Payment could not be verified:", error);
+      return { outcome: "refused", response: serviceUnavailable(), price };
     }
   }
 
-  for (const [routePattern, pricing] of Object.entries(routes)) {
-    // Route pattern format: "GET /api/**" or "/api/**" (method optional)
-    const parts = routePattern.trim().split(/\s+/, 2);
-    let patternMethod: string | null = null;
-    let patternPath: string;
+  private async checkPayment(
+    context: AgentContext,
+    url: string,
+    price: X402RouteConfig,
+  ): Promise<PaymentDecision> {
+    const requirements = await this.buildRequirements(price);
+    const refuse = (status: 400 | 402, reason: string): PaymentDecision => ({
+      outcome: "refused",
+      response: paymentRequired({ status, reason, url, price, requirements }),
+      price,
+    });
 
-    if (parts.length === 2 && parts[0] && /^[A-Z]+$/.test(parts[0])) {
-      patternMethod = parts[0];
-      patternPath = parts[1] ?? "";
-    } else {
-      patternPath = parts[0] ?? "";
+    const paymentHeader = context.headers["payment-signature"];
+    if (!paymentHeader) return refuse(402, "PAYMENT-SIGNATURE header is required");
+
+    const payload = decodePayload(paymentHeader);
+    if (!payload) return refuse(400, "PAYMENT-SIGNATURE header is not a valid x402 v2 payload");
+    if (!acceptsRequirements(payload, requirements)) {
+      return refuse(402, "Payment does not match the requirements for this resource");
     }
 
-    // Check method match (if specified)
-    if (patternMethod && patternMethod !== method.toUpperCase()) continue;
-
-    // Check path match (glob pattern)
-    if (micromatch.isMatch(path, patternPath)) {
-      return pricing;
-    }
+    const payment: VerifiedPayment = { payload, requirements };
+    const { invalidReason } = await this.requireFacilitator().verify(payment);
+    return invalidReason === null ? { outcome: "verified", payment } : refuse(402, invalidReason);
   }
 
-  return null;
+  /** Execute a verified payment after the response has been produced. */
+  async settle(payment: VerifiedPayment, url: string): Promise<SettlementResult> {
+    const { requirements } = payment;
+    let settlement: SettlementResponse;
+    try {
+      settlement = await this.requireFacilitator().settle(payment);
+    } catch (error) {
+      console.error("[@agent-friendly/core] Payment could not be settled:", error);
+      return { settled: false, response: serviceUnavailable() };
+    }
+
+    const receiptHeaders = { "PAYMENT-RESPONSE": encodeBase64Json(settlement) };
+    if (settlement.success === true) return { settled: true, receiptHeaders };
+
+    const response = paymentRequired({
+      status: 402,
+      reason: settlement.errorReason ?? "Payment settlement failed",
+      url,
+      requirements,
+    });
+    return {
+      settled: false,
+      response: { ...response, headers: { ...response.headers, ...receiptHeaders } },
+    };
+  }
+
+  private async buildRequirements(price: X402RouteConfig): Promise<PaymentRequirements> {
+    const networkName = price.network ?? this.config.network ?? "base-mainnet";
+    const deployment = USDC_DEPLOYMENTS[networkName];
+    const isSolana = deployment.network.startsWith("solana:");
+    return {
+      scheme: "exact",
+      network: deployment.network,
+      amount: String(parsePrice(price.price)),
+      asset: deployment.asset,
+      payTo: price.to ?? this.config.walletAddress ?? "",
+      maxTimeoutSeconds: MAX_TIMEOUT_SECONDS,
+      extra: isSolana
+        ? await this.requireFacilitator().requiredExtra(deployment.network)
+        : deployment.signingDomain,
+    };
+  }
+
+  private requireFacilitator(): X402Facilitator {
+    if (!this.facilitator) throw new Error("monetization.facilitator is not configured");
+    return this.facilitator;
+  }
 }
 
-/**
- * Generate a 402 Payment Required response with machine-readable x402 payment terms.
- * This is returned to agents that hit a paid route without providing payment.
- */
-export function generate402Response(
-  config: MonetizationConfig,
-  pricing: X402RouteConfig,
-  _path: string,
-): HandledResponse {
-  const walletAddress = pricing.to ?? config.walletAddress ?? "";
-  const network = pricing.network ?? config.network ?? "base-mainnet";
-  const amountMicroUsdc = parsePriceToMicroUsdc(pricing.price);
-  const usdcContract =
-    USDC_CONTRACTS[network as keyof typeof USDC_CONTRACTS] ?? USDC_CONTRACTS["base-mainnet"];
+/** The client has to accept exactly what the server asks for. */
+function acceptsRequirements(payload: PaymentPayload, requirements: PaymentRequirements): boolean {
+  const { accepted } = payload;
+  const isSameAddress = (first: unknown, second: string): boolean =>
+    String(first).toLowerCase() === second.toLowerCase();
+  return (
+    accepted.scheme === requirements.scheme &&
+    accepted.network === requirements.network &&
+    accepted.amount === requirements.amount &&
+    isSameAddress(accepted.asset, requirements.asset) &&
+    isSameAddress(accepted.payTo, requirements.payTo)
+  );
+}
 
-  const paymentTerms = {
-    version: "1",
-    accepts: [
-      {
-        scheme: "exact",
-        network,
-        maxAmountRequired: String(amountMicroUsdc),
-        to: walletAddress,
-        asset: usdcContract,
-        extra: { name: "USDC", version: "2" },
-      },
-    ],
-    error: "X-PAYMENT header is required to access this resource",
+function decodePayload(header: string): PaymentPayload | null {
+  try {
+    const bytes = Uint8Array.from(atob(header), (character) => character.charCodeAt(0));
+    const decoded = JSON.parse(new TextDecoder().decode(bytes)) as PaymentPayload | null;
+    const isPayload =
+      decoded?.x402Version === X402_VERSION &&
+      typeof decoded.accepted === "object" &&
+      decoded.accepted !== null &&
+      typeof decoded.payload === "object" &&
+      decoded.payload !== null;
+    return isPayload ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
+function encodeBase64Json(value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+}
+
+/** A 402 (or 400) response with the terms in the header and an explanation in the body. */
+function paymentRequired(options: {
+  readonly status: 400 | 402;
+  readonly reason: string;
+  readonly url: string;
+  readonly price?: X402RouteConfig;
+  readonly requirements: PaymentRequirements;
+}): HandledResponse {
+  const { status, reason, url, price, requirements } = options;
+  const terms = {
+    x402Version: X402_VERSION,
+    error: reason,
+    resource: { url, ...(price?.description ? { description: price.description } : {}) },
+    accepts: [requirements],
   };
-
-  const humanReadableAmount = (amountMicroUsdc / Math.pow(10, USDC_DECIMALS)).toFixed(4);
-
-  const markdownBody = [
-    `# Payment Required`,
-    ``,
-    `This endpoint requires payment to access.`,
-    ``,
-    `**Price**: \$${humanReadableAmount} USDC per request`,
-    `**Network**: ${network}`,
-    `**Protocol**: [x402](https://x402.org) — open internet-native micropayments`,
-    ``,
-    `## How to Pay`,
-    ``,
-    `1. Ensure your agent has a USDC wallet on ${network}`,
-    `2. The x402 protocol handles payment automatically for compatible agents`,
-    `3. Retry this request with the \`X-Payment\` header set to your signed payment proof`,
-    ``,
-    `## For Developers`,
-    ``,
-    `If your agent doesn't support x402 yet, see [x402.org/agent-integration](https://x402.org/agent-integration).`,
-    ``,
-    ...(pricing.description ? [`*${pricing.description}*`, ``] : []),
-  ].join("\n");
-
+  const lines = [
+    "# Payment Required",
+    "",
+    reason,
+    "",
+    `- **Price**: $${Number(requirements.amount) / 1_000_000} USDC per request`,
+    `- **Network**: ${requirements.network}`,
+    "- **Protocol**: [x402](https://x402.org) version 2",
+    "",
+    "The exact terms are in the PAYMENT-REQUIRED header. An x402 client pays automatically:",
+    "it signs a transfer and repeats the request with a PAYMENT-SIGNATURE header.",
+    ...(price?.description ? ["", price.description] : []),
+    "",
+  ];
   return {
     handled: true,
-    status: 402,
+    status,
     headers: {
       "Content-Type": "text/markdown; charset=utf-8",
-      "Accept-Payment": "x402/v1",
-      "X-Payment-Required": JSON.stringify(paymentTerms),
+      "Cache-Control": "no-store",
+      "PAYMENT-REQUIRED": encodeBase64Json(terms),
     },
-    body: markdownBody,
+    body: lines.join("\n"),
     contentType: "text/markdown",
   };
 }
 
-/** Result of verifying an x402 payment proof. */
-export interface PaymentVerificationResult {
-  readonly valid: boolean;
-  readonly amountUsdc: number;
-  readonly network: string;
-  readonly proofHash: string;
-  readonly errorReason: string | null;
+function serviceUnavailable(): HandledResponse {
+  return {
+    handled: true,
+    status: 503,
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": "30",
+    },
+    body: "# Payment Service Unavailable\n\nThe payment could not be confirmed. Repeat the request with the same payment: it can only be charged once.\n",
+    contentType: "text/markdown",
+  };
 }
 
-/**
- * Verify the X-Payment header proof for a paid route request.
- *
- * IMPORTANT: Full cryptographic x402 verification requires the x402 payment
- * library (from coinbase/x402) which does the on-chain state check.
- * This implementation performs the structural verification (shape, amount, recipient)
- * and delegates on-chain verification to the external library when available.
- *
- * In the absence of the external library (development/testing), structural
- * verification is performed and a warning is logged.
- */
-export async function verifyPaymentProof(
-  paymentHeader: string,
-  requiredPricing: X402RouteConfig,
-  walletAddress: string,
-): Promise<PaymentVerificationResult> {
-  try {
-    // Decode the base64-encoded payment proof
-    const decodedJson = Buffer.from(paymentHeader, "base64").toString("utf-8");
-    const proof = JSON.parse(decodedJson) as Record<string, unknown>;
-
-    const network = (proof["network"] as string) ?? "";
-    const to = (proof["to"] as string) ?? "";
-    const amount = Number(proof["amount"] ?? 0);
-    const amountUsdc = amount / Math.pow(10, USDC_DECIMALS);
-
-    // Structural checks
-    const requiredAmount = parsePriceToMicroUsdc(requiredPricing.price);
-    const requiredTo = (requiredPricing.to ?? walletAddress).toLowerCase();
-    const requiredNetwork = requiredPricing.network ?? "base-mainnet";
-
-    if (to.toLowerCase() !== requiredTo) {
-      return {
-        valid: false,
-        amountUsdc: 0,
-        network: "",
-        proofHash: "",
-        errorReason: "wrong-recipient",
-      };
-    }
-    if (amount < requiredAmount) {
-      return {
-        valid: false,
-        amountUsdc,
-        network,
-        proofHash: "",
-        errorReason: "insufficient-amount",
-      };
-    }
-    if (network !== requiredNetwork) {
-      return { valid: false, amountUsdc, network, proofHash: "", errorReason: "wrong-network" };
-    }
-
-    // Generate a short hash for analytics (first 16 chars of a simple hash)
-    const proofHash = paymentHeader.slice(0, 16);
-
-    return { valid: true, amountUsdc, network, proofHash, errorReason: null };
-  } catch (error) {
-    return {
-      valid: false,
-      amountUsdc: 0,
-      network: "",
-      proofHash: "",
-      errorReason: `parse-error: ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
-}
-
-/**
- * Main monetization middleware entry point.
- * Returns:
- * - A 402 HandledResponse if payment is required but not provided/invalid
- * - null if the route is not monetized, or payment was verified successfully
- */
-export async function checkMonetization(
-  context: AgentContext,
-  config: MonetizationConfig,
-): Promise<HandledResponse | null> {
-  if (!config.enabled || !context.isAgent) return null;
-
-  const routes = config.routes ?? {};
-  const exempt = config.exempt ?? [];
-
-  const pricing = findMatchingPricing(context.method, context.path, routes, exempt);
-  if (!pricing) return null;
-
-  const paymentHeader = context.headers["x-payment"];
-
-  // No payment header — issue the challenge
-  if (!paymentHeader) {
-    return generate402Response(config, pricing, context.path);
-  }
-
-  // Payment header present — verify it
-  const verificationResult = await verifyPaymentProof(
-    paymentHeader,
-    pricing,
-    config.walletAddress ?? "",
-  );
-
-  if (!verificationResult.valid) {
-    return generate402Response(config, pricing, context.path);
-  }
-
-  // Payment verified — allow the request through
-  return null;
+/** Send the agent to the site's TollBit paywall, which takes over licensing and payment. */
+function tollbitRedirect(url: string, paywallSubdomain: string): HandledResponse {
+  const { pathname, search } = new URL(url);
+  return {
+    handled: true,
+    status: 302,
+    headers: {
+      Location: `https://${paywallSubdomain}${pathname}${search}`,
+      "Cache-Control": "no-store",
+    },
+    body: null,
+    contentType: "text/plain",
+  };
 }

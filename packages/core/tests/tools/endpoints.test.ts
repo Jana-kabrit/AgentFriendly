@@ -217,11 +217,41 @@ describe("versions", () => {
   });
 });
 
-describe("masking", () => {
+describe("masking and payment", () => {
   it("masks tool results when the privacy layer is on", async () => {
     const sdk = new AgentFriendlyMiddleware({ privacy: { enabled: true } });
     sdk.registerTool({ tool: "contact", description: "" }, () => ({ mail: "jane@corp.example" }));
     expect((await call(sdk, "/agent/tools/contact")).body).toEqual({ mail: "[EMAIL]" });
+  });
+
+  it("asks for payment before running a priced tool", async () => {
+    const handler = vi.fn(() => "result");
+    const sdk = new AgentFriendlyMiddleware({
+      monetization: {
+        enabled: true,
+        walletAddress: "0xabc",
+        facilitator: { url: "https://facilitator.example" },
+      },
+    });
+    const pricing = { model: "per-request", amount: 0.25 } as const;
+    sdk.registerTool({ tool: "analyze", description: "Analysis", pricing }, handler);
+    const response = await sdk.handle(
+      agentRequest("/agent/tools/analyze", { body: {} }),
+      siteHandler,
+    );
+    expect(response.status).toBe(402);
+    const terms = JSON.parse(atob(response.headers.get("payment-required") ?? "")) as {
+      accepts: Array<{ amount: string }>;
+    };
+    expect(terms.accepts[0]?.amount).toBe("250000");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("rejects a price without an amount when the tool is registered", () => {
+    const pricing = { model: "per-request" } as const;
+    expect(() =>
+      new AgentFriendlyMiddleware().registerTool({ tool: "x", description: "", pricing }, vi.fn()),
+    ).toThrow("Invalid price");
   });
 });
 

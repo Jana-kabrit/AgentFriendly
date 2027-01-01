@@ -17,6 +17,7 @@ ADRs are numbered sequentially and never deleted — superseded ADRs are marked 
 | [ADR-007](./ADR-007-middleware-first.md)            | Middleware-First Architecture                                   | Accepted              |
 | [ADR-008](./ADR-008-proactive-markdown.md)          | Proactive Markdown with Configurable Trust Tier                 | Accepted              |
 | [ADR-009](./ADR-009-trusted-signature-agents.md)    | Verified Means Signed by an Operator the Site Trusts            | Accepted              |
+| [ADR-010](./ADR-010-x402-facilitator.md)            | Payments Are Verified by a Facilitator and Settled Last         | Accepted              |
 | [ADR-011](./ADR-011-analytics-adapters.md)          | Analytics Are Off by Default, With a Webhook and an Interface   | Accepted              |
 | [ADR-012](./ADR-012-markdown-conversion.md)         | One Faithful Converter, and Markdown Stays Out of Shared Caches | Accepted              |
 | [ADR-013](./ADR-013-conformance-fixtures.md)        | Two SDKs, One Set of Expectations                               | Accepted              |
