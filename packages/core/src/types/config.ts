@@ -437,11 +437,10 @@ export interface AgentFriendlyConfig {
   debug?: boolean;
 
   /**
-   * The trust tier at or above which agent-specific processing is applied.
-   * Requests below this tier are treated as human.
-   * Default: "known-agent"
+   * Lowest tier that access rules, rate limits and prices apply to. Requests below it pass
+   * like those of people. Default: "suspected-agent"
    */
-  minAgentTier?: TrustTier;
+  minAgentTier?: Exclude<TrustTier, "human">;
 }
 
 /** A section whose options all have a value, except the ones named. */
@@ -453,7 +452,7 @@ type Resolved<Section, OptionalKeys extends keyof Section = never> = Required<
 /** Configuration with defaults applied. Options without a sensible default stay optional. */
 export interface ResolvedConfig {
   debug: boolean;
-  minAgentTier: TrustTier;
+  minAgentTier: Exclude<TrustTier, "human">;
   detection: Resolved<DetectionConfig, "clawdentityRegistryUrl">;
   discovery: Resolved<DiscoveryConfig, "siteUrl" | "converseEndpoint">;
   content: Resolved<ContentConfig>;

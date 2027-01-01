@@ -143,12 +143,12 @@ export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}):
     const response = NextResponse.next();
 
     // Inject all agent response headers
-    for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
+    for (const [key, value] of Object.entries(result.instructions.headers)) {
       response.headers.set(key, value);
     }
 
     // Signal to route handlers that markdown conversion is desired
-    if (result.contentInstructions.convertToMarkdown) {
+    if (result.instructions.convertToMarkdown) {
       response.headers.set("x-agentfriendly-convert-markdown", "1");
     }
 

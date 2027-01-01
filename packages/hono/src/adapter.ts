@@ -102,21 +102,21 @@ export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}):
     }
 
     // Inject agent headers into the response
-    for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
+    for (const [key, value] of Object.entries(result.instructions.headers)) {
       c.header(key, value);
     }
 
     await next();
 
     // Post-response: convert HTML to markdown if needed
-    if (result.contentInstructions.convertToMarkdown) {
+    if (result.instructions.convertToMarkdown) {
       const responseContentType = c.res.headers.get("content-type") ?? "";
       if (responseContentType.includes("text/html")) {
         const htmlBody = await c.res.text();
         const { markdown, estimatedTokens } = await convertResponseToMarkdown(
           htmlBody,
           agentRequest.url,
-          result.contentInstructions.additionalStripSelectors,
+          sdk.config.content.stripSelectors,
         );
 
         c.res = new Response(markdown, {
@@ -128,7 +128,7 @@ export function createAgentFriendlyMiddleware(config: AgentFriendlyConfig = {}):
         });
 
         // Re-apply agent headers to the new response
-        for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
+        for (const [key, value] of Object.entries(result.instructions.headers)) {
           c.res.headers.set(key, value);
         }
       }

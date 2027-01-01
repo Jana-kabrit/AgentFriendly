@@ -14,7 +14,7 @@ const MIN_TOKEN_SECRET_BYTES = 32;
 export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig {
   const resolved: ResolvedConfig = {
     debug: config.debug ?? false,
-    minAgentTier: config.minAgentTier ?? "known-agent",
+    minAgentTier: config.minAgentTier ?? "suspected-agent",
     detection: {
       proactiveMarkdown: "known",
       customAgents: [],

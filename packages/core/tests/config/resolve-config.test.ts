@@ -57,6 +57,31 @@ describe("a configuration that cannot work is refused at startup", () => {
   });
 });
 
+describe("minAgentTier", () => {
+  const access = { deny: ["/admin/**"] };
+  const curl = agentRequest("/admin/users", { headers: { "user-agent": "curl/8.4.0" } });
+
+  it("applies rules to unknown clients by default", async () => {
+    const { earlyResponse } = await new AgentFriendlyMiddleware({ access }).process(curl);
+    expect(earlyResponse?.status).toBe(403);
+  });
+
+  it("can limit rules to known agents", async () => {
+    const sdk = new AgentFriendlyMiddleware({ access, minAgentTier: "known-agent" });
+    expect((await sdk.process(curl)).earlyResponse).toBeNull();
+    expect((await sdk.process(agentRequest("/admin/users"))).earlyResponse?.status).toBe(403);
+  });
+});
+
+describe("AgentFriendlyMiddleware.from", () => {
+  it("accepts a configuration or an instance", () => {
+    const sdk = new AgentFriendlyMiddleware();
+    expect(AgentFriendlyMiddleware.from(sdk)).toBe(sdk);
+    expect(AgentFriendlyMiddleware.from({ debug: true }).config.debug).toBe(true);
+    expect(AgentFriendlyMiddleware.from().config.debug).toBe(false);
+  });
+});
+
 describe("custom agents", () => {
   it("are recognised by prefix", async () => {
     const sdk = new AgentFriendlyMiddleware({ detection: { customAgents: ["acme-bot/"] } });

@@ -111,16 +111,16 @@ export function createH3Middleware(config: AgentFriendlyConfig = {}): EventHandl
     }
 
     // Inject agent response headers
-    for (const [key, value] of Object.entries(result.contentInstructions.agentHeaders)) {
+    for (const [key, value] of Object.entries(result.instructions.headers)) {
       setResponseHeader(event, key, value);
     }
 
     // Signal to downstream handlers whether to convert HTML→markdown
-    if (result.contentInstructions.convertToMarkdown) {
+    if (result.instructions.convertToMarkdown) {
       event.context["agentFriendlyConvert"] = {
         enabled: true,
         requestUrl: agentRequest.url,
-        stripSelectors: result.contentInstructions.additionalStripSelectors,
+        stripSelectors: sdk.config.content.stripSelectors,
       };
     }
 

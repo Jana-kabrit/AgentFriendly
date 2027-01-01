@@ -1,12 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { evaluatePolicy, meetsMinimumTier } from "./access/policy-engine.js";
-import { InMemoryRateLimiter, getRateLimitKey } from "./access/rate-limiter.js";
+import { getRateLimitKey, InMemoryRateLimiter } from "./access/rate-limiter.js";
 import { resolveConfig } from "./config.js";
 import {
-  shouldServeMarkdown,
-  isExcludedFromMarkdown,
   buildAgentResponseHeaders,
+  isExcludedFromMarkdown,
+  shouldServeMarkdown,
 } from "./content/negotiator.js";
 import { runDetectionPipeline } from "./detection/pipeline.js";
 import {
@@ -19,6 +19,8 @@ import {
 } from "./discovery/index.js";
 import { checkMonetization } from "./monetization/x402.js";
 import { validateDelegationToken } from "./multitenancy/token-issuer.js";
+import { shouldMaskPii } from "./privacy/masker.js";
+import { rewriteResponse, toWebResponse } from "./response.js";
 import { ToolRegistry } from "./tools/registry.js";
 import { InMemoryTaskQueue } from "./tools/task-queue.js";
 
@@ -29,45 +31,17 @@ import type { HandledResponse } from "./types/agent-response.js";
 import type { AgentFriendlyConfig, ResolvedConfig } from "./types/config.js";
 import type { ToolDefinition } from "./types/tool-definition.js";
 
-/**
- * Core Middleware Orchestrator
- *
- * This is the heart of the SDK. It composes all 8 layers into a single
- * async function that processes each incoming request.
- *
- * Execution order:
- * 0. Detection pipeline → AgentContext
- * (if agent request:)
- *   1. Multi-tenancy: validate delegation token → inject TenantContext
- *   2. Discovery: serve static discovery files (llms.txt, agent.json, etc.)
- *   3. Access control: evaluate policy + rate limit
- *   4. Monetization: x402 payment check
- *   5. Content negotiation: decide whether to serve markdown
- * (always:)
- *   6. Inject agent response headers (Content-Signal, debug headers)
- *   7. Return the decision
- *
- * The HTML→markdown conversion itself happens in the framework adapter,
- * after the route handler has produced the HTML response. The orchestrator
- * signals this via the content instructions.
- */
-
-/** AsyncLocalStorage for threading AgentContext through the request lifecycle. */
+/** Makes the AgentContext available to everything that runs while handling a request. */
 export const agentContextStorage = new AsyncLocalStorage<AgentContext>();
 
 /**
- * Get the AgentContext for the current async execution context.
- * Returns null if called outside of a request handler.
+ * Get the AgentContext of the request that is being handled, or null outside of one.
  *
  * @example
  * ```typescript
- * import { getAgentContext } from "@agent-friendly/core"
- *
- * export async function GET(request: Request) {
- *   const ctx = getAgentContext()
- *   if (ctx?.isAgent) {
- *     // Customize response for agent
- *   }
+ * const context = getAgentContext();
+ * if (context?.isAgent) {
+ *   // Customize the response for agents
  * }
  * ```
  */
@@ -75,207 +49,119 @@ export function getAgentContext(): AgentContext | null {
   return agentContextStorage.getStore() ?? null;
 }
 
-/** Indicates whether the content layer should convert the route response to markdown. */
-export interface ContentInstructions {
+/** What to do with the response of the route handler. */
+export interface ResponseInstructions {
+  /** Convert an HTML body to markdown. */
   readonly convertToMarkdown: boolean;
-  readonly requestUrl: string;
-  readonly additionalStripSelectors: string[];
-  readonly agentHeaders: Record<string, string>;
+  /** Mask personal data in a text or JSON body. */
+  readonly maskPii: boolean;
+  /** The page has a markdown version, so HTML responses need `Vary: Accept`. */
+  readonly variesByAccept: boolean;
+  /** Headers to add to the response. */
+  readonly headers: Readonly<Record<string, string>>;
 }
 
-/** Full result returned by the orchestrator for a single request. */
-export interface OrchestratorResult {
-  /** The resolved agent context (always populated, even for human requests). */
+/** The decision of the pipeline about a request. */
+export interface ProcessResult {
+  /** Who is asking. Always present, also for people. */
   readonly context: AgentContext;
-  /**
-   * If non-null, the orchestrator is serving this response directly.
-   * The framework adapter must return this response immediately, without
-   * calling the route handler.
-   */
+  /** URL of the request, for links. */
+  readonly url: string;
+  /** If set, send this response and do not call the route handler. */
   readonly earlyResponse: HandledResponse | null;
-  /**
-   * Instructions for the content layer, to be applied after the route handler runs.
-   * Only meaningful when earlyResponse is null.
-   */
-  readonly contentInstructions: ContentInstructions;
+  /** How to finish the response of the route handler. */
+  readonly instructions: ResponseInstructions;
 }
 
+/** Leaves the response as it is. */
+const NO_INSTRUCTIONS: ResponseInstructions = {
+  convertToMarkdown: false,
+  maskPii: false,
+  variesByAccept: false,
+  headers: {},
+};
+
+/**
+ * Core Middleware Orchestrator
+ *
+ * Composes the layers into two steps that every framework adapter calls:
+ *
+ * 1. `process()` runs before the route handler and decides who is asking and whether the
+ *    request may proceed
+ * 2. `finalize()` runs after the route handler and turns its response into what the agent
+ *    should receive
+ *
+ * Adapters for frameworks with Web-standard requests call `handle()`, which does both.
+ */
 export class AgentFriendlyMiddleware {
   readonly config: ResolvedConfig;
-  readonly toolRegistry: ToolRegistry;
+  readonly toolRegistry = new ToolRegistry();
   readonly taskQueue: InMemoryTaskQueue;
+
   private readonly rateLimiter: InMemoryRateLimiter | null;
-  private readonly discoveryFiles: DiscoveryFiles;
 
   constructor(userConfig: AgentFriendlyConfig = {}) {
     this.config = resolveConfig(userConfig);
-    this.toolRegistry = new ToolRegistry();
-    this.taskQueue = new InMemoryTaskQueue(this.config.tools.resultRetentionSeconds);
+    const { access, tools } = this.config;
 
-    // Initialize rate limiter if configured
-    this.rateLimiter = this.config.access.rateLimit
-      ? new InMemoryRateLimiter(
-          this.config.access.rateLimit.maxRequests,
-          this.config.access.rateLimit.windowSeconds ?? 60,
-        )
+    this.rateLimiter = access.rateLimit
+      ? new InMemoryRateLimiter(access.rateLimit.maxRequests, access.rateLimit.windowSeconds)
       : null;
-
-    // Pre-generate discovery files (these are regenerated when tools are registered)
-    this.discoveryFiles = this.buildDiscoveryFiles([]);
+    this.taskQueue = new InMemoryTaskQueue(tools.resultRetentionSeconds);
   }
 
-  /** Register a tool with its handler. Regenerates discovery files. */
+  /** Accept either a configuration or an existing instance, as adapters do. */
+  static from(
+    configOrInstance: AgentFriendlyConfig | AgentFriendlyMiddleware = {},
+  ): AgentFriendlyMiddleware {
+    return configOrInstance instanceof AgentFriendlyMiddleware
+      ? configOrInstance
+      : new AgentFriendlyMiddleware(configOrInstance);
+  }
+
+  /** Register a tool with its handler, so that it is listed in the discovery files. */
   registerTool(definition: ToolDefinition, handler: Parameters<ToolRegistry["register"]>[1]): void {
     this.toolRegistry.register(definition, handler);
-    // Discovery files are rebuilt on the next request (lazy evaluation)
   }
 
-  /** Build all discovery files from current state. */
-  private buildDiscoveryFiles(tools: readonly ToolDefinition[]): DiscoveryFiles {
-    const siteDomain = "localhost"; // Framework adapters override this with the actual domain
-    const llmsCfg = this.config.discovery.llmsTxt;
-    const llmsTxtConfig = llmsCfg === false ? {} : (llmsCfg ?? {});
+  // -------------------------------------------------------------------------
+  // Before the route handler
+  // -------------------------------------------------------------------------
 
-    return {
-      llmsTxt: generateLlmsTxt({
-        siteDomain,
-        llmsTxtConfig,
-        toolEntries: tools.map((t) => ({
-          url: `/api/${t.tool}`,
-          description: t.description,
-          section: "API & Tools",
-        })),
-      }),
-      agentJson: generateAgentJson({
-        siteDomain,
-        siteName: llmsTxtConfig.title ?? "Agent-Friendly Site",
-        siteDescription: llmsTxtConfig.description ?? "An agent-friendly web application",
-        tools,
-        contentSignals: this.config.content.signals,
-        hasConverseEndpoint: this.config.discovery.converseEndpoint !== undefined,
-        hasTaskHandlers: this.toolRegistry.getAllTasks().length > 0,
-        toolsBasePath: this.config.tools.basePath,
-      }),
-      webagentsMd: generateWebagentsMd(tools),
-      agentToolsJson: generateAgentToolsJson(tools, siteDomain),
-      agentToolVersions: new Map(),
-    };
-  }
-
-  /**
-   * Process an incoming request through all 8 layers.
-   * Returns an OrchestratorResult the framework adapter uses to decide
-   * how to respond.
-   */
-  async process(request: AgentRequest): Promise<OrchestratorResult> {
-    // -----------------------------------------------------------------------
-    // Layers 0 and 8: who is asking, and on whose behalf
-    // -----------------------------------------------------------------------
+  /** Decide what happens to a request. */
+  async process(request: AgentRequest): Promise<ProcessResult> {
+    const { config } = this;
     const context = await this.identify(request);
 
-    // -----------------------------------------------------------------------
-    // Layer 1: Discovery File Serving (no tier restriction)
-    // -----------------------------------------------------------------------
-    if (isDiscoveryPath(request.path) && this.config.discovery.agentJson) {
-      const tools = this.toolRegistry.getAllTools();
-      const files = this.buildDiscoveryFiles(tools);
-      const discoveryResponse = serveDiscoveryFile(request.path, files, context, this.config.debug);
-      if (discoveryResponse) {
-        return {
-          context,
-          earlyResponse: discoveryResponse,
-          contentInstructions: noContentConversion(request.url),
-        };
-      }
-    }
+    const publicFile = this.serveDiscoveryFile(context);
+    if (publicFile) return this.respond(request, context, publicFile);
 
-    // For non-agent requests, return immediately with passthrough + minimal headers
     if (!context.isAgent) {
+      const variesByAccept = this.isConvertible(context);
       return {
-        context,
-        earlyResponse: null,
-        contentInstructions: noContentConversion(request.url),
+        ...this.passThrough(request, context),
+        instructions: { ...NO_INSTRUCTIONS, variesByAccept },
       };
     }
 
-    // -----------------------------------------------------------------------
-    // Layer 4: Access Control
-    // -----------------------------------------------------------------------
-    const policyResult = evaluatePolicy(context, this.config.access);
-
-    if (policyResult.decision === "deny") {
-      return {
-        context,
-        earlyResponse: {
-          handled: true,
-          status: 403,
-          headers: { "Content-Type": "text/markdown", "Cache-Control": "no-store" },
-          body: `# Access Denied\n\n${policyResult.reason}\n`,
-          contentType: "text/markdown",
-        },
-        contentInstructions: noContentConversion(request.url),
-      };
+    if (meetsMinimumTier(context.tier, config.minAgentTier)) {
+      const refusal =
+        this.enforceAccess(context) ??
+        this.enforceRateLimit(context) ??
+        (await checkMonetization(context, config.monetization));
+      if (refusal) return this.respond(request, context, refusal);
     }
 
-    // Rate limiting
-    const rateLimitConfig = this.config.access.rateLimit;
-    if (this.rateLimiter && rateLimitConfig) {
-      const key = getRateLimitKey(context, rateLimitConfig.keyBy);
-      const allowed = this.rateLimiter.check(key);
-      if (!allowed) {
-        const retryAfterSeconds = this.rateLimiter.secondsUntilAllowed(key);
-        return {
-          context,
-          earlyResponse: {
-            handled: true,
-            status: 429,
-            headers: {
-              "Content-Type": "text/markdown",
-              "Cache-Control": "no-store",
-              "Retry-After": String(retryAfterSeconds),
-            },
-            body: `# Rate Limit Exceeded\n\nThe limit is ${rateLimitConfig.maxRequests} requests per ${rateLimitConfig.windowSeconds ?? 60} seconds. Retry in ${retryAfterSeconds} seconds.\n`,
-            contentType: "text/markdown",
-          },
-          contentInstructions: noContentConversion(request.url),
-        };
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // Layer 7: Monetization (x402)
-    // -----------------------------------------------------------------------
-    if (this.config.monetization.enabled) {
-      const monetizationResponse = await checkMonetization(
-        context,
-        this.config.monetization as Parameters<typeof checkMonetization>[1],
-      );
-      if (monetizationResponse) {
-        return {
-          context,
-          earlyResponse: monetizationResponse,
-          contentInstructions: noContentConversion(request.url),
-        };
-      }
-    }
-
-    // -----------------------------------------------------------------------
-    // Layer 2: Content Negotiation Instructions
-    // -----------------------------------------------------------------------
-    const agentHeaders = buildAgentResponseHeaders(context, this.config.content, this.config.debug);
-
-    const willConvertMarkdown =
-      shouldServeMarkdown(context, this.config.content, this.config.detection.proactiveMarkdown) &&
-      !isExcludedFromMarkdown(context.path, this.config.content.excludeFromMarkdown);
-
+    const variesByAccept = this.isConvertible(context);
     return {
-      context,
-      earlyResponse: null,
-      contentInstructions: {
-        convertToMarkdown: willConvertMarkdown,
-        requestUrl: request.url,
-        additionalStripSelectors: this.config.content.stripSelectors,
-        agentHeaders,
+      ...this.passThrough(request, context),
+      instructions: {
+        convertToMarkdown:
+          variesByAccept &&
+          shouldServeMarkdown(context, config.content, config.detection.proactiveMarkdown),
+        maskPii: shouldMaskPii(context, config.privacy),
+        variesByAccept,
+        headers: buildAgentResponseHeaders(context, config.content, config.debug),
       },
     };
   }
@@ -318,6 +204,113 @@ export class AgentFriendlyMiddleware {
       `Acting for user ${tenantContext.userId} of tenant ${tenantContext.tenantId}`,
     );
   }
+
+  /** Layer 4: apply access policies. */
+  private enforceAccess(context: AgentContext): HandledResponse | null {
+    const { decision, reason } = evaluatePolicy(context, this.config.access);
+    if (decision === "allow") return null;
+    return refusal(403, "Access Denied", reason);
+  }
+
+  /** Layer 4: count the request against the rate limit. */
+  private enforceRateLimit(context: AgentContext): HandledResponse | null {
+    const { rateLimit } = this.config.access;
+    if (!this.rateLimiter || !rateLimit) return null;
+
+    const key = getRateLimitKey(context, rateLimit.keyBy);
+    if (this.rateLimiter.check(key)) return null;
+
+    const retryAfterSeconds = this.rateLimiter.secondsUntilAllowed(key);
+    return refusal(
+      429,
+      "Rate Limit Exceeded",
+      `The limit is ${rateLimit.maxRequests} requests per ${rateLimit.windowSeconds ?? 60} seconds. Retry in ${retryAfterSeconds} seconds.`,
+      { "Retry-After": String(retryAfterSeconds) },
+    );
+  }
+
+  /** Whether the page has a markdown version for clients that want one. */
+  private isConvertible(context: AgentContext): boolean {
+    const { markdown, excludeFromMarkdown } = this.config.content;
+    return markdown && !isExcludedFromMarkdown(context.path, excludeFromMarkdown);
+  }
+
+  /** Layer 1: serve a discovery file, whoever asks for it. */
+  private serveDiscoveryFile(context: AgentContext): HandledResponse | null {
+    if (!isDiscoveryPath(context.path) || !this.config.discovery.agentJson) return null;
+    const files = this.buildDiscoveryFiles(this.toolRegistry.getAllTools());
+    return serveDiscoveryFile(context.path, files, context, this.config.debug);
+  }
+
+  /** Build all discovery files from current state. */
+  private buildDiscoveryFiles(tools: readonly ToolDefinition[]): DiscoveryFiles {
+    const siteDomain = "localhost"; // Framework adapters override this with the actual domain
+    const llmsCfg = this.config.discovery.llmsTxt;
+    const llmsTxtConfig = llmsCfg === false ? {} : (llmsCfg ?? {});
+
+    return {
+      llmsTxt: generateLlmsTxt({
+        siteDomain,
+        llmsTxtConfig,
+        toolEntries: tools.map((t) => ({
+          url: `/api/${t.tool}`,
+          description: t.description,
+          section: "API & Tools",
+        })),
+      }),
+      agentJson: generateAgentJson({
+        siteDomain,
+        siteName: llmsTxtConfig.title ?? "Agent-Friendly Site",
+        siteDescription: llmsTxtConfig.description ?? "An agent-friendly web application",
+        tools,
+        contentSignals: this.config.content.signals,
+        hasConverseEndpoint: this.config.discovery.converseEndpoint !== undefined,
+        hasTaskHandlers: this.toolRegistry.getAllTasks().length > 0,
+        toolsBasePath: this.config.tools.basePath,
+      }),
+      webagentsMd: generateWebagentsMd(tools),
+      agentToolsJson: generateAgentToolsJson(tools, siteDomain),
+      agentToolVersions: new Map(),
+    };
+  }
+
+  private passThrough(request: AgentRequest, context: AgentContext): ProcessResult {
+    return { context, url: request.url, earlyResponse: null, instructions: NO_INSTRUCTIONS };
+  }
+
+  /** Answer the request here. */
+  private respond(
+    request: AgentRequest,
+    context: AgentContext,
+    earlyResponse: HandledResponse,
+  ): ProcessResult {
+    return { ...this.passThrough(request, context), earlyResponse };
+  }
+
+  // -------------------------------------------------------------------------
+  // After the route handler
+  // -------------------------------------------------------------------------
+
+  /** Turn the response of the route handler into what the agent should receive. */
+  async finalize(result: ProcessResult, response: Response): Promise<Response> {
+    const finished = await rewriteResponse(response, result, this.config);
+    return finished.response;
+  }
+
+  /**
+   * Handle a Web-standard request from start to finish.
+   *
+   * @param next - Calls the route handler. Runs with `getAgentContext()` available.
+   */
+  async handle(
+    request: AgentRequest,
+    next: (context: AgentContext) => Promise<Response> | Response,
+  ): Promise<Response> {
+    const result = await this.process(request);
+    if (result.earlyResponse) return toWebResponse(result.earlyResponse, request.method);
+    const response = await agentContextStorage.run(result.context, () => next(result.context));
+    return this.finalize(result, response);
+  }
 }
 
 function withTrace(context: AgentContext, action: string): AgentContext {
@@ -325,12 +318,22 @@ function withTrace(context: AgentContext, action: string): AgentContext {
   return Object.freeze({ ...context, trace: [...context.trace, entry] });
 }
 
-/** Returns a no-op ContentInstructions for requests that don't need content conversion. */
-function noContentConversion(url: string): ContentInstructions {
+/** A refusal in markdown, which must not be cached and served to somebody else. */
+function refusal(
+  status: 403 | 429,
+  title: string,
+  explanation: string,
+  headers: Readonly<Record<string, string>> = {},
+): HandledResponse {
   return {
-    convertToMarkdown: false,
-    requestUrl: url,
-    additionalStripSelectors: [],
-    agentHeaders: {},
+    handled: true,
+    status,
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...headers,
+    },
+    body: `# ${title}\n\n${explanation}\n`,
+    contentType: "text/markdown",
   };
 }
