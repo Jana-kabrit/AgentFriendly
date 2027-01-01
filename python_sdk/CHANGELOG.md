@@ -6,11 +6,20 @@ All notable changes to the Python SDK. The format follows
 
 ## Unreleased
 
+### Added
+
+- `AgentFriendlyConfig.from_dict` creates a configuration from nested dictionaries and refuses
+  options that do not exist.
+
 ### Changed
 
 - `AgentContext` is immutable. `tier_reason` says in words why a request has its tier, and
   `trace` is gone. `ip` is new.
 - `run_detection_pipeline` takes an `AgentRequest`.
+- Path patterns ignore upper and lower case. `*` matches within one segment and `**` at any
+  depth.
+- An unusable configuration, such as a rate limit of zero, is refused at startup.
+- `evaluate_policy` is replaced by `find_denial`, which returns the reason or `None`.
 
 ### Fixed
 
@@ -26,6 +35,11 @@ All notable changes to the Python SDK. The format follows
   `/admin`.
 - `DetectionConfig.agent_json_accept_header` has an effect, and `custom_agents` can override
   the database.
+- A rule for `/admin/**` also covers `/admin` itself.
+- Rate limits use a sliding window per IP address or verified agent. An impostor can no longer
+  use up the limit of the agent whose name it claims.
+- `allow-public` limits an agent type to the paths in `allow`. `robots.txt` lists every known
+  agent of a type, and allows the same paths as the server.
 
 ### Removed
 

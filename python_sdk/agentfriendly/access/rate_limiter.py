@@ -1,66 +1,60 @@
-"""Layer 4 — In-Memory Rate Limiter"""
+"""
+A sliding-window rate limiter that keeps request timestamps per key in process memory. Each
+worker process counts separately; put a shared limiter in front of the application if you
+need one limit across processes.
+"""
 
 from __future__ import annotations
 
+import math
+import threading
 import time
-from collections import defaultdict
+from collections import OrderedDict, deque
 
 from ..types import AgentContext
 
 
 class InMemoryRateLimiter:
-    """
-    Simple sliding window rate limiter.
-    Thread-safe for single-process deployments.
-    """
+    """Safe to use from several threads."""
 
-    def __init__(self, max_requests: int, window_seconds: int = 60) -> None:
-        self.max_requests = max_requests
-        self.window_seconds = window_seconds
-        self._windows: dict[str, list[float]] = defaultdict(list)
+    def __init__(self, max_requests: int, window_seconds: float, max_tracked_keys: int = 10_000):
+        """
+        :param max_tracked_keys: Callers choose their keys, so the number of tracked keys has
+            to be bounded. The least recently used key is forgotten first.
+        """
+        self._max_requests = max_requests
+        self._window_seconds = window_seconds
+        self._max_tracked_keys = max_tracked_keys
+        self._timestamps_by_key: OrderedDict[str, deque[float]] = OrderedDict()
+        self._lock = threading.Lock()
 
-    def check(self, key: str) -> bool:
-        """Returns True if the request is within the limit, False if rate-limited."""
+    def seconds_until_allowed(self, key: str) -> int:
+        """
+        Count a request against the limit. Returns 0 if it is allowed, otherwise the number of
+        whole seconds to wait.
+        """
         now = time.monotonic()
-        window_start = now - self.window_seconds
-        timestamps = self._windows[key]
+        with self._lock:
+            timestamps = self._timestamps_by_key.setdefault(key, deque())
+            self._timestamps_by_key.move_to_end(key)
+            if len(self._timestamps_by_key) > self._max_tracked_keys:
+                self._timestamps_by_key.popitem(last=False)
 
-        # Prune old timestamps
-        self._windows[key] = [t for t in timestamps if t > window_start]
-
-        if len(self._windows[key]) >= self.max_requests:
-            return False
-
-        self._windows[key].append(now)
-        return True
-
-    def get_count(self, key: str) -> int:
-        now = time.monotonic()
-        window_start = now - self.window_seconds
-        return sum(1 for t in self._windows[key] if t > window_start)
-
-    def clear(self) -> None:
-        self._windows.clear()
+            while timestamps and timestamps[0] <= now - self._window_seconds:
+                timestamps.popleft()
+            if len(timestamps) < self._max_requests:
+                timestamps.append(now)
+                return 0
+            return max(1, math.ceil(timestamps[0] + self._window_seconds - now))
 
 
-def get_rate_limit_key(
-    context: AgentContext,
-    key_by: str = "identity",
-) -> str:
-    """Derive the rate limit key from an agent context."""
-    if key_by == "ip":
-        return (
-            context.headers.get("x-forwarded-for", "").split(",")[0].strip()
-            or context.headers.get("x-real-ip", "unknown-ip")
-        )
+def get_rate_limit_key(context: AgentContext, key_by: str) -> str:
+    """
+    Derive the key to count a request by. The name an unverified agent claims is never used,
+    because anyone could use up its quota.
+    """
     if key_by == "ua":
-        return context.user_agent or "no-ua"
-    # Default: "identity"
-    if context.verified_identity:
-        return context.verified_identity.agent_id
-    if context.matched_agent:
-        return context.matched_agent.agent_name
-    return (
-        context.headers.get("x-forwarded-for", "").split(",")[0].strip()
-        or "unknown"
-    )
+        return f"ua:{context.user_agent}"
+    if key_by == "identity" and context.verified_identity:
+        return f"identity:{context.verified_identity.agent_id}"
+    return f"ip:{context.ip or 'unknown'}"

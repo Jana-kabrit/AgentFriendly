@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Literal
+from collections.abc import Mapping
+from dataclasses import dataclass, field, fields, is_dataclass
+from typing import Any, Literal, TypeVar, get_args, get_origin, get_type_hints
 
 from .types import TrustTier
 
@@ -100,6 +101,11 @@ class AnalyticsConfig:
 # ---------------------------------------------------------------------------
 
 AgentTypePolicy = Literal["deny-all", "allow-public", "allow-all"]
+"""
+- ``deny-all``: refuse every request
+- ``allow-public``: only paths in ``allow`` (or all, if it is empty) that are not denied
+- ``allow-all``: no restriction beyond the route rules
+"""
 
 
 @dataclass
@@ -107,15 +113,28 @@ class RateLimitConfig:
     max_requests: int = 100
     window_seconds: int = 60
     key_by: Literal["identity", "ip", "ua"] = "identity"
+    """
+    What to count by: the verified agent, or the IP address if the agent is not verified
+    ("identity"); always the IP address ("ip"); or the User-Agent string ("ua").
+    """
 
 
 @dataclass
 class AccessConfig:
     deny: list[str] = field(default_factory=list)
+    """Path patterns that agents may not access, e.g. ``["/admin/**"]``."""
+
     allow: list[str] = field(default_factory=list)
+    """Path patterns that agents may access even if they match ``deny``."""
+
     agent_types: dict[str, AgentTypePolicy] = field(default_factory=dict)
+    """Policies per agent category, or for "suspected-agent"."""
+
     operators: dict[str, AgentTypePolicy] = field(default_factory=dict)
+    """Policies per operator name in the database, or per domain of a verified agent."""
+
     rate_limit: RateLimitConfig | None = None
+    """Request limit for agents. People are never limited."""
 
 
 # ---------------------------------------------------------------------------
@@ -225,3 +244,64 @@ class AgentFriendlyConfig:
     """
 
     min_agent_tier: TrustTier = "known-agent"
+
+    def validate(self) -> None:
+        """
+        Raise ``ValueError`` if a layer is enabled without what it needs to do its job.
+        Failing at startup is better than a paywall or a token check that silently does
+        nothing.
+        """
+        rate_limit = self.access.rate_limit
+        if rate_limit is not None:
+            _require(
+                rate_limit.max_requests > 0, "access.rate_limit.max_requests has to be positive"
+            )
+            _require(
+                rate_limit.window_seconds > 0,
+                "access.rate_limit.window_seconds has to be positive",
+            )
+
+    @classmethod
+    def from_dict(cls, values: Mapping[str, Any]) -> AgentFriendlyConfig:
+        """
+        Create a configuration from nested dictionaries, as used in Django settings.
+        Raises ``ValueError`` for an option that does not exist.
+        """
+        return _build(cls, values, "")
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(f"[agentfriendly] Invalid configuration: {message}")
+
+
+_Section = TypeVar("_Section")
+
+
+def _build(section: type[_Section], values: Mapping[str, Any], path: str) -> _Section:
+    """Turn dictionaries into the dataclasses that the type hints ask for."""
+    known_names = {option.name for option in fields(section)}  # type: ignore[arg-type]
+    for name in values:
+        _require(name in known_names, f'"{path}{name}" is not an option')
+
+    # Resolved here rather than at import time, where the adapter type is not available.
+    type_hints = get_type_hints(section, localns={"AnalyticsAdapter": object})
+    return section(
+        **{
+            name: _convert(type_hints[name], value, f"{path}{name}")
+            for name, value in values.items()
+        }
+    )
+
+
+def _convert(type_hint: Any, value: Any, path: str) -> Any:
+    if not isinstance(value, Mapping):
+        return value
+    if get_origin(type_hint) is dict:
+        _, item_type = get_args(type_hint)
+        return {name: _convert(item_type, item, f"{path}[{name}]") for name, item in value.items()}
+    # An option is a dataclass, or a union of one with None or False.
+    for candidate in (type_hint, *get_args(type_hint)):
+        if is_dataclass(candidate) and isinstance(candidate, type):
+            return _build(candidate, value, f"{path}.")
+    return value

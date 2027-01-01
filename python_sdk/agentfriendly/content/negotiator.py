@@ -10,16 +10,15 @@ from __future__ import annotations
 import fnmatch
 from typing import Literal
 
-from ..config import ContentConfig
+from ..config import ContentConfig, ContentSignalsConfig
 from ..types import AgentContext
 
 # Patterns always excluded from markdown conversion
 ALWAYS_EXCLUDE_PATTERNS = ["**/*.json", "**/api/**"]
 
 
-def build_content_signal_header(config: ContentConfig) -> str:
+def build_content_signal_header(signals: ContentSignalsConfig) -> str:
     """Build the content-signal HTTP response header value."""
-    signals = config.signals
     parts = [
         f"ai-train={'yes' if signals.ai_train else 'no'}",
         f"ai-input={'yes' if signals.ai_input else 'no'}",
@@ -75,7 +74,7 @@ def build_passthrough_headers(
     headers: dict[str, str] = {}
 
     if context.is_agent:
-        headers["content-signal"] = build_content_signal_header(config)
+        headers["content-signal"] = build_content_signal_header(config.signals)
 
     if debug:
         headers["x-agentfriendly-tier"] = context.tier
