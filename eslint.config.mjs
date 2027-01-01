@@ -14,6 +14,7 @@ export default [
       "**/.astro/**",
       "**/.venv/**",
       "examples/**",
+      "e2e/.documentation-samples/**",
       "vitest.config.ts",
       "docs-site/src/env.d.ts",
       "docs-site/.astro/**",
@@ -40,17 +41,23 @@ export default [
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
       "@typescript-eslint/no-import-type-side-effects": "error",
-      "@typescript-eslint/explicit-function-return-type": ["error", {
-        allowExpressions: true,
-        allowTypedFunctionExpressions: true,
-      }],
+      "@typescript-eslint/explicit-function-return-type": [
+        "error",
+        {
+          allowExpressions: true,
+          allowTypedFunctionExpressions: true,
+        },
+      ],
 
       // Import rules
-      "import/order": ["error", {
-        groups: ["builtin", "external", "internal", "parent", "sibling", "index", "type"],
-        "newlines-between": "always",
-        alphabetize: { order: "asc" },
-      }],
+      "import/order": [
+        "error",
+        {
+          groups: ["builtin", "external", "internal", "parent", "sibling", "index", "type"],
+          "newlines-between": "always",
+          alphabetize: { order: "asc" },
+        },
+      ],
       "import/no-duplicates": "error",
 
       // Unicorn rules (selective — not the full preset which is too opinionated)
@@ -65,10 +72,7 @@ export default [
     },
   },
   {
-    files: [
-      "packages/cli/**/*.ts",
-      "packages/ua-database/src/validate.ts",
-    ],
+    files: ["packages/cli/**/*.ts", "packages/ua-database/src/validate.ts"],
     rules: {
       "no-console": "off",
     },
