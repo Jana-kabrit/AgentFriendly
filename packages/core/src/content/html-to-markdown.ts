@@ -1,222 +1,200 @@
+import { gfm } from "@joplin/turndown-plugin-gfm";
+import domino from "@mixmark-io/domino";
+import TurndownService from "turndown";
+
 /**
  * Layer 2 — HTML to Markdown Converter
  *
- * Converts HTML pages to clean markdown for AI agents.
- * Uses two-stage processing:
- * 1. Mozilla Readability — extracts main article content, discards navigation/ads/boilerplate
- * 2. Turndown — converts the cleaned HTML to well-formatted markdown
- *
- * This is the same approach used by Vercel's "Markdown for Agents" implementation
- * and is a proven approach for content extraction.
- *
- * Note: @mozilla/readability and turndown run only in Node.js environments.
- * Edge Runtime (Cloudflare Workers) uses a simplified regex-based approach
- * provided by the edge fallback below.
+ * Removes page furniture (navigation, banners, scripts), keeps the main content, and
+ * converts it with Turndown. The DOM comes from domino, which is plain JavaScript, so the
+ * same code runs in Node.js, the Edge Runtime and Cloudflare Workers.
  */
 
 /** The result of converting HTML to markdown. */
 export interface MarkdownConversionResult {
-  /** The cleaned markdown content. */
+  /** The markdown document, including front matter if the page has a title or description. */
   readonly markdown: string;
-  /** Title of the page, extracted by Readability. */
+  /** Title of the page, or an empty string. */
   readonly title: string;
-  /**
-   * Estimated token count using a simple character-based heuristic.
-   * ~4 characters per token is a reasonable estimate for English text.
-   * This matches the `x-markdown-tokens` header sent by Cloudflare.
-   */
+  /** Estimated token count, sent as `x-markdown-tokens`. */
   readonly estimatedTokens: number;
-  /** Whether the conversion used Readability (true) or the fallback (false). */
-  readonly usedReadability: boolean;
 }
 
-/** Elements to strip from HTML before markdown conversion. Always removed. */
-const DEFAULT_STRIP_SELECTORS = [
+/** Elements that are page furniture by definition or by a specific class name. */
+const NOISE_SELECTORS = [
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "iframe",
+  "object",
+  "embed",
+  "svg",
   "nav",
-  "header nav",
   "footer",
   "aside",
+  "[role='navigation']",
+  "[role='dialog']",
+  "[aria-hidden='true']",
   ".sidebar",
   ".navigation",
   ".nav",
   ".ads",
   ".advertisement",
-  ".cookie-banner",
-  ".cookie-notice",
-  "[class*='cookie']",
-  "[id*='cookie']",
-  "[class*='consent']",
   ".modal",
-  "[role='dialog']",
-  "[aria-hidden='true']",
-  "script",
-  "style",
-  "noscript",
-  "iframe",
-  "object",
-  "embed",
   ".print-only",
-  "[class*='social']",
   ".share-buttons",
   ".related-posts",
   ".recommendations",
 ];
 
 /**
- * Estimate token count from a string.
- * Uses the ~4 chars/token heuristic for English text (similar to cl100k_base).
+ * Substring selectors that usually hit a banner or widget, but sometimes hit a wrapper
+ * around the whole page, as in `<div id="app" class="cookie-consent-open">`.
  */
+const BROAD_NOISE_SELECTORS = [
+  "[class*='cookie']",
+  "[id*='cookie']",
+  "[class*='consent']",
+  "[class*='social']",
+];
+
+const markdownConverter = createMarkdownConverter();
+
+function createMarkdownConverter(): TurndownService {
+  const service = new TurndownService({
+    headingStyle: "atx",
+    bulletListMarker: "-",
+    codeBlockStyle: "fenced",
+    emDelimiter: "*",
+    hr: "---",
+  });
+  service.use(gfm);
+  // Turndown only fences <pre><code>; a bare <pre> would lose its line breaks.
+  service.addRule("bare-preformatted-text", {
+    filter: (node) => node.nodeName === "PRE" && node.firstChild?.nodeName !== "CODE",
+    replacement: (_content, node) =>
+      `\n\n\`\`\`\n${(node.textContent ?? "").trimEnd()}\n\`\`\`\n\n`,
+  });
+  // Turndown pads list markers to four characters, and counts the items before each item,
+  // which takes long for a long list.
+  service.addRule("list-item", {
+    filter: "li",
+    replacement: (content, node) => {
+      const isOrdered = node.parentNode?.nodeName === "OL";
+      const marker = isOrdered ? `${(node as HTMLElement).getAttribute("value") ?? 1}. ` : "- ";
+      const indentation = " ".repeat(marker.length);
+      return `${marker}${content.trim().replace(/\n(?!\n)/g, `\n${indentation}`)}\n`;
+    },
+  });
+  return service;
+}
+
+/** Estimate the token count of a text, at about 4 characters per token. */
 export function estimateTokenCount(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
 /**
- * Convert HTML to clean markdown using Mozilla Readability + Turndown.
+ * Convert an HTML page to markdown.
  *
- * This function dynamically imports the required libraries to support:
- * 1. Tree-shaking — the converter is only loaded when actually needed
- * 2. Edge runtime fallback — in environments without jsdom, we use the simple fallback
- *
- * @param html - The raw HTML string to convert
- * @param url - The page URL (used by Readability for link resolution)
- * @param additionalStripSelectors - Extra CSS selectors to strip before conversion
+ * @param html - The HTML document
+ * @param pageUrl - Absolute URL of the page, used to make links absolute
+ * @param additionalStripSelectors - Extra CSS selectors to remove before converting
+ * @throws If a selector is invalid
  */
-export async function htmlToMarkdown(
+export function htmlToMarkdown(
   html: string,
-  url: string,
-  additionalStripSelectors: string[] = [],
-): Promise<MarkdownConversionResult> {
-  try {
-    return await readabilityConvert(html, url, additionalStripSelectors);
-  } catch {
-    // Fall back to simple stripping if Readability/jsdom is not available
-    return simpleFallbackConvert(html);
-  }
+  pageUrl: string,
+  additionalStripSelectors: readonly string[] = [],
+): MarkdownConversionResult {
+  const document = domino.createDocument(html);
+  // Not document.title, which would also find the <title> of an inline SVG.
+  const title = document.querySelector("head > title")?.textContent?.trim() ?? "";
+  const description =
+    document.querySelector("meta[name='description']")?.getAttribute("content")?.trim() ?? "";
+
+  removeNoise(document, additionalStripSelectors);
+  makeLinksAbsolute(document, pageUrl);
+  numberListItems(document);
+
+  const content =
+    document.querySelector<HTMLElement>("main") ?? onlyArticle(document) ?? document.body;
+  const body = markdownConverter.turndown(content).trim();
+  const markdown = `${frontMatter({ title, description })}${body}\n`;
+
+  return { markdown, title, estimatedTokens: estimateTokenCount(markdown) };
 }
 
 /**
- * Full conversion using @mozilla/readability + jsdom + turndown.
- * Used in Node.js environments.
+ * All elements that match a selector, as an array. For simple selectors domino returns a
+ * live list, which is not iterable and changes while elements are being removed.
  */
-async function readabilityConvert(
-  html: string,
-  url: string,
-  additionalStripSelectors: string[],
-): Promise<MarkdownConversionResult> {
-  // Dynamic imports — these are optional dependencies. If not installed, the
-  // simpleFallbackConvert is used instead. The try/catch in the caller handles this.
+function selectAll(document: Document, selector: string): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(selector));
+}
 
-  const [jsdomMod, readabilityMod, turndownMod] = await Promise.all([
-    import("jsdom") as Promise<unknown>,
-    import("@mozilla/readability") as Promise<unknown>,
-    import("turndown") as Promise<unknown>,
-  ]);
+function removeNoise(document: Document, additionalSelectors: readonly string[]): void {
+  removeUnlessItHolds(document, NOISE_SELECTORS, "main");
+  removeUnlessItHolds(document, BROAD_NOISE_SELECTORS, "main, article, h1");
+  // The site owner chose these for this site, so they apply without exceptions.
+  for (const selector of additionalSelectors) {
+    for (const element of selectAll(document, selector)) element.remove();
+  }
+}
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { JSDOM } = jsdomMod as any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { Readability } = readabilityMod as any;
+/** Remove matching elements, except the page itself and elements that hold its content. */
+function removeUnlessItHolds(
+  document: Document,
+  selectors: readonly string[],
+  contentSelector: string,
+): void {
+  for (const element of selectAll(document, selectors.join(", "))) {
+    const isContent =
+      element.matches(`html, body, ${contentSelector}`) ||
+      element.querySelector(contentSelector) !== null;
+    if (!isContent) element.remove();
+  }
+}
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const dom = new JSDOM(html, { url }) as any;
+/** Agents read the text away from the page, where a relative link leads nowhere. */
+function makeLinksAbsolute(document: Document, pageUrl: string): void {
+  const baseUrl = document.querySelector("base[href]")?.getAttribute("href") ?? "";
+  const resolvedBase = URL.canParse(baseUrl, pageUrl) ? new URL(baseUrl, pageUrl).href : pageUrl;
 
-  const document = dom.window.document;
-
-  // Strip noise selectors before Readability runs
-  const allSelectors = [...DEFAULT_STRIP_SELECTORS, ...additionalStripSelectors];
-  for (const selector of allSelectors) {
-    try {
-      const elements = document.querySelectorAll(selector);
-      for (const el of elements) {
-        el.remove();
+  for (const [selector, attribute] of [
+    ["a[href]", "href"],
+    ["img[src]", "src"],
+  ] as const) {
+    for (const element of selectAll(document, selector)) {
+      const value = element.getAttribute(attribute) ?? "";
+      if (URL.canParse(value, resolvedBase)) {
+        element.setAttribute(attribute, new URL(value, resolvedBase).href);
       }
-    } catch {
-      // Skip invalid selectors without breaking the conversion
     }
   }
-
-  const reader = new Readability(document) as {
-    parse(): { title: string; content: string } | null;
-  };
-  const article = reader.parse();
-
-  const title = article?.title ?? document.title ?? "";
-  const content = article?.content ?? html;
-
-  // Handle both ESM default export and CommonJS module.exports patterns for turndown
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const TdMod = turndownMod as any;
-
-  const TurndownServiceClass = TdMod?.default ?? TdMod;
-
-  const turndown = new TurndownServiceClass({
-    headingStyle: "atx",
-    bulletListMarker: "-",
-    codeBlockStyle: "fenced",
-    hr: "---",
-    linkStyle: "referenced",
-    linkReferenceStyle: "full",
-  }) as { turndown: (html: string) => string; addRule: (name: string, rule: object) => void };
-
-  // Keep code blocks as-is without further processing
-  turndown.addRule("code-block", {
-    filter: "pre",
-    replacement: (_content: string, node: { textContent: string | null }) => {
-      return `\n\`\`\`\n${node.textContent ?? ""}\n\`\`\`\n`;
-    },
-  });
-
-  const markdown = turndown.turndown(content).trim();
-  const estimatedTokens = estimateTokenCount(markdown);
-
-  return { markdown, title, estimatedTokens, usedReadability: true };
 }
 
-/**
- * Simple fallback conversion using regex-based stripping.
- * Used in Edge Runtime environments where jsdom/JSDOM is not available.
- * Less accurate than Readability but works in any JavaScript environment.
- */
-function simpleFallbackConvert(html: string): MarkdownConversionResult {
-  const text = html
-    // Remove complete tags and their content for noise elements
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
-    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, "")
-    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, "")
-    .replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, "")
-    .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, "")
-    // Convert common structural tags to markdown equivalents
-    .replace(/<h1\b[^>]*>(.*?)<\/h1>/gi, "\n# $1\n")
-    .replace(/<h2\b[^>]*>(.*?)<\/h2>/gi, "\n## $1\n")
-    .replace(/<h3\b[^>]*>(.*?)<\/h3>/gi, "\n### $1\n")
-    .replace(/<h4\b[^>]*>(.*?)<\/h4>/gi, "\n#### $1\n")
-    .replace(/<strong\b[^>]*>(.*?)<\/strong>/gi, "**$1**")
-    .replace(/<b\b[^>]*>(.*?)<\/b>/gi, "**$1**")
-    .replace(/<em\b[^>]*>(.*?)<\/em>/gi, "_$1_")
-    .replace(/<i\b[^>]*>(.*?)<\/i>/gi, "_$1_")
-    .replace(/<code\b[^>]*>(.*?)<\/code>/gi, "`$1`")
-    .replace(/<a\b[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gi, "[$2]($1)")
-    .replace(/<p\b[^>]*>/gi, "\n")
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(/<[^>]+>/g, "") // Strip remaining tags
-    // Decode common HTML entities
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    // Clean up whitespace
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+/** Write the number of each item of an ordered list into its "value" attribute. */
+function numberListItems(document: Document): void {
+  for (const list of selectAll(document, "ol")) {
+    let number = Number.parseInt(list.getAttribute("start") ?? "1", 10) || 1;
+    for (let item = list.firstElementChild; item; item = item.nextElementSibling) {
+      if (item.nodeName === "LI") item.setAttribute("value", String(number++));
+    }
+  }
+}
 
-  return {
-    markdown: text,
-    title: "",
-    estimatedTokens: estimateTokenCount(text),
-    usedReadability: false,
-  };
+/** The article, if the page has exactly one. A list page has many, and all of them matter. */
+function onlyArticle(document: Document): HTMLElement | null {
+  const articles = selectAll(document, "article");
+  return articles.length === 1 ? (articles[0] ?? null) : null;
+}
+
+/** YAML front matter with the fields that have a value. JSON strings are valid YAML strings. */
+function frontMatter(fields: Readonly<Record<string, string>>): string {
+  const lines = Object.entries(fields)
+    .filter(([, value]) => value !== "")
+    .map(([name, value]) => `${name}: ${JSON.stringify(value)}`);
+  return lines.length === 0 ? "" : `---\n${lines.join("\n")}\n---\n\n`;
 }

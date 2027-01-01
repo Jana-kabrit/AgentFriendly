@@ -10,4 +10,5 @@ behaviour change in one SDK fails the other until it matches.
 | `accept-headers.json` | Which `Accept` headers count as a request for markdown              |
 | `requests.json`       | Complete request headers and the trust tier each one resolves to    |
 | `path-patterns.json`  | Glob patterns against raw request paths, including encoding tricks  |
+| `html.json`           | HTML pages and the exact markdown they become                       |
 | `web-bot-auth.json`   | Official test vectors for signed requests (IETF draft, Appendix E)  |

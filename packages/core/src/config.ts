@@ -31,7 +31,6 @@ export function resolveConfig(config: AgentFriendlyConfig = {}): ResolvedConfig 
       markdown: true,
       excludeFromMarkdown: [],
       tokenHeader: true,
-      mdUrlSuffix: true,
       stripSelectors: [],
       ...withoutUndefined(config.content),
       signals: {

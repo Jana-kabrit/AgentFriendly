@@ -139,9 +139,7 @@ export type {
   AnalyticsAdapter,
   // Request/Response
   AgentRequest,
-  AgentResponse,
   HandledResponse,
-  PassthroughResponse,
   // UA Database
   AgentEntry,
   AgentCategory,

@@ -53,7 +53,7 @@ export type {
 } from "./analytics-event.js";
 
 export type { AgentRequest } from "./agent-request.js";
-export type { AgentResponse, HandledResponse, PassthroughResponse } from "./agent-response.js";
+export type { HandledResponse } from "./agent-response.js";
 
 // Tool implementation types (defined in tools layer, re-exported here for convenience)
 export type { ToolHandler, RegisteredTool, TaskHandlerDefinition } from "../tools/registry.js";

@@ -6,7 +6,6 @@ import { resolveConfig } from "./config.js";
 import {
   shouldServeMarkdown,
   isExcludedFromMarkdown,
-  buildContentSignalHeader,
   buildAgentResponseHeaders,
 } from "./content/negotiator.js";
 import { runDetectionPipeline } from "./detection/pipeline.js";
@@ -46,11 +45,11 @@ import type { ToolDefinition } from "./types/tool-definition.js";
  *   5. Content negotiation: decide whether to serve markdown
  * (always:)
  *   6. Inject agent response headers (Content-Signal, debug headers)
- *   7. Return AgentResponse (handled or passthrough)
+ *   7. Return the decision
  *
  * The HTML→markdown conversion itself happens in the framework adapter,
  * after the route handler has produced the HTML response. The orchestrator
- * signals this via the AgentResponse shape.
+ * signals this via the content instructions.
  */
 
 /** AsyncLocalStorage for threading AgentContext through the request lifecycle. */
@@ -306,14 +305,7 @@ export class AgentFriendlyMiddleware {
         enrichedContext,
         this.config.content,
         this.config.detection.proactiveMarkdown,
-      ) && !isExcludedFromMarkdown(request.path, this.config.content.excludeFromMarkdown ?? []);
-
-    if (this.config.content.tokenHeader && willConvertMarkdown) {
-      agentHeaders["x-agentfriendly-will-convert"] = "markdown";
-    }
-
-    // Add Content-Signal header to all agent responses
-    agentHeaders["content-signal"] = buildContentSignalHeader(this.config.content.signals);
+      ) && !isExcludedFromMarkdown(enrichedContext.path, this.config.content.excludeFromMarkdown);
 
     return {
       context: enrichedContext,
@@ -321,7 +313,7 @@ export class AgentFriendlyMiddleware {
       contentInstructions: {
         convertToMarkdown: willConvertMarkdown,
         requestUrl: request.url,
-        additionalStripSelectors: this.config.content.stripSelectors ?? [],
+        additionalStripSelectors: this.config.content.stripSelectors,
         agentHeaders,
       },
     };
