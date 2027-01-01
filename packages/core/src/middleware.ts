@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { evaluatePolicy, meetsMinimumTier } from "./access/policy-engine.js";
 import { getRateLimitKey, InMemoryRateLimiter } from "./access/rate-limiter.js";
+import { WebhookAnalyticsAdapter } from "./analytics/adapter.js";
+import { AnalyticsCollector } from "./analytics/collector.js";
 import { resolveConfig } from "./config.js";
 import {
   buildAgentResponseHeaders,
@@ -90,13 +92,20 @@ export class AgentFriendlyMiddleware {
   readonly config: ResolvedConfig;
   readonly toolRegistry = new ToolRegistry();
 
+  private readonly analytics: AnalyticsCollector | null;
   private readonly rateLimiter: InMemoryRateLimiter | null;
   private readonly toolEndpoints: ToolEndpoints;
 
   constructor(userConfig: AgentFriendlyConfig = {}) {
     this.config = resolveConfig(userConfig);
-    const { access, discovery, tools } = this.config;
+    const { access, analytics, discovery, tools } = this.config;
 
+    const analyticsAdapter =
+      analytics.adapter ??
+      (analytics.webhookUrl
+        ? new WebhookAnalyticsAdapter(analytics.webhookUrl, analytics.webhookHeaders)
+        : null);
+    this.analytics = analyticsAdapter && new AnalyticsCollector(analyticsAdapter, analytics);
     this.rateLimiter = access.rateLimit
       ? new InMemoryRateLimiter(access.rateLimit.maxRequests, access.rateLimit.windowSeconds)
       : null;
@@ -164,6 +173,7 @@ export class AgentFriendlyMiddleware {
       const toolResponse = await agentContextStorage.run(context, () =>
         this.toolEndpoints.handle(toolCall, request, context),
       );
+      this.analytics?.track(context, toolResponse.status, { type: "tool-call" });
       return this.respond(request, context, toolResponse, {
         ...NO_INSTRUCTIONS,
         maskPii: shouldMaskPii(context, config.privacy),
@@ -227,6 +237,7 @@ export class AgentFriendlyMiddleware {
   private enforceAccess(context: AgentContext): HandledResponse | null {
     const { decision, reason } = evaluatePolicy(context, this.config.access);
     if (decision === "allow") return null;
+    this.analytics?.track(context, 403, { type: "access-denied", reason });
     return refusal(403, "Access Denied", reason);
   }
 
@@ -237,6 +248,7 @@ export class AgentFriendlyMiddleware {
 
     const key = getRateLimitKey(context, rateLimit.keyBy);
     if (this.rateLimiter.check(key)) return null;
+    this.analytics?.track(context, 429, { type: "rate-limited" });
 
     const retryAfterSeconds = this.rateLimiter.secondsUntilAllowed(key);
     return refusal(
@@ -309,7 +321,20 @@ export class AgentFriendlyMiddleware {
   /** Turn the response of the route handler into what the agent should receive. */
   async finalize(result: ProcessResult, response: Response): Promise<Response> {
     const finished = await rewriteResponse(response, result, this.config);
+    this.recordResponse(result, finished.response.status, finished.markdownTokens);
     return finished.response;
+  }
+
+  /**
+   * Record a response in analytics. `finalize()` does this already; adapters only call it
+   * for responses that did not go through there.
+   */
+  recordResponse(
+    result: ProcessResult,
+    statusCode: number,
+    markdownTokens: number | null = null,
+  ): void {
+    this.analytics?.trackResponse(result.context, statusCode, markdownTokens);
   }
 
   /**
@@ -325,6 +350,20 @@ export class AgentFriendlyMiddleware {
     if (result.earlyResponse) return toWebResponse(result.earlyResponse, request.method);
     const response = await agentContextStorage.run(result.context, () => next(result.context));
     return this.finalize(result, response);
+  }
+
+  // -------------------------------------------------------------------------
+  // Lifecycle
+  // -------------------------------------------------------------------------
+
+  /** Write buffered analytics events now. Pass the promise to `waitUntil` on the edge. */
+  async flush(): Promise<void> {
+    await this.analytics?.flush();
+  }
+
+  /** Write the remaining analytics events and release resources. Call this on shutdown. */
+  async close(): Promise<void> {
+    await this.analytics?.close();
   }
 }
 

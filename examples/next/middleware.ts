@@ -19,10 +19,6 @@ export const middleware = createAgentFriendlyMiddleware({
       search: true,
     },
   },
-  analytics: {
-    enabled: true,
-    storage: "sqlite",
-  },
   access: {
     deny: ["/admin/**", "/internal/**"],
     agentTypes: {

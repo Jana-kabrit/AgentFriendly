@@ -17,7 +17,6 @@ export type {
   ContentConfig,
   ContentSignalsConfig,
   AnalyticsConfig,
-  AnalyticsStorageDriver,
   AccessConfig,
   AgentTypePolicy,
   PrivacyConfig,
@@ -45,10 +44,7 @@ export type {
   PaymentChallengedEvent,
   PaymentCompletedEvent,
   LlmReferralEvent,
-  IdentityVerifiedEvent,
   RateLimitedEvent,
-  SessionCreatedEvent,
-  SessionRevokedEvent,
 } from "./analytics-event.js";
 
 export type { AgentRequest } from "./agent-request.js";
@@ -59,8 +55,4 @@ export type { ToolHandler, RegisteredTool, TaskHandlerDefinition } from "../tool
 export type { Task, TaskStatus } from "../tools/task-queue.js";
 
 // Analytics adapter interface
-export type {
-  AnalyticsAdapter,
-  AnalyticsQueryOptions,
-  AnalyticsQueryResult,
-} from "../analytics/adapter.js";
+export type { AnalyticsAdapter } from "../analytics/adapter.js";

@@ -1,4 +1,5 @@
 import type { TrustTier } from "./trust-tier.js";
+import type { AnalyticsAdapter } from "../analytics/adapter.js";
 
 // ---------------------------------------------------------------------------
 // Layer 0: Detection
@@ -138,52 +139,24 @@ export interface ContentConfig {
 // Layer 3: Analytics
 // ---------------------------------------------------------------------------
 
-export type AnalyticsStorageDriver = "sqlite" | "postgres" | "clickhouse" | "webhook" | "none";
-
+/** Analytics are off unless `adapter` or `webhookUrl` is set. */
 export interface AnalyticsConfig {
-  /**
-   * Whether to enable the analytics layer.
-   * Default: true
-   */
-  enabled?: boolean;
+  /** Your own storage backend. */
+  adapter?: AnalyticsAdapter;
 
-  /**
-   * Storage backend for analytics events.
-   * Default: "sqlite"
-   */
-  storage?: AnalyticsStorageDriver;
+  /** URL that receives each batch of events as a JSON POST request. */
+  webhookUrl?: string;
 
-  /**
-   * Connection string for postgres or clickhouse backends.
-   * For sqlite: the path to the .db file (default: ".agentfriendly/analytics.db").
-   * For webhook: the URL to POST analytics events to.
-   */
-  connectionString?: string;
-
-  /**
-   * Whether to track LLM referral events (human visitors arriving from AI citations).
-   * Detects via Referer header from known AI platforms.
-   * Default: true
-   */
-  trackLlmReferrals?: boolean;
-
-  /**
-   * For webhook storage: additional headers to include in webhook POSTs.
-   * Useful for authentication (e.g., { "Authorization": "Bearer <secret>" }).
-   */
+  /** Extra headers for webhook requests, e.g. { Authorization: "Bearer <secret>" }. */
   webhookHeaders?: Record<string, string>;
 
-  /**
-   * Analytics events are batched and written asynchronously.
-   * This controls the maximum batch size before a flush is forced.
-   * Default: 50
-   */
+  /** Whether to record visitors who arrive from an AI product. Default: true */
+  trackLlmReferrals?: boolean;
+
+  /** Number of events that triggers a write. Default: 50 */
   batchSize?: number;
 
-  /**
-   * Maximum milliseconds between batch flushes.
-   * Default: 5000 (5 seconds)
-   */
+  /** Longest time an event waits before it is written, in milliseconds. Default: 5000 */
   flushIntervalMs?: number;
 }
 
@@ -416,7 +389,7 @@ export interface ResolvedConfig {
   detection: Resolved<DetectionConfig, "clawdentityRegistryUrl">;
   discovery: Resolved<DiscoveryConfig, "siteUrl" | "converseEndpoint">;
   content: Resolved<ContentConfig>;
-  analytics: Resolved<AnalyticsConfig, "connectionString" | "webhookHeaders">;
+  analytics: Resolved<AnalyticsConfig, "adapter" | "webhookUrl">;
   access: Resolved<AccessConfig, "rateLimit">;
   privacy: Resolved<PrivacyConfig>;
   tools: Resolved<ToolsConfig>;
