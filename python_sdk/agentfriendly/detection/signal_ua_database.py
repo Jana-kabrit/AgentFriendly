@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
 from importlib import resources
 
 from ..types import AgentCategory, AgentEntry, MatchType
@@ -105,23 +104,3 @@ def _custom_agent(prefix: str) -> AgentEntry:
         first_seen=None,
         sources=(),
     )
-
-
-@dataclass(frozen=True)
-class UaDatabaseResult:
-    """What the detection pipeline needs to know about a User-Agent."""
-
-    matched: bool
-    match: AgentEntry | None
-    signals: tuple[str, ...]
-
-
-def check_ua_database(
-    user_agent: str | None, custom_agents: Sequence[str] | None = None
-) -> UaDatabaseResult:
-    """Check whether the User-Agent belongs to an agent."""
-    entry = match_user_agent(user_agent or "", custom_agents or ())
-    # Search engines and link previews have to receive exactly what a browser receives.
-    if entry is None or entry.category == "traditional-crawler":
-        return UaDatabaseResult(matched=False, match=None, signals=())
-    return UaDatabaseResult(matched=True, match=entry, signals=("ua-database",))

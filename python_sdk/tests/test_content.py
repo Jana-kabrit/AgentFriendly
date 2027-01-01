@@ -14,17 +14,17 @@ def make_context(tier="known-agent", requested_markdown=False) -> AgentContext:
         request_id="test",
         received_at="2026-01-01T00:00:00+00:00",
         tier=tier,
-        signals=["ua-database"],
-        is_agent=tier != "human",
+        tier_reason="",
+        signals=("ua-database",),
         user_agent="GPTBot/1.0",
         matched_agent=None,
-        agent_category=None,
         verified_identity=None,
         tenant_context=None,
         requested_markdown=requested_markdown,
         path="/docs",
         method="GET",
         headers={},
+        ip=None,
     )
 
 

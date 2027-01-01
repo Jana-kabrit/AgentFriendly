@@ -8,8 +8,9 @@ Mirrors packages/core/src/content/negotiator.ts
 from __future__ import annotations
 
 import fnmatch
+from typing import Literal
 
-from ..config import ContentConfig, ProactiveMarkdown
+from ..config import ContentConfig
 from ..types import AgentContext
 
 # Patterns always excluded from markdown conversion
@@ -30,7 +31,7 @@ def build_content_signal_header(config: ContentConfig) -> str:
 def should_serve_markdown(
     context: AgentContext,
     config: ContentConfig,
-    proactive_markdown: ProactiveMarkdown = "known",
+    proactive_markdown: Literal["known", "suspected", "verified", False] = "known",
 ) -> bool:
     """
     Determine whether to serve markdown for the given agent context and config.

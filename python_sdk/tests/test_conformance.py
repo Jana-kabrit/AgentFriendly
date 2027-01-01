@@ -2,13 +2,34 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
+from agentfriendly.detection.signal_accept_header import analyze_accept_header
 from agentfriendly.detection.signal_ua_database import match_user_agent
 
-from .support import read_fixture
+from .support import create_context, read_fixture
 
+ACCEPT_HEADERS = read_fixture("accept-headers.json")["cases"]
+REQUESTS = read_fixture("requests.json")["cases"]
 USER_AGENTS = read_fixture("user-agents.json")
+
+
+def by_label(cases: list[dict[str, Any]]) -> Any:
+    return pytest.mark.parametrize("case", cases, ids=[case["label"] for case in cases])
+
+
+@by_label(ACCEPT_HEADERS)
+def test_accept_header(case: dict[str, Any]) -> None:
+    assert analyze_accept_header(case["accept"]).prefers_markdown is case["prefersMarkdown"]
+
+
+@by_label(REQUESTS)
+async def test_trust_tier(case: dict[str, Any]) -> None:
+    context = await create_context(headers=case["headers"])
+    assert context.tier == case["tier"], context.tier_reason
+    assert context.is_agent is (case["tier"] != "human")
 
 
 @pytest.mark.parametrize(
