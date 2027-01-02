@@ -71,15 +71,15 @@ This is a unique capability: Dark Visitors tracks traffic that comes to your sit
 
 This is valuable because it shows the real impact of agent-friendly content: not just "agents read your docs" but "agents cite your docs, sending you human customers."
 
-## How `@agentfriendly` Differs
+## How AgentFriendly Differs
 
-Dark Visitors is a SaaS — all your data goes to their servers. `@agentfriendly` analytics (Layer 3) are **self-hosted**. Your agent traffic data stays in your own SQLite database, Postgres, or ClickHouse.
+Dark Visitors is a SaaS — all your data goes to their servers. AgentFriendly analytics (Layer 3) are **self-hosted**. Your agent traffic data stays in your own SQLite database, Postgres, or ClickHouse.
 
-Additionally, Dark Visitors only provides analytics and `robots.txt` management. `@agentfriendly` provides:
+Additionally, Dark Visitors only provides analytics and `robots.txt` management. AgentFriendly provides:
 
 - The same analytics (self-hosted)
 - The same LLM referral tracking
 - The same `robots.txt` auto-generation
 - Plus: content serving (Layer 2), access control (Layer 4), identity verification (Layer 5), tool registration (Layer 6), monetization (Layer 7), and multi-tenancy (Layer 8)
 
-The Dark Visitors Node.js SDK approach (middleware that logs every request to their API) can also introduce latency on every HTTP request. `@agentfriendly` analytics writes are batched and asynchronous — they never block the request.
+The Dark Visitors Node.js SDK approach (middleware that logs every request to their API) can also introduce latency on every HTTP request. AgentFriendly analytics writes are batched and asynchronous — they never block the request.

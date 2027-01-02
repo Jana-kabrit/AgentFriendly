@@ -56,7 +56,7 @@ Accept: */*
 **Speed**: < 1ms (in-memory hash lookup)  
 **Reliability**: High for known agents
 
-Loads `@agentfriendly/ua-database/data/agents.json` and performs normalized prefix matching against the User-Agent string.
+Loads `@agent-friendly/ua-database/data/agents.json` and performs normalized prefix matching against the User-Agent string.
 
 The database stores entries as:
 

@@ -1,7 +1,9 @@
 {
   "name": "@agent-friendly/express",
   "version": "0.4.0",
-  "description": "Express.js adapter for @agentfriendly",
+  "description": "Express middleware that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
+  "homepage": "https://jana-kabrit.github.io/AgentFriendly/frameworks/express/",
+  "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
@@ -45,9 +47,11 @@
   },
   "keywords": [
     "express",
-    "ai",
-    "agent",
-    "middleware"
+    "ai-agents",
+    "middleware",
+    "markdown",
+    "llms-txt",
+    "x402"
   ],
   "license": "MIT"
 }

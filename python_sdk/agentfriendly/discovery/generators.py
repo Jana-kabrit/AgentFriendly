@@ -159,7 +159,6 @@ def generate_agent_tools_json(site: SiteDescription) -> str:
         for tool in site.tools
     }
     manifest = {
-        "$schema": "https://agentfriendly.dev/schemas/agent-tools.json",
         "version": "1.0.0",
         "site": site.site_url,
         "tools": tools,

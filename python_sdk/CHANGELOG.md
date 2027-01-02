@@ -6,6 +6,15 @@ All notable changes to the Python SDK. The format follows
 
 ## Unreleased
 
+## 0.2.1
+
+### Fixed
+
+- The package linked to a domain that does not belong to the project, for its homepage, its
+  documentation and its contact address. It now links to the documentation and the repository.
+- `/.well-known/agent-tools.json` no longer names a schema on that domain. The schema never
+  existed.
+
 ## 0.2.0
 
 The first version that can be installed and used. It behaves like the TypeScript SDK, which

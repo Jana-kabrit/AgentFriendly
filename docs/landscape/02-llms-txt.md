@@ -97,9 +97,9 @@ The `llms_txt2ctx` command-line tool (available via `npx`) generates this file a
 - Search engines are beginning to index `llms.txt` contents
 - It is a low-friction, backwards-compatible addition to any site
 
-## How `@agentfriendly` Differs
+## How AgentFriendly Differs
 
-`llms.txt` is a static file that a developer writes and maintains manually. `@agentfriendly` **auto-generates `llms.txt`** from your route registry and `agentMeta` annotations.
+`llms.txt` is a static file that a developer writes and maintains manually. AgentFriendly **auto-generates `llms.txt`** from your route registry and `agentMeta` annotations.
 
 When you annotate a route handler with `agentMeta`, the SDK includes it in the generated `llms.txt` automatically. You can also add manual entries for pages without route handlers (marketing pages, blog posts, etc.).
 

@@ -1,7 +1,9 @@
 {
   "name": "@agent-friendly/ua-database",
   "version": "0.4.0",
-  "description": "Versioned database of known AI agent user-agents, shared by TypeScript and Python SDKs",
+  "description": "Database of AI agents and crawlers, with the User-Agent of each. Part of AgentFriendly",
+  "homepage": "https://jana-kabrit.github.io/AgentFriendly/layers/detection/",
+  "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
@@ -39,12 +41,11 @@
     "vitest": "^2.0.0"
   },
   "keywords": [
-    "ai",
-    "agent",
+    "ai-agents",
     "user-agent",
-    "bot",
-    "detection",
-    "sdk"
+    "bot-detection",
+    "crawler",
+    "gptbot"
   ],
   "license": "MIT"
 }

@@ -138,7 +138,7 @@ https://docs.x402.org/agent-integration
 | `verified-only` | Requires Ed25519 signature (no payment) | Access control without billing |
 | `free`          | No payment required                     | Public endpoints               |
 
-## How `@agentfriendly` Implements x402
+## How AgentFriendly Implements x402
 
 Layer 7 (Monetization) is built on x402 as the primary payment layer. The SDK's integration:
 

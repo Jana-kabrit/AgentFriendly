@@ -2,7 +2,7 @@
 
 ## Summary
 
-This document captures the research conducted in March 2026 that informed the design of the `@agentfriendly` SDK. The space is forming in real time — the findings here represent a snapshot at inception.
+This document captures the research conducted in March 2026 that informed the design of the AgentFriendly SDK. The space is forming in real time — the findings here represent a snapshot at inception.
 
 ---
 
@@ -117,4 +117,4 @@ Despite all of the above, no single package exists that a developer can install 
 10. PII masking for agent responses
 11. Multi-tenant agent session delegation (RFC 8693)
 
-This is the gap `@agentfriendly` fills.
+This is the gap AgentFriendly fills.

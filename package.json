@@ -2,7 +2,7 @@
   "name": "agentfriendly",
   "private": true,
   "version": "0.0.0",
-  "description": "Monorepo for the @agentfriendly SDK — make any website natively callable by AI agents",
+  "description": "Monorepo of the AgentFriendly SDK",
   "scripts": {
     "build": "pnpm -r build",
     "dev": "pnpm -r --parallel dev",

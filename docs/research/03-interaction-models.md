@@ -1,6 +1,6 @@
 # Agent Interaction Models
 
-This document explains the three distinct models through which agents can interact with a website using the `@agentfriendly` SDK. Each model is progressively richer in capability.
+This document explains the three distinct models through which agents can interact with a website using the AgentFriendly SDK. Each model is progressively richer in capability.
 
 ---
 
@@ -119,7 +119,7 @@ export default {
 
 // A task handler registration
 // app/api/agent/task/handlers/export-transactions.ts
-import { registerTaskHandler } from "@agentfriendly/core/tools";
+import { registerTaskHandler } from "@agent-friendly/core/tools";
 
 registerTaskHandler({
   name: "exportTransactions",

@@ -614,7 +614,7 @@ Making deliberate decisions about what _not_ to build is just as important as wh
 
 **What it is**: A Chrome browser API (announced February 2026, Chrome 146 Canary) that allows websites to register tools that browser-native AI agents can call via JavaScript.
 
-**Why we excluded it**: It is only available in a Canary (experimental) build of Chrome as of March 2026. It only works for in-browser agents, not CLI tools, API agents, or Playwright agents (which make up the majority of agent traffic today). The spec may still change before stable release. We will build `@agentfriendly/webmcp` as a plugin after Chrome stable ships — without changing the SDK's existing API.
+**Why we excluded it**: It is only available in a Canary (experimental) build of Chrome as of March 2026. It only works for in-browser agents, not CLI tools, API agents, or Playwright agents (which make up the majority of agent traffic today). The spec may still change before stable release. We will build `@agent-friendly/webmcp` as a plugin after Chrome stable ships — without changing the SDK's existing API.
 
 ---
 

@@ -81,7 +81,6 @@ describe("E2E: Discovery — /.well-known/agent-tools.json", () => {
     const result = await sdk.process(makeRequest("/.well-known/agent-tools.json"));
     expect((result.earlyResponse as HandledResponse).status).toBe(200);
     const parsed = JSON.parse(String((result.earlyResponse as HandledResponse).body ?? ""));
-    expect(parsed).toHaveProperty("$schema");
     expect(parsed).toHaveProperty("version");
     expect(parsed).toHaveProperty("tools");
   });

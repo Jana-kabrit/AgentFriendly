@@ -10,7 +10,7 @@ When a site owner exposes tools to agents via `agentMeta`, agents may learn to u
 ## Options Considered
 
 **Option A: Couple tool versions to SDK package versions**  
-A breaking tool change requires bumping `@agentfriendly/core` to a new major version. This is incorrect granularity — the SDK itself has not changed.
+A breaking tool change requires bumping `@agent-friendly/core` to a new major version. This is incorrect granularity — the SDK itself has not changed.
 
 **Option B: Tool versions are independent semver, old schemas remain accessible**  
 Tools carry their own `version` field. Breaking changes increment the tool's semver major. Old schemas remain accessible at `/agent-tools/v{n}.json`. The SDK package version is unrelated.

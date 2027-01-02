@@ -1,7 +1,7 @@
 /**
  * @agent-friendly/core
  *
- * Framework-agnostic core for the @agentfriendly SDK.
+ * Framework-agnostic core of the AgentFriendly SDK.
  * Contains all 8 layers of agent-friendly web infrastructure.
  *
  * Framework adapters import from this package and translate their

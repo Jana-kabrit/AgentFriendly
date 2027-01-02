@@ -127,7 +127,7 @@ WIMSE (Workload Identity in Multi-System Environments) extends RFC 9421 with **W
 
 The key addition: WITs provide end-to-end protection even through TLS proxies and load balancers that terminate TLS. Traditional mTLS breaks at the first proxy; WIMSE signatures survive it.
 
-For the purposes of `@agentfriendly`, WIMSE adds a layer for enterprise agents operating in complex cloud environments. The SDK supports WIMSE signatures with the same verification flow as RFC 9421.
+For the purposes of AgentFriendly, WIMSE adds a layer for enterprise agents operating in complex cloud environments. The SDK supports WIMSE signatures with the same verification flow as RFC 9421.
 
 ---
 
@@ -146,7 +146,7 @@ AIP is more ambitious than RFC 9421 or Clawdentity — it aims to be a complete 
 
 ---
 
-## How `@agentfriendly` Implements Verification
+## How AgentFriendly Implements Verification
 
 Layer 0 of the SDK includes the full verification pipeline:
 

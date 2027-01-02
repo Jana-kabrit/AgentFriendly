@@ -54,7 +54,7 @@ detection: {
 - The spec is a W3C Draft Community Group Report — not yet a final standard. It may still change before stable release.
 - WebMCP is Chrome-browser-specific. It does not work with non-browser agents (CLI tools, Playwright, API agents) which make up the majority of agent traffic today.
 - `webagents.md` + AHP MODE2/MODE3 cover all interactivity use cases with stable, infrastructure-agnostic, any-HTTP-client-compatible specifications.
-- A separate `@agentfriendly/webmcp` plugin can be built after Chrome stable ships. Its interface will be additive, not breaking.
+- A separate `@agent-friendly/webmcp` plugin can be built after Chrome stable ships. Its interface will be additive, not breaking.
 
 ---
 
@@ -85,7 +85,7 @@ detection: {
 
 - Coupling tool API versions to SDK versions would force site owners to release a new SDK major version every time they make a breaking change to one tool — even if no other SDK behavior changes. This is incorrect granularity.
 - Agents that have learned to call `searchProducts@1.0` should continue to be able to do so after the site owner adds `searchProducts@2.0` with a different schema.
-- The SDK's own versioning (e.g., `@agentfriendly/core@2.0.0`) follows its own semver based on SDK breaking changes (changed config shape, removed exports, etc.).
+- The SDK's own versioning (e.g., `@agent-friendly/core@2.0.0`) follows its own semver based on SDK breaking changes (changed config shape, removed exports, etc.).
 
 **Implementation**:
 

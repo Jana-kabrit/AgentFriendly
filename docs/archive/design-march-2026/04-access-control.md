@@ -119,7 +119,7 @@ The in-memory rate limiter is suitable for single-process deployments (e.g., Clo
 The policy engine can generate an AI-specific robots.txt snippet for injection into your existing `/robots.txt` handler:
 
 ```typescript
-import { generateAiRobotsTxt } from "@agentfriendly/core";
+import { generateAiRobotsTxt } from "@agent-friendly/core";
 
 const aiSection = generateAiRobotsTxt(config.access);
 

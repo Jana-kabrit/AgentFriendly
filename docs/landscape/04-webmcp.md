@@ -106,7 +106,7 @@ Agents can create checkout sessions, add items, update quantities, and complete 
 - W3C Draft Community Group Report — spec may still change before stable release
 - Requires the agent to be running inside a Chrome browser session
 
-## Why `@agentfriendly` Excludes WebMCP (ADR-002)
+## Why AgentFriendly Excludes WebMCP (ADR-002)
 
 The majority of agent traffic today comes from non-Chrome contexts:
 
@@ -117,9 +117,9 @@ The majority of agent traffic today comes from non-Chrome contexts:
 
 WebMCP only benefits Chrome-native browser agents, which are a minority of current agent traffic. `webagents.md` + AHP MODE3 cover the same tool registration use case for all these environments.
 
-A future `@agentfriendly/webmcp` plugin will be built after Chrome stable ships. It will not require changes to existing configurations.
+A future `@agent-friendly/webmcp` plugin will be built after Chrome stable ships. It will not require changes to existing configurations.
 
-## How to Manually Enable WebMCP Today (Without `@agentfriendly`)
+## How to Manually Enable WebMCP Today (Without AgentFriendly)
 
 1. Enable `chrome://flags/#enable-experimental-web-platform-features` in Chrome 146 Canary
 2. Use the declarative API (add `toolname` attributes to forms) or the imperative API (`navigator.modelContext.registerTool()`)

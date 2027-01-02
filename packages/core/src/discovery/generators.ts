@@ -217,7 +217,6 @@ export function generateAgentToolsJson(site: SiteDescription): string {
     ]),
   );
   const manifest = {
-    $schema: "https://agentfriendly.dev/schemas/agent-tools.json",
     version: "1.0.0",
     site: site.siteUrl,
     tools,

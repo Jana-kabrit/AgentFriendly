@@ -83,17 +83,17 @@ As of February 2026 (source: Checkly's live study):
 | GitHub Copilot        | ❌ No                       | Standard browser Accept         |
 | Windsurf (1.9552.21)  | ❌ No                       | `*/*`                           |
 
-**Only 3 of 7 major agents send this header.** This is the "text/markdown adoption problem" — the reason `@agentfriendly` uses a multi-signal detection pipeline (UA database, header heuristics) rather than relying on this header alone.
+**Only 3 of 7 major agents send this header.** This is the "text/markdown adoption problem" — the reason AgentFriendly uses a multi-signal detection pipeline (UA database, header heuristics) rather than relying on this header alone.
 
-## How `@agentfriendly` Differs
+## How AgentFriendly Differs
 
 Content negotiation is Layer 2 of the SDK. The difference:
 
-1. **@agentfriendly also serves markdown to agents that don't send the header** — by using the trust tier from Layer 0 (UA database match) and the `proactiveMarkdown` config setting. This covers the 4 agents above that miss the accept header.
+1. **AgentFriendly also serves markdown to agents that don't send the header** — by using the trust tier from Layer 0 (UA database match) and the `proactiveMarkdown` config setting. This covers the 4 agents above that miss the accept header.
 
-2. **@agentfriendly works on any framework and any infrastructure** — Cloudflare's markdown for agents requires you to be on Cloudflare. Vercel's implementation requires Next.js + Contentful. This SDK works on Express, Hono, Nuxt, Astro, FastAPI, Django, and Flask.
+2. **AgentFriendly works on any framework and any infrastructure** — Cloudflare's markdown for agents requires you to be on Cloudflare. Vercel's implementation requires Next.js + Contentful. This SDK works on Express, Hono, Nuxt, Astro, FastAPI, Django, and Flask.
 
-3. **@agentfriendly pairs content serving with access control, analytics, identity verification, and monetization** — not just content format conversion.
+3. **AgentFriendly pairs content serving with access control, analytics, identity verification, and monetization** — not just content format conversion.
 
 ## Quick Implementation Reference
 

@@ -4,12 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "agentfriendly"
-version = "0.2.0"
-description = "Make your Python web app agent-friendly: agent detection, markdown, access rules, tools, x402 payments and delegation"
+version = "0.2.1"
+description = "Middleware for FastAPI, Django and Flask that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-authors = [{ name = "AgentFriendly", email = "sdk@agentfriendly.dev" }]
+authors = [{ name = "AgentFriendly" }]
 keywords = ["ai", "agents", "llm", "fastapi", "django", "flask", "middleware"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -56,9 +56,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://agentfriendly.dev"
+Homepage = "https://jana-kabrit.github.io/AgentFriendly/"
 Repository = "https://github.com/Jana-kabrit/AgentFriendly"
-Documentation = "https://docs.agentfriendly.dev"
+Documentation = "https://jana-kabrit.github.io/AgentFriendly/guides/quick-start/"
+Issues = "https://github.com/Jana-kabrit/AgentFriendly/issues"
 Changelog = "https://github.com/Jana-kabrit/AgentFriendly/blob/main/python_sdk/CHANGELOG.md"
 
 [tool.hatch.envs.default]

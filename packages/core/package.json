@@ -1,7 +1,9 @@
 {
   "name": "@agent-friendly/core",
   "version": "0.4.0",
-  "description": "Framework-agnostic core for the @agentfriendly SDK — all 8 layers of agent-friendly web infrastructure",
+  "description": "Framework-independent middleware that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
+  "homepage": "https://jana-kabrit.github.io/AgentFriendly/",
+  "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
@@ -93,12 +95,13 @@
     "vitest": "^2.0.0"
   },
   "keywords": [
-    "ai",
-    "agent",
-    "sdk",
+    "ai-agents",
     "middleware",
-    "llms",
-    "webagents"
+    "markdown",
+    "llms-txt",
+    "x402",
+    "web-bot-auth",
+    "bot-detection"
   ],
   "license": "MIT"
 }

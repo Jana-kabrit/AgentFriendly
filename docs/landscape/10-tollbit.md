@@ -72,7 +72,7 @@ It is less suited for interactive SaaS applications where agents need to perform
 - **Not agent-to-site payments**: Payments flow from AI companies to TollBit to publishers. It is a licensing model, not a per-request micropayment model.
 - **Not open**: The pricing, license formats, and payment rails are proprietary to TollBit.
 
-## How `@agentfriendly` Uses TollBit
+## How AgentFriendly Uses TollBit
 
 TollBit is the **fallback monetization mode** for publishers not ready for x402 (stablecoin payments).
 

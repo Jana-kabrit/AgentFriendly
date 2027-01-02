@@ -118,9 +118,9 @@ webagents.md works with Playwright, Puppeteer, and any browser automation framew
 - **Security**: Any code the LLM writes will execute in the browser. The site must implement appropriate sandboxing.
 - **Python only**: The reference SDK is Python. No TypeScript SDK exists yet.
 
-## How `@agentfriendly` Handles This
+## How AgentFriendly Handles This
 
-`@agentfriendly` treats `webagents.md` as a discovery and documentation format, not a runtime.
+AgentFriendly treats `webagents.md` as a discovery and documentation format, not a runtime.
 
 1. **Auto-generates `webagents.md`** from your registered tools (routes with `agentMeta` annotations)
 2. **Serves `webagents.md`** at `/webagents.md`

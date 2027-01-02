@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://agentfriendly.dev/schemas/agents.json",
+  "$id": "https://raw.githubusercontent.com/Jana-kabrit/AgentFriendly/main/packages/ua-database/schema/agents-schema.json",
   "title": "Agent UA Database",
-  "description": "Schema for the @agentfriendly agent user-agent database",
+  "description": "Schema of the agent database of AgentFriendly",
   "type": "object",
   "required": ["version", "lastUpdated", "agents"],
   "properties": {
