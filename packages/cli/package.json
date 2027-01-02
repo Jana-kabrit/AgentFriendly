@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/cli",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Set up AgentFriendly in a project, and check how a website treats AI agents",
   "homepage": "https://jana-kabrit.github.io/AgentFriendly/reference/cli-init/",
   "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",

@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/core",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Framework-independent middleware that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
   "homepage": "https://jana-kabrit.github.io/AgentFriendly/",
   "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
