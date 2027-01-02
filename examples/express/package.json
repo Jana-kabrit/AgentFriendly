@@ -1,6 +1,6 @@
 {
   "name": "agentfriendly-express-example",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "private": true,
   "type": "module",
   "description": "Example Express.js app using @agent-friendly/express",

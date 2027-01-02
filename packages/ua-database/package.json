@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/ua-database",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Database of AI agents and crawlers, with the User-Agent of each. Part of AgentFriendly",
   "homepage": "https://jana-kabrit.github.io/AgentFriendly/layers/detection/",
   "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",

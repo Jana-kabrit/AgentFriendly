@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/astro",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Astro integration that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
   "homepage": "https://jana-kabrit.github.io/AgentFriendly/frameworks/astro/",
   "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",

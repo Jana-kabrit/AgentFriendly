@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/hono",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Hono middleware that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment. For Cloudflare Workers and Node.js",
   "homepage": "https://jana-kabrit.github.io/AgentFriendly/frameworks/hono/",
   "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",

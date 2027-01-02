@@ -1,5 +1,16 @@
 # @agent-friendly/astro
 
+## 0.4.1
+
+### Patch Changes
+
+- 8cf7092: The packages only refer to addresses that belong to the project.
+  - `/.well-known/agent-tools.json` no longer names a schema on `agentfriendly.dev`. The project does not own this domain, and the schema never existed
+  - The package pages on npm describe the current version, and link to the documentation
+
+- Updated dependencies [8cf7092]
+  - @agent-friendly/core@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes
