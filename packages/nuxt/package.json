@@ -1,7 +1,9 @@
 {
   "name": "@agent-friendly/nuxt",
   "version": "0.4.0",
-  "description": "Nuxt module for @agentfriendly — server middleware for all pages and API routes",
+  "description": "Nuxt module that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
+  "homepage": "https://jana-kabrit.github.io/AgentFriendly/frameworks/nuxt/",
+  "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
@@ -51,10 +53,11 @@
   },
   "keywords": [
     "nuxt",
-    "nuxt3",
-    "ai",
-    "agent",
-    "middleware"
+    "ai-agents",
+    "middleware",
+    "markdown",
+    "llms-txt",
+    "x402"
   ],
   "license": "MIT"
 }

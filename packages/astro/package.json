@@ -1,7 +1,9 @@
 {
   "name": "@agent-friendly/astro",
   "version": "0.4.0",
-  "description": "Astro integration for @agentfriendly — middleware + SSR support",
+  "description": "Astro integration that recognizes AI agents, serves them markdown, and applies your rules for access, privacy and payment",
+  "homepage": "https://jana-kabrit.github.io/AgentFriendly/frameworks/astro/",
+  "bugs": "https://github.com/Jana-kabrit/AgentFriendly/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
@@ -46,9 +48,11 @@
   },
   "keywords": [
     "astro",
-    "ai",
-    "agent",
-    "middleware"
+    "ai-agents",
+    "middleware",
+    "markdown",
+    "llms-txt",
+    "x402"
   ],
   "license": "MIT"
 }
