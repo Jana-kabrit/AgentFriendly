@@ -1,6 +1,6 @@
 {
   "name": "@agent-friendly/express",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Express.js adapter for @agentfriendly",
   "type": "module",
   "main": "./dist/index.js",
