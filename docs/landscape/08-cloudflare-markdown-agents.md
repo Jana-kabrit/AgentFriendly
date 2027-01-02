@@ -78,11 +78,11 @@ Cloudflare's conversion pipeline:
 
 The `x-markdown-tokens` header allows agents to be informed about the expected context cost before processing the response.
 
-## How `@agentfriendly` Differs
+## How AgentFriendly Differs
 
-Cloudflare Markdown for Agents solves the content format problem. `@agentfriendly` solves the entire agent lifecycle problem.
+Cloudflare Markdown for Agents solves the content format problem. AgentFriendly solves the entire agent lifecycle problem.
 
-Specifically, `@agentfriendly`:
+Specifically, AgentFriendly:
 
 - Works on **any infrastructure** (no Cloudflare required)
 - **Proactively serves markdown** to known agents even without the Accept header
@@ -93,4 +93,4 @@ Specifically, `@agentfriendly`:
 - Adds **multi-tenant scoping** (agents act on behalf of specific users)
 - Adds **PII masking** (fields are redacted in agent responses)
 
-If you are on Cloudflare and only need content format optimization, enabling Markdown for Agents is a free, zero-code improvement. For everything beyond that, `@agentfriendly` provides the complete solution.
+If you are on Cloudflare and only need content format optimization, enabling Markdown for Agents is a free, zero-code improvement. For everything beyond that, AgentFriendly provides the complete solution.

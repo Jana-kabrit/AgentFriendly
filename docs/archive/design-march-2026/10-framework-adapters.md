@@ -19,7 +19,7 @@ The key constraint: **HTML→Markdown conversion must happen _after_ the route h
 
 ---
 
-## Next.js (`@agentfriendly/next`)
+## Next.js (`@agent-friendly/next`)
 
 ### Runtime Environments
 
@@ -31,7 +31,7 @@ The key constraint: **HTML→Markdown conversion must happen _after_ the route h
 **`middleware.ts`** (global request handler, runs before routing):
 
 ```typescript
-import { createAgentFriendlyMiddleware } from "@agentfriendly/next";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/next";
 
 const sdk = createAgentFriendlyMiddleware({
   /* config */
@@ -59,12 +59,12 @@ Next.js headers are immutable once created. The adapter creates a new `Headers` 
 
 ---
 
-## Express (`@agentfriendly/express`)
+## Express (`@agent-friendly/express`)
 
 ### Integration
 
 ```typescript
-import { createAgentFriendlyMiddleware } from "@agentfriendly/express";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/express";
 
 app.use(
   createAgentFriendlyMiddleware({
@@ -93,12 +93,12 @@ The `AgentContext` is stored in `AsyncLocalStorage` keyed to the request's lifec
 
 ---
 
-## Hono (`@agentfriendly/hono`)
+## Hono (`@agent-friendly/hono`)
 
 Hono is the adapter used for **Cloudflare Workers** deployments. It uses Hono's `Context` and `Variables` pattern to thread agent context.
 
 ```typescript
-import { createAgentFriendlyMiddleware } from "@agentfriendly/hono";
+import { createAgentFriendlyMiddleware } from "@agent-friendly/hono";
 
 app.use(
   "*",
@@ -132,14 +132,14 @@ if (contentInstructions.convertToMarkdown) {
 
 ---
 
-## Nuxt (`@agentfriendly/nuxt`)
+## Nuxt (`@agent-friendly/nuxt`)
 
 Nuxt 3 uses h3 as its HTTP framework. The adapter provides a Nuxt **Module** that auto-registers a server middleware.
 
 ```typescript
 // nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ["@agentfriendly/nuxt"],
+  modules: ["@agent-friendly/nuxt"],
   agentFriendly: {
     /* config */
   },
@@ -158,13 +158,13 @@ The adapter translates `H3Event` to `AgentRequest` and uses `sendStream` / `setH
 
 ---
 
-## Astro (`@agentfriendly/astro`)
+## Astro (`@agent-friendly/astro`)
 
 Astro's SSR middleware uses the `onRequest` hook:
 
 ```typescript
 // astro.config.mjs
-import { agentFriendly } from "@agentfriendly/astro";
+import { agentFriendly } from "@agent-friendly/astro";
 
 export default defineConfig({
   integrations: [

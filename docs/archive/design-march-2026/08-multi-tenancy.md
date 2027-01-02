@@ -87,7 +87,7 @@ The privacy layer (Layer 5) specifically checks for `reveal:` scopes when decidi
 ## Token Issuance
 
 ```typescript
-import { issueDelegationToken } from "@agentfriendly/core";
+import { issueDelegationToken } from "@agent-friendly/core";
 
 // In your POST /agent-sessions endpoint:
 const token = await issueDelegationToken(
@@ -118,7 +118,7 @@ Validation runs automatically in the middleware pipeline. If `X-Agent-Session` i
 Tokens can be revoked before expiry:
 
 ```typescript
-import { revokeSession } from "@agentfriendly/core";
+import { revokeSession } from "@agent-friendly/core";
 
 // User clicks "Revoke agent access" in their settings
 await revokeSession(tokenJti, config.multitenancy);
@@ -131,7 +131,7 @@ The in-memory CRL (Certificate Revocation List) is checked on every validation. 
 ## Using Tenant Context in Your Code
 
 ```typescript
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 
 async function getProjects(req) {
   const ctx = getAgentContext();

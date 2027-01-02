@@ -156,7 +156,7 @@ AHP meets agents wherever they arrive:
 | `webagents.md` | Lists JavaScript functions for browser agents | AHP MODE3 is the server-side equivalent                         |
 | WebMCP         | Chrome-native tool registration               | AHP MODE3 covers the same use case for all HTTP clients         |
 
-## How `@agentfriendly` Implements AHP
+## How AgentFriendly Implements AHP
 
 The SDK auto-generates `/.well-known/agent.json` from your configuration:
 

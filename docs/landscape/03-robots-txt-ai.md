@@ -108,11 +108,11 @@ Blocking `Google-Extended` does **not** affect Google Search rankings — it onl
 - Changes take 24–48 hours to take effect as crawlers check `robots.txt` periodically.
 - You cannot set per-path rules per user-agent in a nuanced way without listing each path explicitly.
 
-## How `@agentfriendly` Differs
+## How AgentFriendly Differs
 
 `robots.txt` is static and only controls training/indexing crawlers — it has no effect on interactive agents making real-time requests.
 
-`@agentfriendly` **auto-generates the AI section of `robots.txt`** from your access control configuration:
+AgentFriendly **auto-generates the AI section of `robots.txt`** from your access control configuration:
 
 ```typescript
 // agentfriendly.config.ts

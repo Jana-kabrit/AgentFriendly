@@ -6,7 +6,7 @@
 
 Firecrawl and Jina Reader are external services that convert any URL into clean, LLM-ready content. They are used by **agent developers** who need to extract readable text from websites they do not own.
 
-They are fundamentally different from `@agentfriendly`: instead of helping a site owner make their site agent-friendly from the inside, they help an agent developer consume any site from the outside — including sites that have made no agent-friendly investments at all.
+They are fundamentally different from AgentFriendly: instead of helping a site owner make their site agent-friendly from the inside, they help an agent developer consume any site from the outside — including sites that have made no agent-friendly investments at all.
 
 ---
 
@@ -115,15 +115,15 @@ As an **agent developer** (not a site owner):
 
 As a **site owner**:
 
-- You do not need Firecrawl or Jina Reader — you need `@agentfriendly`
+- You do not need Firecrawl or Jina Reader — you need AgentFriendly
 
-## How `@agentfriendly` Makes These Unnecessary
+## How AgentFriendly Makes These Unnecessary
 
-When a site implements `@agentfriendly`, agents no longer need Firecrawl or Jina Reader to get clean content from that site:
+When a site implements AgentFriendly, agents no longer need Firecrawl or Jina Reader to get clean content from that site:
 
 - Content is served as markdown natively (Layer 2)
 - Discovery files tell agents exactly what content exists (Layer 1)
 - Tools are callable directly via the tool manifest (Layer 6)
 - Analytics tell the site owner which agents are reading their content (Layer 3)
 
-Firecrawl and Jina Reader will always have value for sites that have not invested in agent-friendliness. `@agentfriendly` makes them unnecessary for your site.
+Firecrawl and Jina Reader will always have value for sites that have not invested in agent-friendliness. AgentFriendly makes them unnecessary for your site.

@@ -32,7 +32,7 @@ Zero risk. The tool registration use case is fully covered by `webagents.md` + A
 
 3. **Already covered**: The `webagents.md` specification (used by browser-use and other Playwright-based frameworks) covers the in-browser tool registration use case for all headless browsers, not just Chrome. AHP MODE3 covers the server-side async task delegation use case.
 
-4. **Future path**: A separate `@agentfriendly/webmcp` plugin can be built after Chrome stable ships. Its interface will be additive and will not require changes to existing configurations.
+4. **Future path**: A separate `@agent-friendly/webmcp` plugin can be built after Chrome stable ships. Its interface will be additive and will not require changes to existing configurations.
 
 ## Consequences
 

@@ -2,7 +2,7 @@
  * @agent-friendly/ua-database
  *
  * Versioned database of known AI agent user-agents.
- * Shared between the TypeScript and Python @agentfriendly SDKs.
+ * Shared between the TypeScript and the Python SDK.
  *
  * @example
  * ```typescript

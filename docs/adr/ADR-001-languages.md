@@ -26,7 +26,7 @@ Covers both ecosystems. The agent UA database is a language-agnostic JSON file r
 
 **Option C: TypeScript + Python.**
 
-TypeScript is published to npm as `@agentfriendly/*` packages. Python is published to PyPI as `agentfriendly`. Both packages load the same `data/agents.json` file from the `@agentfriendly/ua-database` npm package (TypeScript) and from the `agentfriendly` PyPI package which vendors the same JSON (Python).
+TypeScript is published to npm as `@agent-friendly/*` packages. Python is published to PyPI as `agentfriendly`. Both packages load the same `data/agents.json` file from the `@agent-friendly/ua-database` npm package (TypeScript) and from the `agentfriendly` PyPI package which vendors the same JSON (Python).
 
 ## Rationale
 

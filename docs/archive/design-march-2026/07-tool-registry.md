@@ -26,7 +26,7 @@ POST /agent/tools/createProject
 Tools are registered at application startup using `registerTool()`:
 
 ```typescript
-import { registerTool } from "@agentfriendly/core";
+import { registerTool } from "@agent-friendly/core";
 
 registerTool({
   name: "createProject",
@@ -100,7 +100,7 @@ Version resolution:
 
 The tool manifest at `/.well-known/agent-tools.json` lists all available versions.
 
-**Tool versioning is decoupled from SDK versioning** (ADR-006). Bumping a tool version does not require bumping the `@agentfriendly` package version.
+**Tool versioning is decoupled from SDK versioning** (ADR-006). Bumping a tool version does not require bumping the AgentFriendly package version.
 
 ---
 
@@ -144,7 +144,7 @@ When a priced tool is invoked, the monetization layer intercepts the request _be
 Some operations take longer than a single HTTP request/response cycle (e.g., generating a large report, training a model, running a batch job). The registry supports async tasks via `registerTask()`:
 
 ```typescript
-import { registerTask } from "@agentfriendly/core";
+import { registerTask } from "@agent-friendly/core";
 
 registerTask({
   name: "generateMonthlyReport",

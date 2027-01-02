@@ -110,14 +110,14 @@ This creates an OpenAPI-compatible spec for the site's real backend API.
 
 Both AgentQL and Unbrowse target **agent developers** who need to interact with sites that do not expose native agent-friendly interfaces.
 
-They are solving the problem from the **consumption side** (the agent's perspective). `@agentfriendly` solves the problem from the **production side** (the site owner's perspective).
+They are solving the problem from the **consumption side** (the agent's perspective). AgentFriendly solves the problem from the **production side** (the site owner's perspective).
 
-| Perspective     | Tool               | Approach                                |
-| --------------- | ------------------ | --------------------------------------- |
-| Agent developer | AgentQL            | Query the DOM with AI-powered selectors |
-| Agent developer | Unbrowse           | Discover and call the site's real API   |
-| Agent developer | Firecrawl/Jina     | Extract clean text content from HTML    |
-| Site owner      | **@agentfriendly** | Expose native agent-friendly interfaces |
+| Perspective     | Tool              | Approach                                |
+| --------------- | ----------------- | --------------------------------------- |
+| Agent developer | AgentQL           | Query the DOM with AI-powered selectors |
+| Agent developer | Unbrowse          | Discover and call the site's real API   |
+| Agent developer | Firecrawl/Jina    | Extract clean text content from HTML    |
+| Site owner      | **AgentFriendly** | Expose native agent-friendly interfaces |
 
 ## The Key Limitation
 
@@ -128,12 +128,12 @@ Both AgentQL and Unbrowse require a browser session or reverse-engineering to fu
 - **Uncooperative**: The site has not consented to being accessed this way
 - **Read-biased**: Complex state-changing operations are harder to automate reliably
 
-## How `@agentfriendly` Makes Them Unnecessary
+## How AgentFriendly Makes Them Unnecessary
 
-When a site implements `@agentfriendly`:
+When a site implements AgentFriendly:
 
 - **AgentQL is unnecessary** — tools are declared with clean JSON Schema v7 definitions. No DOM querying needed.
 - **Unbrowse is unnecessary** — the site explicitly exposes its tool interface at `/.well-known/agent-tools.json`. There is nothing to reverse-engineer.
 - **Both are unnecessary** — the site welcomes agent access, declares what agents can do, and provides structured interfaces for doing it.
 
-The existence of these tools is evidence of demand. Sites that do not provide native agent interfaces are creating a market for workaround tooling. `@agentfriendly` collapses that workaround market for the sites that use it.
+The existence of these tools is evidence of demand. Sites that do not provide native agent interfaces are creating a market for workaround tooling. AgentFriendly collapses that workaround market for the sites that use it.

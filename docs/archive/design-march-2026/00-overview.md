@@ -1,6 +1,6 @@
 # Architecture Overview
 
-> **@agentfriendly/core** is a request-processing middleware SDK organized into 8 sequential, composable layers. This document provides the authoritative architectural reference for both the TypeScript and Python implementations.
+> **@agent-friendly/core** is a request-processing middleware SDK organized into 8 sequential, composable layers. This document provides the authoritative architectural reference for both the TypeScript and Python implementations.
 
 ## Table of Contents
 
@@ -34,7 +34,7 @@ The `AgentContext` object created in Layer 0 is frozen. Subsequent layers may cr
 
 ### 5. Framework Agnostic Core
 
-`@agentfriendly/core` has zero framework dependencies. It operates on a framework-agnostic `AgentRequest` / `AgentResponse` interface. Framework adapters handle the translation to/from framework-native request/response types.
+`@agent-friendly/core` has zero framework dependencies. It operates on a framework-agnostic `AgentRequest` / `AgentResponse` interface. Framework adapters handle the translation to/from framework-native request/response types.
 
 ### 6. Edge Runtime Compatible
 
@@ -208,7 +208,7 @@ agentContextStorage.run(context, async () => {
 });
 
 // Read anywhere in the async call stack
-import { getAgentContext } from "@agentfriendly/core";
+import { getAgentContext } from "@agent-friendly/core";
 const ctx = getAgentContext(); // → AgentContext | null
 ```
 
@@ -234,7 +234,7 @@ ctx = get_agent_context()  # → AgentContext | None
 ```
 websites_for_agents/
 ├── packages/
-│   ├── core/               @agentfriendly/core
+│   ├── core/               @agent-friendly/core
 │   │   └── src/
 │   │       ├── types/          All TypeScript interfaces
 │   │       ├── detection/      Layer 0 — 4 signals + verifiers
@@ -249,16 +249,16 @@ websites_for_agents/
 │   │       ├── config.ts       resolveConfig()
 │   │       └── middleware.ts   AgentFriendlyMiddleware orchestrator
 │   │
-│   ├── ua-database/        @agentfriendly/ua-database  (shared data)
+│   ├── ua-database/        @agent-friendly/ua-database  (shared data)
 │   │   └── data/agents.json
 │   │
-│   ├── next/               @agentfriendly/next
-│   ├── express/            @agentfriendly/express
-│   ├── hono/               @agentfriendly/hono
-│   ├── nuxt/               @agentfriendly/nuxt
-│   ├── astro/              @agentfriendly/astro
-│   ├── cli/                @agentfriendly/cli
-│   └── test-fixtures/      @agentfriendly/test-fixtures
+│   ├── next/               @agent-friendly/next
+│   ├── express/            @agent-friendly/express
+│   ├── hono/               @agent-friendly/hono
+│   ├── nuxt/               @agent-friendly/nuxt
+│   ├── astro/              @agent-friendly/astro
+│   ├── cli/                @agent-friendly/cli
+│   └── test-fixtures/      @agent-friendly/test-fixtures
 │
 ├── python_sdk/
 │   └── agentfriendly/
