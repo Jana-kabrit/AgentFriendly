@@ -2,6 +2,11 @@
   "name": "@agent-friendly/nuxt",
   "version": "0.4.0",
   "description": "Nuxt module for @agentfriendly — server middleware for all pages and API routes",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
+    "directory": "packages/nuxt"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -2,6 +2,11 @@
   "name": "@agent-friendly/express",
   "version": "0.4.0",
   "description": "Express.js adapter for @agentfriendly",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
+    "directory": "packages/express"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

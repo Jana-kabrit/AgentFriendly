@@ -2,6 +2,11 @@
   "name": "@agent-friendly/cli",
   "version": "0.4.0",
   "description": "CLI for @agentfriendly — init, validate, test-detection, preview",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "agentfriendly": "./dist/bin/agentfriendly.js"
