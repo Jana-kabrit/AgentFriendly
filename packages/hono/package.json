@@ -2,6 +2,11 @@
   "name": "@agent-friendly/hono",
   "version": "0.4.0",
   "description": "Hono adapter for @agentfriendly — Cloudflare Workers and edge-native",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
+    "directory": "packages/hono"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -2,6 +2,11 @@
   "name": "@agent-friendly/next",
   "version": "0.4.0",
   "description": "Next.js adapter for @agentfriendly — Edge Runtime compatible middleware",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jana-kabrit/AgentFriendly.git",
+    "directory": "packages/next"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
